@@ -23,7 +23,10 @@ HOLD = re.compile(r"(?:先别执行|先不执行|不要执行|先别改|先不�
 CORRECTION = re.compile(r"(?:刚才说错了[，, ]*)?(?:还是|改成|改为|应该是)("+NUMBER_PATTERN+r")\s*("+UNIT_PATTERN+r")?(?:吧|好了)?[。！？?!]?")
 OPEN = re.compile(r"(?:它|这批|这一批|那批)?(今天|昨天|\d{4}-\d{2}-\d{2})开封(?:了)?(?:[，, ]*(?:请)?(?:帮我)?(?:记一下|登记一下|记录一下))?[。！？?!]?")
 OPEN_CORRECTION = re.compile(r"(?:说错了[，, ]*)?(?:还是|应该是|改为|改成)(今天|昨天|\d{4}-\d{2}-\d{2})开封[。！？?!]?")
-MOVE_CORRECTION = re.compile(r"(?:不对[，, ]*)?(?:还是|改为|改成)(?:挪到|移到|放到)([^，,。！？?!]{1,100}?)(?:吧)?[。！？?!]?")
+MOVE_CORRECTION = re.compile(
+    r"(?:(?:不对|不是刚才的位置)[，, ]*)?(?:改到|(?:还是|改为|改成)(?:挪到|移到|放到))"
+    r"([^，,。！？?!；;、]{1,100}?)(?:吧)?[。！？?!]?"
+)
 HISTORICAL = re.compile(r"之前|以前|先前|刚才的|上次|回到|最开始|一开始|开头|最早|刚开始|前面提到|接着.*话题")
 
 
@@ -52,7 +55,7 @@ def literal_plan(body):
     if command and active.status == "needs_confirmation":
         if command.action == "OPEN" and (match := OPEN_CORRECTION.fullmatch(text)):
             return P85Plan(speech_act="correction", fields={"opened_at": {"value": match[1], "quote": text}})
-        if command.action == "MOVE" and (match := MOVE_CORRECTION.fullmatch(text)):
+        if command.action == "MOVE" and (match := MOVE_CORRECTION.fullmatch(text)) and not re.search(r"或|然后|顺便|并且|再移|再挪", match[1]):
             return P85Plan(speech_act="correction", fields={"to_location": {"value": match[1], "quote": text}})
     match = CORRECTION.fullmatch(text)
     if match and ctx.active and ctx.active.task.status == "needs_confirmation":

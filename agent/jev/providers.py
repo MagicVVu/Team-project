@@ -152,6 +152,13 @@ class MockProvider:
         clarification = "CLARIFY" if reasons else "PASS"
         action = "WAIT" if WAIT_REASONS.intersection(reasons) else "CLARIFY" if reasons else "CONFIRM" if intent in WRITE else "READ"
         values.update({Node.CLARIFICATION.value: clarification, Node.ACTION.value: action})
+        if "action_intent" in payload["questions"]:
+            if intent == state.get("candidate_action") and speech in {"REQUEST", "FACT"} and not multiple:
+                values["action_intent"] = "AFFIRMATIVE"
+            elif speech in {"NEGATED", "PLAN", "QUESTION"}:
+                values["action_intent"] = "NO_CLEAR_ACTION"
+            else:
+                values["action_intent"] = "UNCERTAIN"
         values.update(self.overrides)
         answers = {}
         for key, question in payload["questions"].items():

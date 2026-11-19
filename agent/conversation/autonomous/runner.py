@@ -3,12 +3,13 @@ import asyncio
 import copy
 import hashlib
 import json
+import re
 import time
 
 from p0.domain import DomainError
 from p0.engines import EngineError
 from p1.domain import guard
-from ..dialogue import grounded_fields
+from ..dialogue import grounded_fields, inventory_question, normalize_move_destination, purchase_only
 from ..p85 import flow, render
 from ..p85.memory import prepare, delta
 from ..p85.schemas import P85Plan, P85ResolveRequest, P85Resolved
@@ -64,6 +65,7 @@ def terminal(frame, plan):
     domain = frame.result or {}
     if frame.error_code:
         if frame.error_code in REPAIRABLE: return None
+        if frame.error_code == "PURCHASE_INTENT_CONFIRM_REQUIRED": return "needs_input", "user_input_required"
         return "needs_input", "data_unavailable" if frame.error_code.startswith(("TOOL_", "PLANNING_")) or frame.error_code=="SPECIFICATION_READ_UNAVAILABLE" else "boundary"
     if domain.get("status") == "needs_confirmation": return "needs_confirmation", "confirmation_required"
     if frame.kind == "clarify" or frame.kind == "needs_input" or domain.get("status") == "needs_clarification":
@@ -103,12 +105,19 @@ async def _run(owner, body, scope):
     verified, last, last_plan = None, None, None
     seen_plans, seen_results = set(), set()
     filled = {}
+    pending_hint = None
+    original_ask = None
+    review_step = None
+    deepseek_calls = 0
+    semantic_repair_used = False
 
     def finish(status, reason, *, reply=None, code=None, fallback=False):
         if jev is not None:
-            for item in trace:
-                if item.action == "jev":
-                    item.jev = jev.audit()
+            item = review_step
+            if item is None:
+                item = Step(step=len(trace)+1, action="jev", model_call=False)
+                trace.append(item)
+            item.jev = jev.audit(status, reason, deterministic=literal is not None)
         frame = verified.model_copy(deep=True) if verified else last.model_copy(deep=True) if last else None
         if frame and frame.locale!=ctx.locale and last_plan:
             from ..language.render import localize_frame
@@ -142,24 +151,45 @@ async def _run(owner, body, scope):
             elapsed_ms=(time.monotonic()-start)*1000, trace=trace,
             error_code=code or (last.error_code if last else None), fallback_used=fallback)
 
-    literal = P85Plan(speech_act="negation") if guard(body.text) else flow.literal_plan(body)
+    async def review(trigger):
+        nonlocal calls, review_step
+        if jev is None or review_step is not None:
+            return None
+        hint = await jev.review(body, ctx, trigger, deadline-time.monotonic(), owner.now())
+        attempted = bool(jev.call and jev.call.attempted)
+        calls += int(attempted)
+        review_step = Step(step=len(trace)+1, action="jev", model_call=attempted)
+        trace.append(review_step)
+        return hint
+
+    def finish_original_ask():
+        nonlocal last, last_plan
+        last = last_plan = None
+        filled.clear()
+        return finish("needs_input", "user_input_required", reply=original_ask, fallback=True)
+
+    if guard(body.text):
+        literal = P85Plan(speech_act="negation")
+    elif re.fullmatch(r"开始新(?:的)?问题(?:[，,]\s*不沿用原对象)?[。！？?!]?", body.text.strip()):
+        literal = P85Plan(speech_act="new_task", preserve_active=False)
+    elif purchase_only(body.text):
+        literal = P85Plan(speech_act="discuss")
+    elif query := inventory_question(body.text, ctx):
+        literal = P85Plan(**query.model_dump())
+    else:
+        literal = flow.literal_plan(body)
     if not literal and getattr(owner,"inventory_model",None)=="single-object-1":
         described=physical.REFERENCE_QUERY.fullmatch(body.text.strip())
         if described:
             literal=P85Plan(speech_act="question",selector={"use_reference":True},
                 reads=[{"kind":"quantity" if described[1] in {"数量","还剩多少"} else "location"}])
     pending = Decision(action="resolve", plan=literal) if literal else None
-    if jev is not None and pending is None:
-        fast = await jev.classify(body, ctx, deadline-time.monotonic())
-        attempted = bool(jev.call and jev.call.attempted)
-        calls += int(attempted)
-        trace.append(Step(step=len(trace)+1, action="jev", model_call=attempted, jev=jev.audit()))
-        if fast is not None:
-            pending = Decision(action="resolve", plan=fast, finish_after_resolve=True)
     while True:
         remaining = deadline-time.monotonic()
-        if remaining <= 0: return finish("stopped", "deadline", fallback=True)
+        if remaining <= 0:
+            return finish_original_ask() if original_ask else finish("stopped", "deadline", fallback=True)
         paid = pending is None
+        hint, pending_hint = pending_hint, None
         if paid:
             payload = {"original_text":body.text, "context":ctx.model_dump(mode="json"),
                 "working_summary":memory.summary,
@@ -167,30 +197,45 @@ async def _run(owner, body, scope):
                 "retrieved_episodes":[e.model_dump(mode="json") for e in episodes],
                 "observations":observation(last), "verified_facts":verified.facts if verified else {},
                 "previous_steps":[s.model_dump() for s in trace if s.action != "jev"][-6:]}
-            if jev is not None and jev.hint() is not None:
-                payload["jev_hint"] = jev.hint()
+            if hint is not None:
+                payload["jev_hint"] = hint
             # Do not silently remove active tasks or candidates to fit a prompt.
             while len(json.dumps(payload, ensure_ascii=False).encode()) > 30000 and payload["context"]["history"]:
                 payload["context"]["history"].pop(0); memory.truncated = True
             while len(json.dumps(payload, ensure_ascii=False).encode()) > 30000 and payload["retrieved_episodes"]:
                 payload["retrieved_episodes"].pop(0); memory.truncated = True
             if len(json.dumps(payload, ensure_ascii=False).encode()) > 30000:
-                return finish("stopped", "context_limit", fallback=True)
+                return finish_original_ask() if original_ask else finish("stopped", "context_limit", fallback=True)
+            remaining = deadline-time.monotonic()
+            if remaining <= 0:
+                return finish_original_ask() if original_ask else finish("stopped", "deadline", fallback=True)
             calls += 1
+            deepseek_calls += 1
+            if hint is not None:
+                jev.hint_sent = True
             try:
                 async with asyncio.timeout(min(15, remaining)):
                     decision = await engine.next_step(owner, payload, min(15, remaining))
             except (EngineError, ValueError, TypeError, KeyError, TimeoutError) as error:
                 trace.append(Step(step=len(trace)+1, action="model_error", model_call=True,
                                   error_code=getattr(error, "code", "AUTONOMOUS_MODEL_FAILED")))
+                if original_ask:
+                    return finish_original_ask()
                 return finish("stopped", "deadline" if time.monotonic() >= deadline else "model_error",
                               code=getattr(error, "code", "AUTONOMOUS_MODEL_FAILED"), fallback=True)
         else:
             decision, pending = pending, None
-        if jev is not None:
-            decision = jev.protect(decision)
         step = Step(step=len(trace)+1, action=decision.action, model_call=paid)
         trace.append(step)
+        matching_hint = bool(hint and decision.plan and decision.plan.action == hint["candidate_action"]
+                             and decision.plan.speech_act == "request" and decision.plan.write_count == 1)
+        if original_ask and not matching_hint:
+            return finish_original_ask()
+        if hint and decision.plan and decision.plan.action and not matching_hint:
+            step.error_code = "ACTION_SEMANTIC_CONFLICT"
+            if verified and last:
+                verified = merge(verified, last)
+            return finish("needs_input", "boundary", fallback=True)
         if decision.action == "ask":
             question = QUESTIONS[decision.clarification] if ctx.locale!='en' else {
                 'intent':'Would you like to query information, prepare a draft, or discuss an idea?',
@@ -198,6 +243,11 @@ async def _run(owner, body, scope):
                 'quantity':'Please provide the exact quantity to record.','unit':'Which unit does that quantity use?',
                 'date':'Please provide an unambiguous date.','location':'Please specify the location.',
                 'priority':'You requested multiple changes. Which one should be handled first?'}[decision.clarification]
+            if paid and deepseek_calls == 1 and decision.clarification == "intent":
+                pending_hint = await review("FIRST_INTENT_CLARIFICATION")
+                if pending_hint is not None:
+                    original_ask = question
+                    continue
             return finish("needs_input", "user_input_required", reply=(verified.reply+"\n" if verified else "")+question)
         if decision.action == "finish":
             if not verified or last and last.error_code:
@@ -207,7 +257,7 @@ async def _run(owner, body, scope):
                 return finish("completed", "completed", reply=reply)
             except (ValueError, TypeError):
                 return finish("completed", "completed", fallback=True)
-        plan = decision.plan
+        plan = normalize_move_destination(decision.plan, body.text, ctx)
         key = digest(plan.model_dump(mode="json"))
         step.plan_sha256 = key
         if key in seen_plans: return finish("stopped", "repeated_plan", fallback=True)
@@ -244,6 +294,17 @@ async def _run(owner, body, scope):
             last.filled_fields = {k:v for k,v in last.filled_fields.items() if filled.get(k)==v}
         last.memory.truncated |= memory.truncated
         last.truncated |= last.memory.truncated
+        domain_status = (last.result or {}).get("status")
+        validated_action = not last.error_code and domain_status in {"needs_confirmation", "needs_clarification", "answered"}
+        if original_ask and not validated_action and (not last.error_code or last.error_code in REPAIRABLE):
+            return finish_original_ask()
+        if matching_hint and validated_action:
+            jev.hint_adopted = True
+        if original_ask:
+            # The optional parse cannot introduce another repair loop.
+            original_ask = None
+            if validated_action:
+                decision.finish_after_resolve = True
         signature = digest(observation(last))
         if signature in seen_results: return finish("stopped", "no_progress", fallback=True)
         seen_results.add(signature)
@@ -257,8 +318,15 @@ async def _run(owner, body, scope):
             if last.error_code and verified:
                 verified = merge(verified, last)
             return finish(*end)
-        if literal or decision.finish_after_resolve and not last.error_code:
+        if literal and last.error_code:
+            return finish("needs_input", "boundary", fallback=True)
+        if (literal or decision.finish_after_resolve) and not last.error_code:
             return finish("completed", "completed")
+        if last.error_code == "ACTION_SEMANTIC_CONFLICT":
+            if semantic_repair_used:
+                return finish("stopped", "no_progress", fallback=True)
+            semantic_repair_used = True
+            pending_hint = await review(last.error_code)
 
 
 async def run(owner,body,scope):

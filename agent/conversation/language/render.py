@@ -23,6 +23,7 @@ STATES={"needs_clarification":"More information is needed; nothing has been exec
     "unknown":"The outcome has not been verified. Success cannot yet be confirmed."}
 ERRORS={
     "REFERENCE_REQUIRED":"Select an item or specify its registered name.",
+    "PURCHASE_INTENT_CONFIRM_REQUIRED":"Would you like to add this purchase to the shopping list? No draft has been created.",
     "TASK_REFERENCE_REQUIRED":"Select the original task so its latest execution status can be checked.",
     "REFERENCE_EXPIRED":"I remember the object, but its reference expired. Please select the current item again.",
     "BATCH_NOT_FOUND":"No matching inventory item was found. Please check the name.",

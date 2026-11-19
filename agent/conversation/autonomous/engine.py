@@ -30,6 +30,8 @@ clarification 可选 intent/object/quantity/unit/date/location/priority 中一�
 “还剩多少”仍可按已读取记录回答，不能把规格如500ml当成当前可扣减的余量。
 喝完、吃完、用完或明确消耗属于CONSUME；明确扔掉、丢弃、报废属于DISCARD。
 整件消耗并不表示丢弃。ACTION_SEMANTIC_CONFLICT时按原文修正，不能混入另一种事件。
+jev_hint 仅复核 candidate_action 的语义。仍须根据原文确定请求、对象和字段；不能据此补造信息或跳过确认。
+“计划买”或“准备买”只表达采购意向，先询问是否要加入采购清单。明确要求加入清单后才可准备草稿。
 新增N个会由后端展开为N条；重量/体积输入作为一份物品的规格，不替用户猜容量。
 """
 

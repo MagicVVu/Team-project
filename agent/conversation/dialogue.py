@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from p0.domain import DomainError, normalize_unit, new_id
 from p0.engines import EngineError
-from p0.text import number, NUMBER_PATTERN
+from p0.text import actions, number, NUMBER_PATTERN
 from p1.domain import guard, TARGET_ACTIONS
 from p1.schemas import Parsed, Message, Batch
 from p1.tools import check_scope
@@ -22,6 +22,89 @@ from .schemas import AgentResult
 from .dialogue_schemas import (Request, Plan, FieldSource, Selector, Read, Understood, ResolveRequest,
                                Resolved, RespondRequest, Responded)
 from . import dialogue_engine
+
+_QUANTITY_QUERY = r"(?:登记数量|库存数量|数量|余量|还有多少|还剩多少|剩多少|库存多少)"
+_LOCATION_QUERY = r"(?:(?:目前|现在)?(?:实际)?(?:放)?在(?:哪里|哪儿|哪|什么地方)|位置)"
+_QUERY_JOIN = r"(?:和|以及|[，,]\s*(?:也|再)?)"
+_INVENTORY_QUERY = re.compile(
+    rf"(?:请|帮我|请帮我|麻烦)?(?:一起)?(?:核对|查询|查一下|看看)?\s*"
+    rf"(?P<object>[^\s，,。！？!?、；;]{{1,40}}?)的?"
+    rf"(?:(?P<quantity>{_QUANTITY_QUERY})(?:{_QUERY_JOIN}(?P<also_location>{_LOCATION_QUERY}))?"
+    rf"|(?P<location>{_LOCATION_QUERY})(?:{_QUERY_JOIN}(?P<also_quantity>{_QUANTITY_QUERY}))?)"
+    r"(?:呢|吗)?(?P<actual>[，,]\s*(?:尚未|还没)确认移动)?[。！？?!]?"
+)
+_DEMONSTRATIVE = re.compile(r"(?:这|那)(?:一)?(?:件|批|份|个|盒|瓶|袋|包)")
+_BARE_REFERENCE = {"它", "该物品", "此物品", "这批", "那批", "这一批", "那一批"}
+_EXPLICIT_LIST_ADD = re.compile(
+    r"(?:加入|加到|添加到|放进).{0,20}(?:采购清单|采购计划|购物清单|待购清单)|"
+    r"(?:采购清单|采购计划|购物清单|待购清单).{0,12}(?:加入|添加|加)|"
+    r"\badd\b[^.!?]*\b(?:shopping|grocery|purchase) list\b", re.I)
+_PURCHASE_INTENT = re.compile(
+    r"(?:计划|准备|打算|想)(?:今天|明天|后天|周末|下周)?(?:购买|买)|"
+    r"\b(?:(?:I|we)\s+(?:plan|intend|want|am planning|are planning)|"
+    r"(?:I'm|we're) planning)\s+to\s+buy\b", re.I)
+_MOVE_MARKER = r"移动到|移到|移至|挪到|搬到|放到|改到"
+_MOVE_DESTINATION = re.compile(rf"(?:{_MOVE_MARKER})\s*([^，,。！？!?、；;]+)")
+
+
+def inventory_question(text, context):
+    """Recognize only literal, single-object requests for current inventory facts."""
+    match = _INVENTORY_QUERY.fullmatch(text.strip())
+    if not match:
+        return None
+    quantity = match["quantity"] or match["also_quantity"]
+    location = match["location"] or match["also_location"]
+    if match["actual"] and not location:
+        return None
+    name = match["object"]
+    if (actions(name) or re.search(r"如果|假如|是不是|为什么|不要|别|不想|之前|刚才|还有|还剩|放在|在哪里|数量|位置|(?:.+和.+)|以及|然后|临期|风险|统计|预测|全部|所有|分别|[吗呢]", name)):
+        return None
+    prefix = _DEMONSTRATIVE.match(name)
+    if name in _BARE_REFERENCE or prefix and prefix.end() == len(name):
+        selector = Selector(use_reference=True)
+    elif prefix:
+        selector = Selector(name=name[prefix.end():], use_reference=bool(context.reference or context.reference_error))
+    else:
+        selector = Selector(name=name)
+    return Plan(speech_act="question", selector=selector,
+                reads=[Read(kind=kind) for kind, present in (("quantity", quantity), ("location", location)) if present])
+
+
+def explicit_list_add(text):
+    return bool(_EXPLICIT_LIST_ADD.search(text))
+
+
+def purchase_intention(text):
+    return bool(_PURCHASE_INTENT.search(text) and not explicit_list_add(text)
+                and not re.search(r"要不要|不想|不打算|不准备|没计划|没有计划|如果|假如|是否|吗|\b(?:if|don't|not)\b", text, re.I))
+
+
+def purchase_only(text):
+    return (purchase_intention(text) and not (actions(text) - {"PLAN_ADD"})
+            and not re.search(r"[？?]|还剩|多少|在哪|位置|临期|预测|统计|然后|顺便|同时|"
+                              r"\b(?:where|how many|how much)\b", text, re.I))
+
+
+def normalize_move_destination(plan, text, context):
+    """Repair a misplaced destination only when its exact span is unambiguous."""
+    active = context.active.task if context.active and plan.speech_act == "correction" else None
+    draft = active.result.draft if active and active.status == "needs_confirmation" and active.result else None
+    action = plan.action or (draft.action if draft else None)
+    field = plan.fields.get("location")
+    if (action != "MOVE" or not field or "to_location" in plan.fields
+            or plan.write_count > 1 or field.source != "current_text" or not field.quote
+            or field.quote not in text or field.value not in field.quote):
+        return plan
+    matches = list(_MOVE_DESTINATION.finditer(text))
+    if len(matches) != 1:
+        return plan
+    destination = matches[0][1].strip()
+    if destination != field.value or re.search(_MOVE_MARKER + r"|或|然后|顺便|还是|并且", destination):
+        return plan
+    return plan.model_copy(update={"fields": {
+        **{name: value for name, value in plan.fields.items() if name != "location"},
+        "to_location": field,
+    }})
 
 
 def checked(owner, body, scope):
@@ -176,10 +259,20 @@ async def _resolve(owner, body, scope):
                       "已记录的建议依据："+basis_text(evidence.basis) if evidence.basis else "原任务缺少可核实的计算依据，暂时不能可靠解释。")
     if plan.speech_act == "recall":
         return finish("最近讨论过："+"；".join(t.text for t in context.history[-3:])+"。这是历史讨论，不代表当前库存或执行结果。" if context.history else "当前没有可可靠回顾的历史，请选择原任务。")
+    plan = normalize_move_destination(plan, body.text, context)
+    if (plan.speech_act in {"discuss", "request"} and purchase_only(body.text)
+            or plan.action == "PLAN_ADD" and purchase_intention(body.text)):
+        return finish("要把这次购买计划加入采购清单吗？目前没有生成草稿。", kind="needs_input",
+                      error_code="PURCHASE_INTENT_CONFIRM_REQUIRED")
     values, result.field_sources = grounded_fields(plan, body.text, context,body.household_timezone)
     result.filled_fields = values.copy()
     selector = plan.selector
     referenced_name = None
+    literal_read = inventory_question(body.text, context)
+    literal_read = literal_read is not None and literal_read == plan
+    if literal_read and selector.name and selector.use_reference:
+        referenced_name = selector.name
+        selector = selector.model_copy(update={"name": None})
     for key in ("name", "location"):
         value = getattr(selector, key)
         if value and value.casefold() not in body.text.casefold():
@@ -282,6 +375,19 @@ async def _resolve(owner, body, scope):
         rows = [await reader.get_batch(scope, r.batch_id) for r in context.choices]
     else:
         rows = []
+    if literal_read and not rows and selector.use_reference and len(context.choices) > 1:
+        if any(not r.issued_at <= owner.now() < r.expires_at for r in context.choices):
+            return finish("候选引用已过期，请重新查询。", kind="needs_input", error_code="REFERENCE_EXPIRED")
+        rows = [await reader.get_batch(scope, r.batch_id) for r in context.choices]
+    if literal_read and len(rows) > 1:
+        from .language.names import clarification
+        domain = clarification(owner, body, scope, rows, None, {}, {"query": selector.name or rows[0].name})
+        result.result = domain.model_dump(mode="json")
+        return finish(domain.reply, kind="task", reference=None)
+    if literal_read and not rows:
+        code = "BATCH_NOT_FOUND" if selector.name else "REFERENCE_REQUIRED"
+        reply = "没有查到匹配的库存，请核对登记名称。" if selector.name else "请先选择要核对的物品。"
+        return finish(reply, kind="needs_input", error_code=code)
     if selector.location:
         from .language.names import location
         selected_location,_=await location(owner.reader,scope,selector.location) if context.locale=='en' or re.search('[a-zA-Z]',selector.location) else (selector.location,None)
@@ -292,7 +398,7 @@ async def _resolve(owner, body, scope):
             if field in values:
                 values[field],source=await location(owner.reader,scope,values[field])
                 if source:result.field_sources[field]={**source,'quote':plan.fields[field].quote}
-    if referenced_name and (len(rows)!=1 or rows[0].name!=referenced_name):
+    if referenced_name and (len(rows)!=1 or rows[0].name.casefold()!=referenced_name.casefold()):
         return finish("当前对象与提到的名称不一致，请重新选择。",kind="needs_input",error_code="REFERENCE_IDENTITY_CHANGED")
     for row in rows:
         result.evidence.append({"kind":"inventory_read", "batch_id":row.id, "version":row.version, "checked_at":owner.now().isoformat()})
