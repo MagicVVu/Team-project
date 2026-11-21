@@ -104,9 +104,11 @@ class Recommendation(BaseRecommendation):
 
 from .planning_schemas import Basis, ProductPlanning, PlanningContext, PlanningReview
 from p3.schemas import PlanningBasis
+from .quantity_summary import InventorySummary
 
 
 class AgentResult(BaseResult):
+    inventory_summary: InventorySummary | None = Field(default=None, exclude_if=lambda v: v is None)
     clarification: ReferenceContext | OldContext | None = None
     runtime: RuntimeInfo | OldRuntime | None = None
     policy_version: Literal["p7-limited-context-1", "v1-completion-1"] = POLICY_VERSION

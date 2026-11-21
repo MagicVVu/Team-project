@@ -3,6 +3,10 @@ package com.example.teamapp.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -42,6 +46,31 @@ internal fun AgentResultCards(result: JSONObject, facts: (String, String) -> Uni
         if (codes != null && codes.length() > 0) Text(s.tr("原因：", "Reasons: ") + (0 until codes.length()).joinToString { alignmentReason(codes.getString(it), s.english) }, style = MaterialTheme.typography.bodySmall)
     }
     Column(Modifier.fillMaxWidth().testTag("ai-structured-results"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        result.optJSONObject("inventory_summary")?.let { summary ->
+            val groups = summary.getJSONArray("groups").objects()
+            val total = summary.getInt("total_count")
+            val units = summary.getJSONObject("units")
+            fun quantities(values: JSONObject) = values.keys().asSequence().sorted().joinToString(" + ") { key ->
+                val count = values.getInt(key)
+                "$count ${s.unit(key, count.toString())}"
+            }
+            val displayTotal = if (units.length() == 1) quantities(units)
+                else "$total ${s.unit("件", total.toString())}"
+            var expanded by rememberSaveable(summary.getString("checked_at")) { mutableStateOf(false) }
+            AlignmentCard(summary.getString("query") + " · " + s.tr("在库总数", "Total in stock")) {
+                Text(displayTotal, style = MaterialTheme.typography.titleLarge)
+                (if (expanded) groups else groups.take(4)).forEach { group ->
+                    val name = group.stringOrEmpty("name").ifBlank { s.tr("未分组", "Ungrouped") }
+                    val label = if (group.optString("match_scope") == "matching_members")
+                        s.tr("组内匹配 ", "matching items ") else ""
+                    Text("$name · $label${quantities(group.getJSONObject("units"))}")
+                }
+                if (groups.size > 4) TextButton(onClick = { expanded = !expanded }) {
+                    Text(if (expanded) s.tr("收起", "Show less")
+                        else s.tr("展开全部 ${groups.size} 组", "Show all ${groups.size} groups"))
+                }
+            }
+        }
         val groupedBatches = rows("product_planning").flatMap { it.optJSONObject("product")?.optJSONArray("batches")?.objects().orEmpty() }
             .map { it.stringOrEmpty("batch_id") }.toSet()
         rows("facts").filter { it.stringOrEmpty("id") !in groupedBatches }.forEach { row ->

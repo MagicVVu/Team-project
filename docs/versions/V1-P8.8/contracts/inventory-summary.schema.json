@@ -1,0 +1,108 @@
+{
+  "$defs": {
+    "InventoryGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "product_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Product Id"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name"
+        },
+        "match_scope": {
+          "enum": [
+            "whole_group",
+            "matching_members",
+            "ungrouped"
+          ],
+          "title": "Match Scope",
+          "type": "string"
+        },
+        "count": {
+          "exclusiveMinimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "units": {
+          "additionalProperties": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Units",
+          "type": "object"
+        }
+      },
+      "required": [
+        "product_id",
+        "name",
+        "match_scope",
+        "count",
+        "units"
+      ],
+      "title": "InventoryGroup",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "household_id": {
+      "title": "Household Id",
+      "type": "string"
+    },
+    "query": {
+      "title": "Query",
+      "type": "string"
+    },
+    "checked_at": {
+      "format": "date-time",
+      "title": "Checked At",
+      "type": "string"
+    },
+    "total_count": {
+      "minimum": 0,
+      "title": "Total Count",
+      "type": "integer"
+    },
+    "units": {
+      "additionalProperties": {
+        "exclusiveMinimum": 0,
+        "type": "integer"
+      },
+      "title": "Units",
+      "type": "object"
+    },
+    "groups": {
+      "items": {
+        "$ref": "#/$defs/InventoryGroup"
+      },
+      "title": "Groups",
+      "type": "array"
+    }
+  },
+  "required": [
+    "household_id",
+    "query",
+    "checked_at",
+    "total_count",
+    "units",
+    "groups"
+  ],
+  "title": "InventorySummary",
+  "type": "object"
+}

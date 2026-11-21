@@ -65,9 +65,10 @@ def terminal(frame, plan):
     domain = frame.result or {}
     if frame.error_code:
         if frame.error_code in REPAIRABLE: return None
-        if frame.error_code == "PURCHASE_INTENT_CONFIRM_REQUIRED": return "needs_input", "user_input_required"
+        if frame.error_code in {"PURCHASE_INTENT_CONFIRM_REQUIRED", "SUMMARY_OBJECT_SELECTION_REQUIRED"}: return "needs_input", "user_input_required"
         return "needs_input", "data_unavailable" if frame.error_code.startswith(("TOOL_", "PLANNING_")) or frame.error_code=="SPECIFICATION_READ_UNAVAILABLE" else "boundary"
     if domain.get("status") == "needs_confirmation": return "needs_confirmation", "confirmation_required"
+    if domain.get("inventory_summary") is not None: return "completed", "completed"
     if frame.kind == "clarify" or frame.kind == "needs_input" or domain.get("status") == "needs_clarification":
         return "needs_input", "user_input_required"
     if unavailable(frame): return "needs_input", "data_unavailable"

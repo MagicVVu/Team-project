@@ -212,7 +212,8 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
                 modifier = Modifier.testTag("ai-state-$id"))
             if (entry.reply.isNotBlank()) {
                 if (entry.state in setOf(AssistantStatus.COMMITTED, AssistantStatus.CANCELLED)) Text(strings.get(R.string.ui_ai_reply_when_generated__history), style = MaterialTheme.typography.labelSmall)
-                Text(entry.reply)
+                if (entry.structuredResults.none { it.optJSONObject("inventory_summary") != null })
+                    Text(entry.reply)
             }
             if (entry.dialogueNotice.isNotBlank()) Text(ConversationFeedback.dialogue(entry.conversationResponse, strings.language),
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("ai-dialogue-$id"))

@@ -63,6 +63,35 @@ def moving():
         "selector":{"name":"牛奶"},"fields":{"to_location":{"value":"书房","quote":"书房"}}}}
 
 
+def test_p88_group_answer_history_recovery_and_fresh_stock(execution_state, autonomous_ai):
+    client, Session, ids = execution_state
+    engine, requests = autonomous_ai
+    multiple(Session, ids)
+    session = ok(start(client, ids))
+    request_id = uuid4().hex
+    answer = ok(send(client, ids, session, "牛奶还剩多少", request_id=request_id))
+    summary = answer["task"]["result"]["inventory_summary"]
+    assert summary["total_count"] == 3 and answer["model_calls"] == 0
+    assert sum(path.endswith("/quantity-summary") for _, path in requests) == 1
+
+    with Session.begin() as db:
+        db.get(InventoryItem, ids["batch"]).status = "FINISHED"
+    params = {"household_id": str(ids["home"])}
+    recovered = ok(client.get(BASE+"conversation-turns/"+request_id, headers=headers(), params=params))
+    assert recovered["response"]["task"]["result"]["inventory_summary"] == summary
+    page = ok(client.get(BASE+"conversation", headers=headers(), params=params))
+    message = next(m for m in page["messages"] if m["request_id"] == request_id)
+    assert message["evidence"][-1]["result"]["inventory_summary"] == summary
+
+    engine.steps = [{"action":"resolve", "plan":{"speech_act":"request", "action":"MOVE",
+        "write_count":1, "selector":{"use_reference":True},
+        "fields":{"to_location":{"value":"书房", "quote":"书房"}}}}]
+    move = ok(send(client, ids, answer, "把它移到书房"))
+    assert move["kind"] == "needs_input" and move["task"] is None
+    fresh = ok(send(client, ids, move, "牛奶还剩多少"))
+    assert fresh["task"]["result"]["inventory_summary"]["total_count"] == 2
+
+
 def test_four_calls_persist_replay_and_original_request_recovery(execution_state,autonomous_ai):
     client,Session,ids=execution_state; engine,requests=autonomous_ai
     with Session.begin() as db:
@@ -92,7 +121,10 @@ def test_draft_revalidated_and_status_followup_zero_calls(execution_state,autono
     draft=ok(send(client,ids,ok(start(client,ids)),"把牛奶移到书房"))
     assert draft["task"]["status"]=="needs_confirmation" and engine.calls==1
     assert any(path=="/agent/dialogue/p85/resolve" for _,path in requests)
-    state=ok(send(client,ids,draft,"为什么还没移动"))
+    overview=ok(send(client,ids,draft,"牛奶还剩多少"))
+    assert overview["task"]["result"]["inventory_summary"]["total_count"] == 1
+    assert overview["active_task"]["task"]["task_id"] == draft["task"]["task_id"]
+    state=ok(send(client,ids,overview,"为什么还没移动"))
     assert state["model_calls"]==0 and "待确认" in state["reply"] and engine.calls==1
     with Session() as db:
         assert db.get(InventoryItem,ids["batch"]).storage_location=="冰箱"
@@ -240,8 +272,8 @@ def test_stale_task_snapshot_is_refreshed_without_model(execution_state,autonomo
 def test_expired_reference_after_read_completes_as_reselection(execution_state,autonomous_ai,monkeypatch):
     from app.services import conversation as routing,draft_execution as execution
     client,Session,ids=execution_state;engine,_=autonomous_ai
-    engine.steps=[reading(finish_after_resolve=True)]
-    first=ok(send(client,ids,ok(start(client,ids)),"核对牛奶数量"))
+    engine.steps=[reading("location", finish_after_resolve=True)]
+    first=ok(send(client,ids,ok(start(client,ids)),"牛奶一般收在哪儿，帮我查一下"))
     after=[False]; original_call=autonomous.call; original_validate=routing.validate_reference
     async def expires(identity,home,path,*args):
         value=await original_call(identity,home,path,*args)
@@ -262,8 +294,8 @@ def test_expired_reference_after_read_completes_as_reselection(execution_state,a
 def test_unrelated_expired_reference_does_not_block_new_object(execution_state,autonomous_ai,monkeypatch):
     from app.services import conversation as routing,draft_execution as execution
     client,Session,ids=execution_state;engine,_=autonomous_ai
-    engine.steps=[reading(finish_after_resolve=True)]
-    first=ok(send(client,ids,ok(start(client,ids)),"核对牛奶数量"))
+    engine.steps=[reading("location", finish_after_resolve=True)]
+    first=ok(send(client,ids,ok(start(client,ids)),"牛奶一般收在哪儿，帮我查一下"))
     # New literal object does not inherit or validate an unrelated old target.
     with Session.begin() as db:
         db.add(InventoryItem(household_id=ids["home"],name="纸巾",unit="包",
@@ -273,4 +305,5 @@ def test_unrelated_expired_reference_does_not_block_new_object(execution_state,a
     engine.steps=[{"action":"resolve","finish_after_resolve":True,
         "plan":{"speech_act":"question","selector":{"name":"纸巾"},"reads":[{"kind":"quantity"}]}}]
     value=ok(send(client,ids,first,"纸巾有多少"))
-    assert value["task"]["result"]["facts"][0]["name"]=="纸巾" and value.get("error_code") is None
+    summary = value["task"]["result"]["inventory_summary"]
+    assert (summary["query"], summary["total_count"]) == ("纸巾", 1) and value.get("error_code") is None

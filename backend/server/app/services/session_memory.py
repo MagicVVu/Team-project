@@ -118,9 +118,13 @@ def page(db, identity, home, cursor=None, limit=20):
     messages = []
     for row in reversed(rows):
         saved = row.response_json or {}
+        historical_result = (saved.get("task") or {}).get("result") or {}
+        evidence = list(saved.get("evidence", []))
+        if summary := historical_result.get("inventory_summary"):
+            evidence.append({"kind": "inventory_summary", "result": {"inventory_summary": summary}})
         messages.append(dict(request_id=row.request_id, original_text=row.original_text, created_at=row.created_at,
             phase=row.phase, locale=saved.get('locale','zh-CN'),reply=saved.get("reply", ""), task_id=str(row.task_id) if row.task_id else None,
-            historical_status=(saved.get("task") or {}).get("status"), evidence=saved.get("evidence", [])))
+            historical_status=(saved.get("task") or {}).get("status"), evidence=evidence))
     active = live_task(db, identity, home, info.get("active_task_id")) if in_window(latest) else None
     return dict(conversation_id=info["conversation_id"], conversation_revision=info["revision"],
                 household_id=home, messages=messages, next_cursor=rows[-1].id if more else None, active_task=active)
@@ -210,6 +214,8 @@ def context_for(db, identity, home, latest):
     focus_id = info.get("focus_task_id") if in_window(latest) else None
     if focus_id:
         focus = routing.source_task(db, identity, UUID(focus_id), home)
+        if (focus.result_json or {}).get("inventory_summary") and not reference:
+            reference_error = "SUMMARY_OBJECT_SELECTION_REQUIRED"
         for item in routing.rows(focus):
             if any(r["batch_id"] == str(item["id"]) for r in choices):
                 continue

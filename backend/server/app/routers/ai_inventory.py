@@ -7,11 +7,15 @@ and filter each resource by that household. Token configured via Compose env.
 from __future__ import annotations
 
 import os
+from collections import Counter
+from datetime import datetime, timezone
 import secrets
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from sqlalchemy import func, select
+from pydantic import BaseModel
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.dependencies import get_db
@@ -64,6 +68,69 @@ def _authorize(
     if authorized is None:
         raise HTTPException(status_code=404, detail="Inventory scope not found")
     return household_id
+
+
+class QuantityGroup(BaseModel):
+    product_id: UUID | None
+    name: str | None
+    match_scope: Literal["whole_group", "matching_members", "ungrouped"]
+    count: int
+    units: dict[str, int]
+
+
+class QuantitySummary(BaseModel):
+    household_id: UUID
+    query: str
+    checked_at: datetime
+    total_count: int
+    units: dict[str, int]
+    groups: list[QuantityGroup]
+
+
+class QuantitySummaryEnvelope(BaseModel):
+    data: QuantitySummary
+
+
+@router.get("/quantity-summary", response_model=QuantitySummaryEnvelope)
+def quantity_summary(name: str = Query(min_length=1, max_length=200),
+                     household_id: UUID = Depends(_authorize), db: Session = Depends(get_db)) -> dict:
+    from app.assistant_language import variants
+    from app.services.physical_inventory import MEASURE_UNITS
+    name = name.strip()
+    if not name:
+        raise HTTPException(422, detail="name cannot be blank")
+    terms = {value.casefold() for value in [name, *variants(name)]}
+
+    def matches(column):
+        return or_(*(func.lower(column).contains(term, autoescape=True) for term in terms))
+
+    group_match = matches(Product.name)
+    # ProductBatch.inventory_item_id is the primary key: each active object
+    # contributes exactly once, even if several names and aliases match it.
+    stmt = (select(Product.id, Product.name, group_match, InventoryItem.unit, func.count())
+            .select_from(InventoryItem)
+            .outerjoin(ProductBatch, ProductBatch.inventory_item_id == InventoryItem.id)
+            .outerjoin(Product, and_(Product.id == ProductBatch.product_id, Product.household_id == household_id))
+            .where(InventoryItem.household_id == household_id, InventoryItem.status == "ACTIVE",
+                   or_(group_match, matches(InventoryItem.name)))
+            .group_by(Product.id, Product.name, InventoryItem.unit)
+            .order_by(Product.name, Product.id, InventoryItem.unit))
+    groups = {}
+    units = Counter()
+    checked_at = datetime.now(timezone.utc)
+    for product_id, title, whole, unit, count in db.execute(stmt):
+        if unit in MEASURE_UNITS:
+            unit = "件"
+        group = groups.setdefault(product_id, {
+            "product_id": str(product_id) if product_id else None, "name": title,
+            "match_scope": ("whole_group" if whole else "matching_members") if product_id else "ungrouped",
+            "count": 0, "units": {},
+        })
+        units[unit] += count
+        group["count"] += count
+        group["units"][unit] = group["units"].get(unit, 0) + count
+    return {"data": {"household_id": str(household_id), "query": name, "checked_at": checked_at,
+                     "total_count": sum(units.values()), "units": dict(units), "groups": list(groups.values())}}
 
 
 @router.get("/search")

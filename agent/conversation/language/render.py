@@ -22,6 +22,7 @@ STATES={"needs_clarification":"More information is needed; nothing has been exec
     "unsupported":"This request is not supported; nothing has been executed.",
     "unknown":"The outcome has not been verified. Success cannot yet be confirmed."}
 ERRORS={
+    "SUMMARY_OBJECT_SELECTION_REQUIRED":"The previous answer covered grouped inventory. Which item do you mean? Please specify its name and location.",
     "REFERENCE_REQUIRED":"Select an item or specify its registered name.",
     "PURCHASE_INTENT_CONFIRM_REQUIRED":"Would you like to add this purchase to the shopping list? No draft has been created.",
     "TASK_REFERENCE_REQUIRED":"Select the original task so its latest execution status can be checked.",
@@ -98,6 +99,12 @@ def localize_frame(frame,body):
     frame.locale=body.context.locale
     if frame.locale!='en':return frame
     plan=getattr(body,'plan',None);domain=frame.result or {};lines=[]
+    if domain.get("inventory_summary"):
+        from ..quantity_summary import InventorySummary
+        frame.reply = InventorySummary.model_validate(domain["inventory_summary"]).reply(True)
+        frame.facts = {"f0": frame.reply}
+        frame.expression_required = False
+        return frame
     reads={r.kind for r in plan.reads} if plan else {'quantity','location','dates'}
     for row in domain.get('facts',[]):
         name=row['name']

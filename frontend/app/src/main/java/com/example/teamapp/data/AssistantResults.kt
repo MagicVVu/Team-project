@@ -10,7 +10,7 @@ internal object AssistantResults {
         val results = mutableListOf<JSONObject>()
         if (taskResult.length() > 0) results += taskResult
         public.optJSONObject("task")?.optJSONObject("result")?.let { results += it }
-        public.optJSONArray("evidence")?.objects()?.filter { it.optString("kind") == "verified_calculation" }
+        public.optJSONArray("evidence")?.objects()?.filter { it.optString("kind") in setOf("verified_calculation", "inventory_summary") }
             ?.mapNotNullTo(results) { it.optJSONObject("result") }
         return results.filter { it.length() > 0 }.distinctBy(::canonical)
     }

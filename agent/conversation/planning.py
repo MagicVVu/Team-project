@@ -22,6 +22,21 @@ def invalid():
 
 
 class RemoteReader(LegacyRemoteReader):
+    async def quantity_summary(self, scope, name):
+        from .quantity_summary import InventorySummary
+        try:
+            data = await self._read(scope, "/internal/v1/inventory/quantity-summary", {"name": name})
+            summary = InventorySummary.model_validate(data)
+        except (ValueError, TypeError, DomainError) as error:
+            if isinstance(error, DomainError) and error.status == 403:
+                raise
+            raise DomainError("TOOL_UNAVAILABLE", "当前无法核实在库总数，请稍后重试。", 503) from None
+        if summary.household_id != scope.household_id:
+            raise DomainError("HOUSEHOLD_FORBIDDEN", "库存资料不属于当前家庭。", 403)
+        if summary.query != name:
+            raise DomainError("TOOL_UNAVAILABLE", "查询对象有变化，请重新核对。", 503)
+        return summary
+
     async def planning_context(self, scope, *, name=None, item_key=None):
         # Product metadata is household-wide. Read one complete MVCC envelope,
         # then select locally; never join individually fetched batch snapshots.

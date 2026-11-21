@@ -47,6 +47,13 @@ class ReadOnly:
             self.searches[name] = [row.id for row in rows]
         return [self.rows[key].model_copy(deep=True) for key in self.searches[name]]
 
+    async def quantity_summary(self, scope, name):
+        self.authorize(scope)
+        method = getattr(self.delegate, "quantity_summary", None)
+        if method is None:
+            raise DomainError("TOOL_UNAVAILABLE", "当前无法核实在库总数，请稍后重试。", 503)
+        return await self.read(method, scope, name)
+
     async def get_batch(self, scope, ident):
         self.authorize(scope)
         if ident not in self.rows:

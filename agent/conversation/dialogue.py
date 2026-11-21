@@ -22,6 +22,7 @@ from .schemas import AgentResult
 from .dialogue_schemas import (Request, Plan, FieldSource, Selector, Read, Understood, ResolveRequest,
                                Resolved, RespondRequest, Responded)
 from . import dialogue_engine
+from .quantity_summary import RESTRICTED, prefix_query_name
 
 _QUANTITY_QUERY = r"(?:登记数量|库存数量|数量|余量|还有多少|还剩多少|剩多少|库存多少)"
 _LOCATION_QUERY = r"(?:(?:目前|现在)?(?:实际)?(?:放)?在(?:哪里|哪儿|哪|什么地方)|位置)"
@@ -49,6 +50,9 @@ _MOVE_DESTINATION = re.compile(rf"(?:{_MOVE_MARKER})\s*([^，,。！？!?、；;
 
 def inventory_question(text, context):
     """Recognize only literal, single-object requests for current inventory facts."""
+    if name := prefix_query_name(text):
+        if not actions(name) and not re.search(r"和|以及|顺便|\band\b", name, re.I):
+            return Plan(speech_act="question", selector=Selector(name=name), reads=[Read(kind="quantity")])
     match = _INVENTORY_QUERY.fullmatch(text.strip())
     if not match:
         return None
@@ -57,6 +61,8 @@ def inventory_question(text, context):
     if match["actual"] and not location:
         return None
     name = match["object"]
+    if re.search(r"第[一二两三四五六七八九十0-9]+(?:个|批|件|组)", name):
+        return None
     if (actions(name) or re.search(r"如果|假如|是不是|为什么|不要|别|不想|之前|刚才|还有|还剩|放在|在哪里|数量|位置|(?:.+和.+)|以及|然后|临期|风险|统计|预测|全部|所有|分别|[吗呢]", name)):
         return None
     prefix = _DEMONSTRATIVE.match(name)
@@ -65,7 +71,7 @@ def inventory_question(text, context):
     elif prefix:
         selector = Selector(name=name[prefix.end():], use_reference=bool(context.reference or context.reference_error))
     else:
-        selector = Selector(name=name)
+        selector = Selector(name=re.sub(r"^(家里(?:的)?|库存里(?:的)?)", "", name) or name)
     return Plan(speech_act="question", selector=selector,
                 reads=[Read(kind=kind) for kind, present in (("quantity", quantity), ("location", location)) if present])
 
@@ -244,6 +250,11 @@ async def _resolve(owner, body, scope):
     def fact(text): result.facts[f"f{len(result.facts)}"] = text
     if guard(body.text):
         return finish("库存变更需要核对草稿并由你确认，不能通过聊天绕过。", kind="needs_input", error_code="INVALID_CONVERSATION_INPUT")
+    if (context.reference_error == "SUMMARY_OBJECT_SELECTION_REQUIRED" and plan.action
+            and (plan.selector.use_reference or re.search(r"它|这一件|这一盒|\b(?:it|this one)\b", body.text, re.I))
+            and not (plan.selector.name and plan.selector.name.casefold() in body.text.casefold())):
+        return finish("上次展示的是库存汇总。你要操作哪一件？请提供物品名称和存放位置。",
+                      kind="needs_input", error_code="SUMMARY_OBJECT_SELECTION_REQUIRED")
     if plan.speech_act == "new_task":
         return finish("已开始新任务。之前的草稿没有被取消或执行。", kind="clear_reference", preserve_active=False)
     if plan.speech_act=="question" and plan.task_index is not None and not plan.action and not plan.reads:
@@ -285,6 +296,21 @@ async def _resolve(owner, body, scope):
                 selector=selector.model_copy(update={"location":None})
                 continue
             raise DomainError("UNGROUNDED_SELECTOR", "请明确本轮查询的对象或位置。")
+    query_name = selector.name or values.get("name")
+    if (getattr(owner, "inventory_model", None) == "single-object-1" and query_name
+            and plan.speech_act in {"question", "request"} and not plan.action and not plan.write_count
+            and [read.kind for read in plan.reads] == ["quantity"]
+            and query_name.casefold() in body.text.casefold() and not RESTRICTED.search(body.text)
+            and not selector.use_reference and selector.choice_index is None and not selector.location
+            and not set(values).difference({"name"})):
+        method = getattr(owner.reader, "quantity_summary", None)
+        if method is None:
+            raise DomainError("TOOL_UNAVAILABLE", "当前无法核实在库总数，请稍后重试。", 503)
+        summary = await method(scope, query_name)
+        reply = summary.reply(context.locale == "en")
+        result.result = AgentResult(status="answered", original_text=body.text, reply=reply,
+            trace_id=new_id("trace"), intent="QUERY_INVENTORY", inventory_summary=summary).model_dump(mode="json")
+        return finish(reply, kind="task", preserve_active=True)
     # Discussion/hypothesis/negation never produces a draft, even if a model proposes action.
     allowed_write = plan.speech_act in {"request", "correction", "supplement"} and plan.write_count <= 1
     action = plan.action if allowed_write else None

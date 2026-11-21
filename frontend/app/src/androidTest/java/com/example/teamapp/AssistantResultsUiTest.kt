@@ -30,6 +30,22 @@ import org.junit.runner.RunWith
 class AssistantResultsUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun groupedInventoryShowsTotalAndExpandsAllGroups() {
+        val groups = JSONArray()
+        for (index in 1..5) groups.put(JSONObject().put("name", "牛奶组 $index")
+            .put("match_scope", "whole_group").put("units", JSONObject().put("盒", 1)))
+        val result = JSONObject().put("inventory_summary", JSONObject().put("query", "牛奶")
+            .put("total_count", 5).put("units", JSONObject().put("盒", 5))
+            .put("checked_at", "2026-11-19T00:00:00Z").put("groups", groups))
+        compose.setContent { AppLanguageProvider("zh-CN") { TeamAppTheme(darkTheme = false) {
+            AgentResultCards(result, { _, _ -> }, {})
+        } } }
+        compose.onNodeWithText("5 盒").assertIsDisplayed()
+        compose.onNodeWithText("牛奶组 5 · 1 盒").assertDoesNotExist()
+        compose.onNodeWithText("展开全部 5 组").performClick()
+        compose.onNodeWithText("牛奶组 5 · 1 盒").assertIsDisplayed()
+    }
+
     @Test fun stoppedDialogueShowsReasonAlongsideVerifiedReply() {
         val f = ResultsFixture()
         val entry = AssistantEntry("stop-reason", JSONObject().put("text", "查询牛奶").toString(),

@@ -1,0 +1,1155 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MagicVVu API",
+    "description": "Shared shopping and atomic purchase-to-stock; household-scoped read-only P1 gateway",
+    "version": "0.9.0"
+  },
+  "paths": {
+    "/internal/v1/inventory/quantity-summary": {
+      "get": {
+        "tags": [
+          "Internal AI Inventory"
+        ],
+        "summary": "Quantity Summary",
+        "operationId": "quantity_summary_internal_v1_inventory_quantity_summary_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "x-household-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Household-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuantitySummaryEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agent/conversation-turns": {
+      "post": {
+        "tags": [
+          "Conversation memory — opt-in"
+        ],
+        "summary": "Message",
+        "operationId": "message_api_v1_agent_conversation_turns_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Message"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/agent/conversation-turns/{request_id}": {
+      "get": {
+        "tags": [
+          "Conversation memory — opt-in"
+        ],
+        "summary": "Recover",
+        "operationId": "recover_api_v1_agent_conversation_turns__request_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "household_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Household Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recovery"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agent/conversation": {
+      "get": {
+        "tags": [
+          "Conversation memory — opt-in"
+        ],
+        "summary": "Current",
+        "operationId": "current_api_v1_agent_conversation_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "household_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Household Id"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "QuantitySummaryEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/QuantitySummary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "QuantitySummaryEnvelope"
+      },
+      "QuantitySummary": {
+        "properties": {
+          "household_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Household Id"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
+          },
+          "units": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Units"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/QuantityGroup"
+            },
+            "type": "array",
+            "title": "Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "household_id",
+          "query",
+          "checked_at",
+          "total_count",
+          "units",
+          "groups"
+        ],
+        "title": "QuantitySummary"
+      },
+      "QuantityGroup": {
+        "properties": {
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "match_scope": {
+            "type": "string",
+            "enum": [
+              "whole_group",
+              "matching_members",
+              "ungrouped"
+            ],
+            "title": "Match Scope"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "units": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Units"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product_id",
+          "name",
+          "match_scope",
+          "count",
+          "units"
+        ],
+        "title": "QuantityGroup"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Message": {
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "zh-CN",
+              "en"
+            ],
+            "title": "Locale",
+            "default": "zh-CN"
+          },
+          "household_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Household Id"
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._:-]+$",
+            "title": "Request Id"
+          },
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Conversation Id"
+          },
+          "conversation_revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Conversation Revision"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Text"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "household_id",
+          "request_id",
+          "conversation_id",
+          "conversation_revision",
+          "text"
+        ],
+        "title": "Message"
+      },
+      "Response": {
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "zh-CN",
+              "en"
+            ],
+            "title": "Locale",
+            "default": "zh-CN"
+          },
+          "protocol_version": {
+            "type": "string",
+            "const": "conversation-memory-1",
+            "title": "Protocol Version",
+            "default": "conversation-memory-1"
+          },
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Conversation Id"
+          },
+          "conversation_revision": {
+            "type": "integer",
+            "title": "Conversation Revision"
+          },
+          "current_conversation_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Conversation Revision"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "original_text": {
+            "type": "string",
+            "title": "Original Text"
+          },
+          "reply": {
+            "type": "string",
+            "title": "Reply"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "active_task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CurrentTask"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "filled_fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Filled Fields"
+          },
+          "model_calls": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Model Calls"
+          },
+          "dialogue": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/DialogueMetadata"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AutonomousMetadata"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "protocol_version",
+                  "mapping": {
+                    "inventory-autonomous-1": "#/components/schemas/AutonomousMetadata",
+                    "p84-dialogue-1": "#/components/schemas/DialogueMetadata",
+                    "p85-dialogue-1": "#/components/schemas/DialogueMetadata"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dialogue"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated",
+            "default": false
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "inventory_written": {
+            "type": "boolean",
+            "const": false,
+            "title": "Inventory Written",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_id",
+          "conversation_revision",
+          "request_id",
+          "original_text",
+          "reply",
+          "kind",
+          "model_calls"
+        ],
+        "title": "Response"
+      },
+      "CurrentTask": {
+        "properties": {
+          "task": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Task"
+          },
+          "execution": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task"
+        ],
+        "title": "CurrentTask"
+      },
+      "DialogueMetadata": {
+        "properties": {
+          "protocol_version": {
+            "type": "string",
+            "enum": [
+              "p84-dialogue-1",
+              "p85-dialogue-1"
+            ],
+            "title": "Protocol Version"
+          },
+          "calls": {
+            "$ref": "#/components/schemas/DialogueCalls"
+          },
+          "recovery_model_calls": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "const": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Model Calls"
+          },
+          "fallback_used": {
+            "type": "boolean",
+            "title": "Fallback Used"
+          },
+          "field_sources": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Field Sources"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "needs_input",
+              "needs_confirmation",
+              "stopped"
+            ],
+            "title": "Status",
+            "default": "completed"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "protocol_version",
+          "calls",
+          "fallback_used"
+        ],
+        "title": "DialogueMetadata"
+      },
+      "DialogueCalls": {
+        "properties": {
+          "understanding": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Understanding"
+          },
+          "response": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Response"
+          },
+          "total": {
+            "type": "integer",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "understanding",
+          "response",
+          "total"
+        ],
+        "title": "DialogueCalls"
+      },
+      "AutonomousMetadata": {
+        "properties": {
+          "protocol_version": {
+            "type": "string",
+            "const": "inventory-autonomous-1",
+            "title": "Protocol Version"
+          },
+          "calls": {
+            "$ref": "#/components/schemas/AutonomousCalls"
+          },
+          "recovery_model_calls": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "const": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Model Calls"
+          },
+          "fallback_used": {
+            "type": "boolean",
+            "title": "Fallback Used"
+          },
+          "field_sources": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Field Sources"
+          },
+          "stop_reason": {
+            "type": "string",
+            "title": "Stop Reason"
+          },
+          "loop_stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loop Stop Reason"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "needs_input",
+              "needs_confirmation",
+              "stopped"
+            ],
+            "title": "Status"
+          },
+          "tool_reads": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Tool Reads"
+          },
+          "elapsed_ms": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Elapsed Ms"
+          },
+          "ai_elapsed_ms": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Ai Elapsed Ms"
+          },
+          "revalidation_calls": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revalidation Calls",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "protocol_version",
+          "calls",
+          "fallback_used",
+          "stop_reason",
+          "status",
+          "tool_reads",
+          "elapsed_ms",
+          "ai_elapsed_ms"
+        ],
+        "title": "AutonomousMetadata"
+      },
+      "AutonomousCalls": {
+        "properties": {
+          "decision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Decision"
+          },
+          "response": {
+            "type": "integer",
+            "const": 0,
+            "title": "Response",
+            "default": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision",
+          "total"
+        ],
+        "title": "AutonomousCalls"
+      },
+      "Recovery": {
+        "properties": {
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "current_conversation_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Conversation Revision"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "processing",
+              "result_unknown",
+              "prepared"
+            ],
+            "title": "Phase"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "original_text": {
+            "type": "string",
+            "title": "Original Text"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Response"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active_task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CurrentTask"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recovery_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Hint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phase",
+          "request_id",
+          "original_text"
+        ],
+        "title": "Recovery"
+      },
+      "Page": {
+        "properties": {
+          "protocol_version": {
+            "type": "string",
+            "const": "conversation-memory-1",
+            "title": "Protocol Version",
+            "default": "conversation-memory-1"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "conversation_revision": {
+            "type": "integer",
+            "title": "Conversation Revision"
+          },
+          "household_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Household Id"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "type": "array",
+            "title": "Messages"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "active_task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CurrentTask"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retention_days": {
+            "type": "integer",
+            "const": 30,
+            "title": "Retention Days",
+            "default": 30
+          },
+          "requires_reset": {
+            "type": "boolean",
+            "title": "Requires Reset",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_id",
+          "conversation_revision",
+          "household_id",
+          "messages"
+        ],
+        "title": "Page"
+      },
+      "Turn": {
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "zh-CN",
+              "en"
+            ],
+            "title": "Locale",
+            "default": "zh-CN"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "original_text": {
+            "type": "string",
+            "title": "Original Text"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "phase": {
+            "type": "string",
+            "title": "Phase"
+          },
+          "reply": {
+            "type": "string",
+            "title": "Reply"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "historical_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Historical Status"
+          },
+          "evidence": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id",
+          "original_text",
+          "created_at",
+          "phase",
+          "reply"
+        ],
+        "title": "Turn"
+      }
+    }
+  }
+}

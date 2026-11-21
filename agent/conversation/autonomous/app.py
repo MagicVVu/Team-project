@@ -1,4 +1,4 @@
-"""V1-P8.7: bilingual autonomous assistant; existing JEV routing is retained."""
+"""V1-P8.8 bilingual inventory assistant with grouped stock quantities."""
 import os
 from fastapi import Depends
 from p0.schemas import Scope
@@ -12,9 +12,10 @@ from . import runner
 
 
 class Profile(P85Profile):
-    title = "Household V1-P8.7 bilingual autonomous inventory assistant"
-    version = "0.8.7"
-    health = {**P85Profile.health, 'assistant_language_protocol':'assistant-language-1','assistant_languages':['zh-CN','en'],"maintenance_release":"V1-P8.7",
+    title = "Household V1-P8.8 inventory assistant"
+    version = "0.8.8"
+    health = {**P85Profile.health, 'assistant_language_protocol':'assistant-language-1','assistant_languages':['zh-CN','en'],"maintenance_release":"V1-P8.8",
+        "inventory_quantity_summary": True,
         "conversation_dialogue_protocol":PROTOCOL,
         "dialogue_max_model_calls":None, "dialogue_deadline_seconds":60,
         "dialogue_work_seconds":58, "legacy_dialogue_max_model_calls":2,
