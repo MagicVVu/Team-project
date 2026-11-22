@@ -109,7 +109,7 @@ internal object UiTextIds {
         "当前家庭名称" to R.string.ui_current_household_name,
         "保存家庭名称" to R.string.ui_save_household_name,
         "家庭成员" to R.string.ui_household_members,
-        "生成成员邀请码" to R.string.ui_create_member_invite,
+        "邀请新成员" to R.string.ui_create_member_invite,
         "新家庭名称" to R.string.ui_new_household_name,
         "创建家庭" to R.string.ui_create_household,
         "家庭邀请码" to R.string.ui_household_invite_code,

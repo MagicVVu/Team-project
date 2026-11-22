@@ -2,10 +2,7 @@ package com.example.teamapp
 
 import android.content.ContextWrapper
 import android.content.SharedPreferences
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.Modifier
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,8 +11,8 @@ import com.example.teamapp.data.CloudApi
 import com.example.teamapp.data.CloudCredentials
 import com.example.teamapp.data.CloudStore
 import com.example.teamapp.data.InventoryStore
-import com.example.teamapp.ui.CloudFamilyPanel
 import com.example.teamapp.ui.CloudFamilySetup
+import com.example.teamapp.ui.HouseholdPage
 import com.example.teamapp.ui.MagicApp
 import com.example.teamapp.ui.i18n.AppLanguageProvider
 import com.example.teamapp.ui.theme.TeamAppTheme
@@ -112,8 +109,42 @@ class HouseholdPageTest {
         assertIdentity("原有家庭", "成员")
         compose.onNodeWithTag("household-edit-name").assertDoesNotExist()
         compose.onNodeWithText("解散家庭").assertDoesNotExist()
+        compose.onNodeWithText("邀请新成员").assertDoesNotExist()
         compose.onNodeWithTag("household-setup-entry").assertDoesNotExist()
         compose.onNodeWithText("加入时间：2026年10月2日").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun pullingDownReloadsMembersAndPermissions() {
+        val api = openCloudHousehold("owner")
+        compose.onNodeWithText("刷新成员与权限").assertDoesNotExist()
+        compose.onNodeWithText("测试用户").assertIsDisplayed()
+        compose.runOnIdle {
+            api.memberName = "更新后的成员"
+            api.role = "member"
+        }
+        val page = compose.onNodeWithTag("household-pull-refresh")
+        page.performTouchInput { swipeDown(startY = height * 0.25f, endY = height * 0.30f) }
+        compose.onNodeWithText("测试用户").assertIsDisplayed()
+        compose.onNodeWithText("邀请新成员").assertExists()
+        page.performTouchInput { swipeDown(startY = height * 0.2f, endY = height * 0.85f) }
+        compose.onNodeWithText("更新后的成员").assertIsDisplayed()
+        assertIdentity("原有家庭", "成员")
+        compose.onNodeWithText("解散家庭").assertDoesNotExist()
+        compose.onNodeWithText("邀请新成员").assertDoesNotExist()
+        compose.onNodeWithText("退出家庭").assertExists()
+    }
+
+    @Test fun inviteUsesTheHouseholdContentWidthAndPrecedesDissolve() {
+        openCloudHousehold("owner")
+        val card = compose.onNodeWithTag("household-identity").getUnclippedBoundsInRoot()
+        val invite = compose.onNodeWithText("邀请新成员").performScrollTo().assertIsDisplayed()
+        val button = invite.getUnclippedBoundsInRoot()
+        val dissolve = compose.onNodeWithText("解散家庭").getUnclippedBoundsInRoot()
+        assertEquals(card.left, button.left)
+        assertEquals(card.right, button.right)
+        assertTrue("The invite button must be above the dissolve action", button.bottom <= dissolve.top)
+        invite.performClick()
+        compose.onNodeWithText("fixture-invitation", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     private fun assertIdentity(expectedName: String, expectedRole: String) {
@@ -127,20 +158,21 @@ class HouseholdPageTest {
         CloudCredentials(context).save(CloudAccount(BuildConfig.CLOUD_API_URL, "offline-test", "user", "测试用户", "home"))
         val cloud = CloudStore(context) { _, _ -> api }
         runBlocking { cloud.refresh() }
+        val store = InventoryStore(context, cloud)
+        val snackbar = SnackbarHostState()
         compose.setContent {
             TeamAppTheme(darkTheme = false) {
                 AppLanguageProvider("zh-CN") {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        CloudFamilyPanel(cloud) {}
-                    }
+                    HouseholdPage(store, snackbar, notify = {}, onOpenAuth = {}, onBack = {})
                 }
             }
         }
         return api
     }
 
-    private class HouseholdApi(val role: String) : CloudApi(BuildConfig.CLOUD_API_URL) {
+    private class HouseholdApi(var role: String) : CloudApi(BuildConfig.CLOUD_API_URL) {
         var homeName = "原有家庭"
+        var memberName = "测试用户"
         var renames = 0
 
         override suspend fun request(method: String, path: String, body: JSONObject?): JSONObject {
@@ -150,10 +182,12 @@ class HouseholdPageTest {
                 method == "GET" && path == "/api/v1/households" ->
                     listOfRow(JSONObject().put("id", "home").put("name", homeName).put("my_role", role))
                 method == "GET" && path == "/api/v1/households/home/members" ->
-                    listOfRow(JSONObject().put("user_id", "user").put("display_name", "测试用户")
+                    listOfRow(JSONObject().put("user_id", "user").put("display_name", memberName)
                         .put("role", role).put("joined_at", "2026-10-02T08:09:11Z"))
                 method == "GET" && path.startsWith("/api/v1/households/home/") ->
                     JSONObject().put("items", JSONArray()).put("total", 0)
+                method == "POST" && path == "/api/v1/households/home/invitations" ->
+                    JSONObject().put("invite_code", "fixture-invitation")
                 method == "PATCH" && path == "/api/v1/households/home" -> {
                     check(role == "owner")
                     homeName = requireNotNull(body).getString("name")

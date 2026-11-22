@@ -31,12 +31,16 @@ internal fun CloudStatus(store: InventoryStore, onLogin: () -> Unit) {
 }
 
 @Composable
-internal fun CloudFamilyPanel(cloud: CloudStore, notify: (String) -> Unit) {
+internal fun CloudFamilyPanel(
+    cloud: CloudStore,
+    members: List<CloudMember>,
+    onMembersChanged: () -> Unit,
+    notify: (String) -> Unit
+) {
     val home = cloud.household ?: return
     val strings = rememberUiStrings()
     val scope = rememberCoroutineScope()
     var invitation by remember(cloud.scopeKey) { mutableStateOf("") }
-    var members by remember(cloud.scopeKey) { mutableStateOf<List<CloudMember>>(emptyList()) }
     var error by remember(cloud.scopeKey) { mutableStateOf("") }
     val canManage = home.role == "owner" || home.role == "admin"
     fun execute(message: String, block: suspend () -> Unit) {
@@ -52,9 +56,6 @@ internal fun CloudFamilyPanel(cloud: CloudStore, notify: (String) -> Unit) {
             }
         }
     }
-    LaunchedEffect(cloud.scopeKey) {
-        runCatching { cloud.members() }.onSuccess { members = it }
-    }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         key(cloud.scopeKey) {
             HouseholdIdentityCard(
@@ -66,17 +67,16 @@ internal fun CloudFamilyPanel(cloud: CloudStore, notify: (String) -> Unit) {
             }
         }
         Text(strings.get(R.string.ui_household_members), fontWeight = FontWeight.Bold)
-        FamilyManagement(cloud, members, changed = { execute("家庭成员已更新") {
-            cloud.refresh()
-            members = if (cloud.household != null) cloud.members() else emptyList()
-        } })
-        if (canManage) {
-            OutlinedButton(enabled = !cloud.busy && !cloud.expired,
-                onClick = { execute("邀请码已生成，30 分钟内有效，仅能使用一次") { invitation = cloud.invitation() } }) {
-                Text(strings.get(R.string.ui_create_member_invite))
-            }
-            if (invitation.isNotBlank()) androidx.compose.foundation.text.selection.SelectionContainer {
-                Text(strings.get(R.string.ui_invite_code__valid_for_30_minutes, invitation))
+        FamilyManagement(cloud, members, changed = onMembersChanged) {
+            if (canManage) {
+                OutlinedButton(
+                    onClick = { execute("邀请码已生成，30 分钟内有效，仅能使用一次") { invitation = cloud.invitation() } },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !cloud.busy && !cloud.expired
+                ) { Text(strings.get(R.string.ui_create_member_invite)) }
+                if (invitation.isNotBlank()) androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(strings.get(R.string.ui_invite_code__valid_for_30_minutes, invitation))
+                }
             }
         }
         MotionErrorText(error)

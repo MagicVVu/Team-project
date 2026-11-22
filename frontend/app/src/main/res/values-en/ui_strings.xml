@@ -122,7 +122,7 @@
     <string name="ui_current_household_name">Current household name</string>
     <string name="ui_save_household_name">Save household name</string>
     <string name="ui_household_members">Household members</string>
-    <string name="ui_create_member_invite">Create member invite</string>
+    <string name="ui_create_member_invite">Invite a new member</string>
     <string name="ui_invite_code__valid_for_30_minutes">Invite code (valid for 30 minutes, one use only; share privately):\n%1$s</string>
     <string name="ui_new_household_name">New household name</string>
     <string name="ui_create_household">Create household</string>

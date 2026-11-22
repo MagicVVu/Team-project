@@ -122,7 +122,7 @@
     <string name="ui_current_household_name">当前家庭名称</string>
     <string name="ui_save_household_name">保存家庭名称</string>
     <string name="ui_household_members">家庭成员</string>
-    <string name="ui_create_member_invite">生成成员邀请码</string>
+    <string name="ui_create_member_invite">邀请新成员</string>
     <string name="ui_invite_code__valid_for_30_minutes">邀请码（30 分钟内有效，仅能使用一次，请私下分享）：\n%1$s</string>
     <string name="ui_new_household_name">新家庭名称</string>
     <string name="ui_create_household">创建家庭</string>

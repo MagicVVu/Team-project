@@ -10,8 +10,7 @@ import org.json.JSONObject
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-class InventoryStore(context: Context) {
-    val cloud = CloudStore(context)
+class InventoryStore(context: Context, val cloud: CloudStore = CloudStore(context)) {
     // Deliberately excluded from preferences, export and all cloud requests.
     internal val inventoryPreviews = InventoryPreviewStore()
     internal val inventoryPreviewScope get() = cloud.scopeKey.ifBlank { "local" }

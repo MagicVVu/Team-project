@@ -23,12 +23,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.R
+import com.example.teamapp.data.CloudMember
 import com.example.teamapp.data.InventoryStore
 import com.example.teamapp.ui.i18n.rememberUiStrings
 import com.example.teamapp.ui.theme.LocalLightDesign
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @Composable
 internal fun HouseholdPage(
@@ -57,6 +60,31 @@ private fun HouseholdScreen(
     val strings = rememberUiStrings()
     val cloud = store.cloud
     val scope = rememberCoroutineScope()
+    val scopeKey = cloud.scopeKey
+    val householdId = cloud.household?.id
+    var members by remember(scopeKey) { mutableStateOf(emptyList<CloudMember>()) }
+    val memberReads = remember(scopeKey) { Mutex() }
+    suspend fun syncMembers(refreshHousehold: Boolean): Boolean {
+        try {
+            memberReads.withLock {
+                if (cloud.scopeKey != scopeKey || !cloud.signedIn || cloud.expired) return false
+                if (refreshHousehold) cloud.refresh()
+                // A newly selected household loads its own members in the effect below.
+                if (householdId != null && cloud.scopeKey == scopeKey && cloud.household?.id == householdId) {
+                    members = cloud.members()
+                }
+            }
+            return true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            notify(failure.message ?: strings.tr("家庭成员同步失败，请下拉重试。", "Could not sync members. Pull down to try again."))
+            return false
+        }
+    }
+    LaunchedEffect(scopeKey, householdId) {
+        if (householdId != null) syncMembers(refreshHousehold = false)
+    }
     val light = LocalLightDesign.current
     val headerInk = if (light) DesignInk else DarkInk
     Scaffold(
@@ -85,34 +113,47 @@ private fun HouseholdScreen(
                     onClick = { scope.launch { cloud.logout(); onOpenAuth() } }, enabled = !cloud.busy
                 ) { Text(strings.get(R.string.ui_log_out_2), color = headerInk) }
             }
-            Column(
-                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+            HouseholdPullRefresh(
+                enabled = cloud.signedIn && !cloud.expired,
+                busy = cloud.busy,
+                onRefresh = { syncMembers(refreshHousehold = true) },
+                modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
-                CloudStatus(store, onOpenAuth)
-                val hasHousehold = if (cloud.signedIn) !cloud.account?.householdId.isNullOrBlank() else store.hasLocalHousehold
-                if (!hasHousehold) {
-                    HouseholdSetupEntry(store, scope, notify, onOpenAuth)
-                } else if (cloud.signedIn && cloud.household == null) {
-                    Text(strings.tr("家庭信息待同步", "Household details pending sync"))
-                    OutlinedButton(enabled = !cloud.busy && !cloud.expired, onClick = {
-                        scope.launch { runCatching { cloud.refresh() } }
-                    }) { Text(strings.tr("刷新家庭信息", "Refresh household details")) }
-                } else {
-                    if (cloud.signedIn) {
-                        CloudFamilyPanel(cloud, notify)
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    CloudStatus(store, onOpenAuth)
+                    val hasHousehold = if (cloud.signedIn) !cloud.account?.householdId.isNullOrBlank() else store.hasLocalHousehold
+                    if (!hasHousehold) {
+                        HouseholdSetupEntry(store, scope, notify, onOpenAuth)
+                    } else if (cloud.signedIn && cloud.household == null) {
+                        Text(strings.tr("家庭信息待同步", "Household details pending sync"))
+                        OutlinedButton(enabled = !cloud.busy && !cloud.expired, onClick = {
+                            scope.launch { syncMembers(refreshHousehold = true) }
+                        }) { Text(strings.tr("刷新家庭信息", "Refresh household details")) }
                     } else {
-                        HouseholdIdentityCard(
-                            name = store.family, role = strings.tr("本机管理员", "Local administrator"),
-                            canRename = true, busy = false
-                        ) { name ->
-                            store.renameLocalHousehold(name)
-                            notify(strings.get(R.string.ui_household_name_saved))
+                        if (cloud.signedIn) {
+                            CloudFamilyPanel(cloud, members, onMembersChanged = {
+                                scope.launch {
+                                    if (syncMembers(refreshHousehold = true)) {
+                                        notify(strings.tr("家庭成员已更新", "Household members updated"))
+                                    }
+                                }
+                            }, notify = notify)
+                        } else {
+                            HouseholdIdentityCard(
+                                name = store.family, role = strings.tr("本机管理员", "Local administrator"),
+                                canRename = true, busy = false
+                            ) { name ->
+                                store.renameLocalHousehold(name)
+                                notify(strings.get(R.string.ui_household_name_saved))
+                            }
+                            Text(strings.get(R.string.ui_household_members), fontWeight = FontWeight.Bold)
+                            ModeNotice(strings.get(R.string.ui___local_administrator_invites_and_live, store.nickname))
                         }
-                        Text(strings.get(R.string.ui_household_members), fontWeight = FontWeight.Bold)
-                        ModeNotice(strings.get(R.string.ui___local_administrator_invites_and_live, store.nickname))
+                        HouseholdLocations(store, notify)
                     }
-                    HouseholdLocations(store, notify)
                 }
             }
         }

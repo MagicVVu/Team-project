@@ -31,7 +31,12 @@ private fun UiStrings.joinedDate(value: String): String {
 }
 
 @Composable
-internal fun FamilyManagement(cloud: CloudStore, members: List<CloudMember>, changed: () -> Unit) {
+internal fun FamilyManagement(
+    cloud: CloudStore,
+    members: List<CloudMember>,
+    changed: () -> Unit,
+    inviteMembers: @Composable () -> Unit = {}
+) {
     val s = rememberUiStrings()
     val scope = rememberCoroutineScope()
     var action by rememberSaveable(cloud.scopeKey) { mutableStateOf("") }
@@ -46,8 +51,7 @@ internal fun FamilyManagement(cloud: CloudStore, members: List<CloudMember>, cha
         "dissolve" -> s.tr("解散家庭", "Dissolve household"); else -> s.tr("退出家庭", "Leave household")
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (members.isEmpty()) Text(s.tr("成员列表尚未读取，请刷新后管理。", "Refresh the member list before managing roles."))
-        OutlinedButton(onClick = changed, enabled = !working && !cloud.busy) { Text(s.tr("刷新成员与权限", "Refresh members & roles")) }
+        if (members.isEmpty()) Text(s.tr("在页面顶部下拉，可刷新成员列表。", "Pull down at the top to refresh the member list."))
         members.forEach { member ->
             AlignmentCard(member.name) {
                 Text(s.householdRole(member.role) + if (member.userId == cloud.account?.userId) s.tr(" · 我", " · Me") else "")
@@ -61,6 +65,7 @@ internal fun FamilyManagement(cloud: CloudStore, members: List<CloudMember>, cha
                 }
             }
         }
+        inviteMembers()
         if (actor == "owner") {
             TextButton(onClick = { action = "dissolve"; target = null; confirmation = "" }, enabled = !working && !cloud.busy) { Text(actionLabel("dissolve"), color = MaterialTheme.colorScheme.error) }
         } else if (actor in listOf("admin", "member")) TextButton(onClick = { action = "leave"; target = null }, enabled = !working && !cloud.busy) { Text(actionLabel("leave"), color = MaterialTheme.colorScheme.error) }
