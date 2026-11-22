@@ -288,6 +288,36 @@ class AssistantComposerTest {
         shot("cloud-success")
     }
 
+    @Test fun cloudShortcutsCanBeReopenedAfterAReply() {
+        val fake = ComposerAgent()
+        val assistant = cloud(fake)
+        fake.release.complete(Unit)
+        compose.onNodeWithTag("ai-input").performTextInput("查询库存")
+        compose.onNodeWithTag("ai-send").performClick()
+        compose.waitUntil(5_000) { !assistant.busy && assistant.visibleEntries.singleOrNull()?.reply == "测试回复" }
+        compose.onNodeWithText("测试回复").assertIsDisplayed()
+
+        val panel = compose.onNodeWithTag("ai-tools")
+        val toggle = compose.onNodeWithTag("ai-tools-toggle")
+        val inventoryShortcut = compose.onNode(hasText("查库存") and hasClickAction())
+        val consumptionShortcut = compose.onNode(hasText("消费统计") and hasClickAction())
+
+        panel.assertDoesNotExist()
+        toggle.performClick()
+        panel.assertIsDisplayed()
+        inventoryShortcut.assertIsDisplayed().assertIsEnabled()
+        consumptionShortcut.assertIsDisplayed().assertIsEnabled()
+
+        toggle.performClick()
+        panel.assertDoesNotExist()
+
+        toggle.performClick()
+        panel.assertIsDisplayed()
+        inventoryShortcut.assertIsDisplayed()
+        consumptionShortcut.assertIsDisplayed()
+        compose.runOnIdle { assertEquals(1, fake.posts) }
+    }
+
     @Test fun cloudFailureRetainsDraftAndAllowsEditing() {
         val fake = ComposerAgent(reject = true)
         val assistant = cloud(fake)

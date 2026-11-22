@@ -330,14 +330,14 @@ internal fun Chat(store: InventoryStore, conversation: androidx.compose.runtime.
                 toolsExpanded = !toolsExpanded
                 if (toolsExpanded) scope.launch { scroll.animateScrollToItem(0) }
             }, showBrand = showIntro, close = closeAssistant)
-            LaunchedEffect(conversation.size) { if (conversation.isNotEmpty()) scroll.animateScrollToItem(conversation.lastIndex + if (toolsExpanded) 1 else 0) }
+            LaunchedEffect(conversation.size) { if (conversation.isNotEmpty()) scroll.animateScrollToItem(conversation.lastIndex + 1) }
             LazyColumn(Modifier.weight(1f).padding(vertical = 8.dp).testTag("ai-tasks"), state = scroll, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (toolsExpanded) item(key = "ai-tools") {
-                    Column(Modifier.fillMaxWidth().testTag("ai-tools"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item(key = "ai-tools") {
+                    AssistantShortcutPanel(toolsExpanded) {
                         AssistantQuickActions(enabled = !asking, send = ::send)
                         if (strings.english) Text(strings.get(R.string.ui_ai_language_note), style = MaterialTheme.typography.bodySmall)
-                        if (!showIntro) Text(strings.get(R.string.ui_based_on_local_stock___restocking), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else ModeNotice(strings.get(R.string.ui_local_stock_q_a___each_question))
+                        Text(strings.get(if (showIntro) R.string.ui_local_stock_q_a___each_question else R.string.ui_based_on_local_stock___restocking),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (conversation.isEmpty()) item {
@@ -347,7 +347,9 @@ internal fun Chat(store: InventoryStore, conversation: androidx.compose.runtime.
                         }
                     }
                 }
-                itemsIndexed(conversation.toList(), key = { index, _ -> "message-$index" }) { _, (message, user) -> Card(colors = CardDefaults.cardColors(containerColor = if (user) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.animateItem().fillMaxWidth().padding(start = if (user) 32.dp else 0.dp, end = if (user) 0.dp else 18.dp)) { Column(Modifier.padding(14.dp)) { Text(if (user) strings.get(R.string.ui_you) else "✦ Mew", style = MaterialTheme.typography.labelSmall); Text(message) } } }
+                itemsIndexed(conversation.toList(), key = { index, _ -> "message-$index" }) { _, (message, user) ->
+                    AssistantMessageBubble(message, fromUser = user, modifier = Modifier.animateItem())
+                }
             }
             TextButton(onClick = { confirming = true }, enabled = store.items.any { it.status(store.reminderDays).low }) { Text(strings.get(R.string.ui_review_restock)) }
         }

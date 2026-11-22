@@ -207,6 +207,7 @@ class MotionBehaviorTest {
         launch()
         compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
         compose.waitForIdle()
+        val initialItems = compose.runOnIdle { store.items.toList() }
         val restHeight = compose.onNodeWithTag("assistant-pull-cord").fetchSemanticsNode().boundsInRoot.height
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("assistant-pull-cord").performTouchInput {
@@ -221,17 +222,18 @@ class MotionBehaviorTest {
         compose.onNodeWithTag("assistant-pull-cord").assertIsDisplayed()
         assertEquals(restHeight, compose.onNodeWithTag("assistant-pull-cord").fetchSemanticsNode().boundsInRoot.height, 1f)
         compose.onNodeWithTag("app-top-bar-title").assertTextEquals("我的库存")
-        compose.runOnIdle { assertEquals(2, store.items.size) }
+        compose.runOnIdle { assertEquals(initialItems, store.items.toList()) }
     }
 
     @Test fun reversingAssistantEntranceKeepsItsExitUntilItFinishes() {
         launch()
         compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
         compose.waitForIdle()
+        val initialItems = compose.runOnIdle { store.items.toList() }
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("assistant-pull-cord").performSemanticsAction(SemanticsActions.OnClick) { it() }
-        // Advance beyond the cord's recoil lead-in and interrupt the moving paper.
-        compose.mainClock.advanceTimeBy(360)
+        // Interrupt the curtain while it is still descending.
+        compose.mainClock.advanceTimeBy(176)
         Espresso.pressBack()
         compose.mainClock.advanceTimeBy(32)
         compose.onNodeWithTag("assistant-curtain").assertExists()
@@ -243,6 +245,6 @@ class MotionBehaviorTest {
         compose.onNodeWithTag("assistant-curtain").assertDoesNotExist()
         compose.onNodeWithTag("assistant-pull-cord").assertIsDisplayed()
         compose.onNodeWithTag("app-top-bar-title").assertTextEquals("我的库存")
-        compose.runOnIdle { assertEquals(2, store.items.size) }
+        compose.runOnIdle { assertEquals(initialItems, store.items.toList()) }
     }
 }

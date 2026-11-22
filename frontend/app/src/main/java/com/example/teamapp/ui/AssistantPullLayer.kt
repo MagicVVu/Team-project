@@ -48,18 +48,21 @@ import com.example.teamapp.ui.theme.LocalLightDesign
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-// One bounded impact, rather than an oscillating spring. Distances are physical pixels.
+// The curtain compresses on contact, makes one ballistic hop, and absorbs the second impact.
 private object AssistantLandingMotion {
-    const val Duration = 680
-    const val FallEnd = 472
-    const val CompressionPeak = 495
-    const val ReboundStart = 518
-    const val ReboundPeak = 586
-    const val ReboundEnd = 654
+    const val FallEnd = 304
+    const val CompressionPeak = FallEnd + 22
+    const val ReboundStart = CompressionPeak + 22
+    const val ReboundHalfDuration = 64
+    const val ReboundPeak = ReboundStart + ReboundHalfDuration
+    const val ReboundEnd = ReboundPeak + ReboundHalfDuration
+    const val SettlePeak = ReboundEnd + 14
+    const val Duration = SettlePeak + 22
     const val LiftPx = 10f
     const val CompressedScale = .994f
+    const val SettlingScale = .998f
     val gravity = Easing { fraction -> fraction * fraction }
-    val upward = Easing { fraction -> 1f - (1f - fraction) * (1f - fraction) }
+    val decelerate = Easing { fraction -> 1f - (1f - fraction) * (1f - fraction) }
 }
 
 /** A full-screen curtain sits above the entire scaffold, including its navigation bar. */
@@ -89,10 +92,9 @@ internal fun AssistantPullLayer(
                 // Normalized displacement follows s = 1/2 g t² over the measured height.
                 0f at 0 using AssistantLandingMotion.gravity
                 1f at AssistantLandingMotion.FallEnd using LinearEasing
-                1f at AssistantLandingMotion.ReboundStart using AssistantLandingMotion.upward
+                1f at AssistantLandingMotion.ReboundStart using AssistantLandingMotion.decelerate
                 reboundReveal at AssistantLandingMotion.ReboundPeak using AssistantLandingMotion.gravity
                 1f at AssistantLandingMotion.ReboundEnd
-                1f at AssistantLandingMotion.Duration
             } else tween(380, easing = AppMotion.easing)
         },
         label = "reveal"
@@ -102,9 +104,11 @@ internal fun AssistantPullLayer(
     val impactScale = transition.animateFloat(transitionSpec = {
         if (targetState) keyframes {
             durationMillis = AssistantLandingMotion.Duration
-            1f at AssistantLandingMotion.FallEnd using FastOutSlowInEasing
-            AssistantLandingMotion.CompressedScale at AssistantLandingMotion.CompressionPeak using FastOutSlowInEasing
+            1f at AssistantLandingMotion.FallEnd using AssistantLandingMotion.decelerate
+            AssistantLandingMotion.CompressedScale at AssistantLandingMotion.CompressionPeak using AssistantLandingMotion.gravity
             1f at AssistantLandingMotion.ReboundStart
+            1f at AssistantLandingMotion.ReboundEnd using AssistantLandingMotion.decelerate
+            AssistantLandingMotion.SettlingScale at AssistantLandingMotion.SettlePeak using FastOutSlowInEasing
             1f at AssistantLandingMotion.Duration
         } else tween(100)
     }, label = "impact-compression") { 1f }
@@ -210,7 +214,7 @@ private fun AssistantPullCord(open: () -> Unit, modifier: Modifier, opening: Boo
     var recoilJob by remember { mutableStateOf<Job?>(null) }
     val ready by remember(threshold) { derivedStateOf { dragging && drag >= threshold } }
     fun extension() = if (dragging) drag else recoil.value
-    fun release(openAssistant: Boolean, velocity: Float, open: () -> Unit) {
+    fun startRecoil(velocity: Float) {
         val displacement = drag
         val releaseVelocity = velocity.coerceIn(-velocityLimit, velocityLimit)
         // Displacement stores spring energy; release velocity adds kinetic energy.
@@ -222,7 +226,6 @@ private fun AssistantPullCord(open: () -> Unit, modifier: Modifier, opening: Boo
             recoil.snapTo(displacement)
             dragging = false
             drag = 0f
-            if (openAssistant) open()
             recoil.animateTo(0f,
                 animationSpec = spring(dampingRatio = .64f - .24f * energy,
                     stiffness = 320f + 100f * energy, visibilityThreshold = with(density) { .1.dp.toPx() }),
@@ -264,8 +267,12 @@ private fun AssistantPullCord(open: () -> Unit, modifier: Modifier, opening: Boo
                     change.consume()
                     drag = (drag + amount).coerceIn(-26.dp.toPx(), maximum)
                 },
-                onDragEnd = { release(drag >= threshold, velocityTracker.calculateVelocity().y) { latestOpen() } },
-                onDragCancel = { release(false, 0f) {} }
+                onDragEnd = {
+                    val shouldOpen = drag >= threshold
+                    startRecoil(velocityTracker.calculateVelocity().y)
+                    if (shouldOpen) latestOpen()
+                },
+                onDragCancel = { startRecoil(0f) }
             )
         }, contentAlignment = Alignment.BottomCenter) {
         // Keep the smile throughout the curtain entrance and simultaneous cord recoil.
