@@ -82,7 +82,7 @@ class HouseholdMember(Base):
         Uuid(as_uuid=True), ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
     )
     user_id: Mapped[UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True, unique=True
     )
     role: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'member'"))
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())

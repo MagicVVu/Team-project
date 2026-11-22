@@ -81,6 +81,54 @@ class MotionBehaviorTest {
     private fun SemanticsNodeInteraction.assertInput(value: String) =
         assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(value)))
 
+    @Test fun householdPageSlidesBesideProfileOnOpenAndBack() {
+        launch()
+        compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
+        val entry = compose.onNodeWithText("我的家庭")
+        entry.performScrollTo()
+        val profile = compose.onNodeWithTag("main-tabs-page", useUnmergedTree = true)
+        val household = compose.onNodeWithTag("household-page", useUnmergedTree = true)
+        val viewport = profile.fetchSemanticsNode().boundsInRoot
+
+        fun sharedEdge(): Float {
+            val oldPage = profile.fetchSemanticsNode()
+            val newPage = household.fetchSemanticsNode()
+            // Unclipped origins preserve the travel of the part already outside the viewport.
+            val left = newPage.positionInRoot.x
+            assertEquals(oldPage.positionInRoot.x + oldPage.size.width, left, 1f)
+            assertTrue("Both pages should be visible", left > viewport.left && left < viewport.right)
+            return left
+        }
+
+        compose.mainClock.autoAdvance = false
+        entry.performClick()
+        compose.mainClock.advanceTimeBy(96)
+        val entering = sharedEdge()
+        compose.mainClock.advanceTimeBy(80)
+        assertTrue("Both pages should move left", sharedEdge() < entering)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        profile.assertDoesNotExist()
+        compose.onNodeWithText("我的家庭").assertIsDisplayed()
+        compose.onNodeWithText("创建/加入家庭").assertIsDisplayed()
+        compose.onNodeWithTag("household-identity").assertDoesNotExist()
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.mainClock.advanceTimeBy(96)
+        val exiting = sharedEdge()
+        compose.mainClock.advanceTimeBy(80)
+        assertTrue("Both pages should move right", sharedEdge() > exiting)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        household.assertDoesNotExist()
+        entry.assertIsDisplayed().performClick()
+        household.assertIsDisplayed()
+        Espresso.pressBack()
+        household.assertDoesNotExist()
+        entry.assertIsDisplayed()
+    }
+
     @Test fun rapidTabChangesKeepInventorySearchAndFilters() {
         launch()
         compose.onNodeWithText("库存", useUnmergedTree = true).performClick()

@@ -29,9 +29,10 @@ class InventoryStore(context: Context) {
     var nickname: String
         get() = cloud.account?.displayName ?: localNickname
         private set(value) { localNickname = value }
-    private var localFamily by mutableStateOf("温暖的家")
+    private var localFamily by mutableStateOf("")
+    val hasLocalHousehold get() = localFamily.isNotBlank()
     var family: String
-        get() = if (cloud.signedIn) cloud.household?.name ?: "请创建或加入家庭" else localFamily
+        get() = if (cloud.signedIn) cloud.household?.name.orEmpty() else localFamily
         private set(value) { localFamily = value }
     var locations by mutableStateOf(listOf("冰箱", "厨房", "储物柜", "阳台")); private set
     var reminderDays by mutableIntStateOf(3); private set
@@ -53,7 +54,9 @@ class InventoryStore(context: Context) {
                 val tasks = json.getJSONArray("purchases")
                 purchases = (0 until tasks.length()).map { i -> tasks.getJSONObject(i).let { Purchase(it.getString("itemId"), it.getDouble("quantity")) } }.filter { p -> localItems.any { it.id == p.itemId } }
                 nickname = json.optString("nickname", nickname)
-                family = json.optString("family", family)
+                val savedFamily = json.optString("family")
+                // Older versions wrote this sample name even before the user set up a household.
+                localFamily = if (json.optBoolean("hasLocalHousehold", savedFamily != "温暖的家")) savedFamily else ""
                 locations = json.optJSONArray("locations")?.strings() ?: locations
                 reminderDays = json.optInt("reminderDays", 3).coerceIn(0, 365)
                 appearance = json.optString("appearance", appearance)
@@ -129,6 +132,25 @@ class InventoryStore(context: Context) {
         persist()
     }
     fun profile(name: String, home: String) { require(!cloud.signedIn); nickname = name.trim().ifBlank { nickname }; family = home.trim().ifBlank { family }; persist() }
+    fun createLocalHousehold(name: String) {
+        check(!cloud.signedIn && !hasLocalHousehold) { "已有家庭" }
+        saveLocalHouseholdName(name)
+    }
+    fun renameLocalHousehold(name: String) {
+        check(!cloud.signedIn && hasLocalHousehold) { "请先创建家庭" }
+        saveLocalHouseholdName(name)
+    }
+    private fun saveLocalHouseholdName(name: String) {
+        require(name.trim().length in 1..100) { "家庭名称须为 1–100 个字符" }
+        check(storageError == null) { storageError.orEmpty() }
+        val previous = localFamily
+        localFamily = name.trim()
+        persist()
+        if (storageError != null) {
+            localFamily = previous
+            error(storageError.orEmpty())
+        }
+    }
     fun addLocation(name: String) { if (name.isNotBlank() && name.trim() !in locations) locations = locations + name.trim(); persist() }
     fun rules(days: Int, minimums: Map<String, Double>) {
         require(!cloud.signedIn)
@@ -170,7 +192,7 @@ class InventoryStore(context: Context) {
         if (cloud.signedIn) { cloud.minimums(minimums); reminderDays = days; persist() } else rules(days, minimums)
     }
     private fun json() = JSONObject().apply {
-        put("version", 2); put("nickname", localNickname); put("family", localFamily); put("locations", JSONArray(locations)); put("reminderDays", reminderDays); put("appearance", appearance); put("notifications", JSONArray(notifications))
+        put("version", 2); put("nickname", localNickname); put("family", localFamily); put("hasLocalHousehold", hasLocalHousehold); put("locations", JSONArray(locations)); put("reminderDays", reminderDays); put("appearance", appearance); put("notifications", JSONArray(notifications))
         put("items", JSONArray().apply { localItems.forEach { i -> put(JSONObject().apply { put("id", i.id); put("name", i.name); put("unit", i.unit); put("category", i.category); put("location", i.location); put("minimum", i.minimum); put("expiry", i.expiry); put("image", i.image); put("purchasedAt", i.purchasedAt); put("openedAt", i.openedAt); put("lifecycleStatus", i.lifecycleStatus); put("specification", i.specification); put("history", JSONArray(i.history)) }) } })
         put("purchases", JSONArray().apply { localPurchases.forEach { put(JSONObject().put("itemId", it.itemId).put("quantity", it.quantity)) } })
     }

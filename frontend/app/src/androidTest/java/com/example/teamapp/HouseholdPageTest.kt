@@ -1,0 +1,167 @@
+package com.example.teamapp
+
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.teamapp.data.CloudAccount
+import com.example.teamapp.data.CloudApi
+import com.example.teamapp.data.CloudCredentials
+import com.example.teamapp.data.CloudStore
+import com.example.teamapp.data.InventoryStore
+import com.example.teamapp.ui.CloudFamilyPanel
+import com.example.teamapp.ui.CloudFamilySetup
+import com.example.teamapp.ui.MagicApp
+import com.example.teamapp.ui.i18n.AppLanguageProvider
+import com.example.teamapp.ui.theme.TeamAppTheme
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.util.UUID
+
+class HouseholdPageTest {
+    @get:Rule val compose = createComposeRule()
+    private val target = InstrumentationRegistry.getInstrumentation().targetContext
+    private val prefix = "household_ui_${UUID.randomUUID()}_"
+    private val prefs = mutableSetOf<String>()
+    private val context = object : ContextWrapper(target) {
+        override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
+            prefs += prefix + name
+            return super.getSharedPreferences(prefix + name, mode)
+        }
+    }
+
+    @After fun cleanUp() {
+        prefs.forEach { target.getSharedPreferences(it, 0).edit().clear().commit() }
+    }
+
+    @Test fun guestCreatesOneHouseholdAndKeepsItsNameOnReopen() {
+        val store = InventoryStore(context)
+        compose.setContent { TeamAppTheme(darkTheme = false) { MagicApp(store) } }
+        compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("我的家庭").performScrollTo().performClick()
+        compose.onNodeWithText("创建/加入家庭").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("household-join-tab").assertIsDisplayed().performClick()
+        compose.onNodeWithText("登录后加入").assertIsDisplayed()
+        compose.onNodeWithTag("household-create-tab").performClick()
+        compose.onNodeWithTag("household-setup-input").performTextInput("试验家庭")
+        compose.onNodeWithTag("household-setup-submit").performClick()
+        assertIdentity("试验家庭", "本机管理员")
+        compose.onNodeWithTag("household-setup-entry").assertDoesNotExist()
+        compose.onNodeWithText("新家庭名称").assertDoesNotExist()
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.onNodeWithText("我的家庭").performScrollTo().performClick()
+        assertIdentity("试验家庭", "本机管理员")
+        assertEquals("试验家庭", InventoryStore(context).family)
+    }
+
+    @Test fun signedInUserWithoutMembershipCanChooseToJoinWithAnInvite() {
+        CloudCredentials(context).save(CloudAccount(BuildConfig.CLOUD_API_URL, "offline-test", "user", "测试用户"))
+        val store = InventoryStore(context)
+        compose.setContent { TeamAppTheme(darkTheme = true) { CloudFamilySetup(store) {} } }
+        compose.onNodeWithTag("household-identity").assertDoesNotExist()
+        compose.onNodeWithText("创建/加入家庭").performClick()
+        compose.onNodeWithTag("household-setup-submit").assertTextEquals("创建家庭").assertIsNotEnabled()
+        compose.onNodeWithTag("household-join-tab").performClick()
+        val submit = compose.onNodeWithTag("household-setup-submit").assertTextEquals("加入家庭")
+        submit.assertIsNotEnabled()
+        compose.onNodeWithTag("household-setup-input").performTextInput("fixture-invitation")
+        submit.assertIsEnabled()
+        compose.onNodeWithText("取消").performClick()
+        compose.onNodeWithTag("household-setup-entry").assertIsDisplayed()
+        assertEquals("", store.cloud.account?.householdId)
+    }
+
+    @Test fun ownerEditsWithPencilAndCancelDiscardsDraft() {
+        val api = openCloudHousehold("owner")
+        assertIdentity(api.homeName, "所有者")
+        val name = compose.onNodeWithTag("household-name", useUnmergedTree = true)
+        val edit = compose.onNodeWithTag("household-edit-name").assertContentDescriptionEquals("修改家庭名称")
+        val nameBounds = name.fetchSemanticsNode().boundsInRoot
+        assertTrue("Pencil is on the right of the household name",
+            edit.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.left >= nameBounds.right)
+        edit.performClick()
+        val input = compose.onNodeWithTag("household-name-input")
+        input.performTextReplacement("取消的名字")
+        compose.onNodeWithTag("household-cancel-name").performClick()
+        name.assertTextEquals("原有家庭")
+        assertEquals(0, api.renames)
+        edit.performClick()
+        input.assertTextContains("原有家庭")
+        input.performTextReplacement("更新后的家庭")
+        compose.onNodeWithTag("household-save-name").performClick()
+        name.assertTextEquals("更新后的家庭")
+        assertEquals(1, api.renames)
+        compose.onNodeWithText("加入时间：2026年10月2日").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("所有者退出", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("household-setup-entry").assertDoesNotExist()
+    }
+
+    @Test fun ordinaryMemberSeesIdentityAndDateWithoutOwnerControls() {
+        openCloudHousehold("member")
+        assertIdentity("原有家庭", "成员")
+        compose.onNodeWithTag("household-edit-name").assertDoesNotExist()
+        compose.onNodeWithText("解散家庭").assertDoesNotExist()
+        compose.onNodeWithTag("household-setup-entry").assertDoesNotExist()
+        compose.onNodeWithText("加入时间：2026年10月2日").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun assertIdentity(expectedName: String, expectedRole: String) {
+        val inCard = hasAnyAncestor(hasTestTag("household-identity"))
+        compose.onNode(hasText(expectedName) and inCard, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasText(expectedRole, substring = true) and inCard, useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    private fun openCloudHousehold(role: String): HouseholdApi {
+        val api = HouseholdApi(role)
+        CloudCredentials(context).save(CloudAccount(BuildConfig.CLOUD_API_URL, "offline-test", "user", "测试用户", "home"))
+        val cloud = CloudStore(context) { _, _ -> api }
+        runBlocking { cloud.refresh() }
+        compose.setContent {
+            TeamAppTheme(darkTheme = false) {
+                AppLanguageProvider("zh-CN") {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        CloudFamilyPanel(cloud) {}
+                    }
+                }
+            }
+        }
+        return api
+    }
+
+    private class HouseholdApi(val role: String) : CloudApi(BuildConfig.CLOUD_API_URL) {
+        var homeName = "原有家庭"
+        var renames = 0
+
+        override suspend fun request(method: String, path: String, body: JSONObject?): JSONObject {
+            fun listOfRow(row: JSONObject) = JSONObject().put("items", JSONArray().put(row))
+            return when {
+                method == "GET" && path == "/api/v1/users/me" -> JSONObject().put("display_name", "测试用户")
+                method == "GET" && path == "/api/v1/households" ->
+                    listOfRow(JSONObject().put("id", "home").put("name", homeName).put("my_role", role))
+                method == "GET" && path == "/api/v1/households/home/members" ->
+                    listOfRow(JSONObject().put("user_id", "user").put("display_name", "测试用户")
+                        .put("role", role).put("joined_at", "2026-10-02T08:09:11Z"))
+                method == "GET" && path.startsWith("/api/v1/households/home/") ->
+                    JSONObject().put("items", JSONArray()).put("total", 0)
+                method == "PATCH" && path == "/api/v1/households/home" -> {
+                    check(role == "owner")
+                    homeName = requireNotNull(body).getString("name")
+                    renames++
+                    JSONObject().put("id", "home").put("name", homeName)
+                }
+                else -> error("Unexpected fixture route: $method $path")
+            }
+        }
+    }
+}

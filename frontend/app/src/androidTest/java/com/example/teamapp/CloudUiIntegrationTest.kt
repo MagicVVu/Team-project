@@ -43,9 +43,12 @@ class CloudUiIntegrationTest {
             compose.onNodeWithTag("auth-password").performScrollTo().performTextInput(password)
             compose.onNodeWithTag("auth-submit").performScrollTo().performClick()
             compose.waitUntil(25_000) { store.cloud.signedIn && !store.cloud.busy }
-            compose.onNodeWithText("新家庭名称").performScrollTo().performTextInput("UI 家庭 $suffix")
-            compose.onNodeWithText("创建家庭").performScrollTo().performClick()
+            compose.onNodeWithTag("household-setup-entry").performClick()
+            compose.onNodeWithTag("household-setup-input").performTextInput("UI 家庭 $suffix")
+            compose.onNodeWithTag("household-setup-submit").performClick()
             compose.waitUntil(25_000) { !store.cloud.account?.householdId.isNullOrBlank() && !store.cloud.busy }
+            compose.onNodeWithContentDescription("返回").performClick()
+            compose.onNodeWithText("首页", useUnmergedTree = true).performClick()
             compose.onNodeWithText("手动添加").performClick()
             compose.onNodeWithText("物品名称 *").performTextInput("UI 联调牛奶")
             compose.onNodeWithText("数量 *").performTextInput("2")

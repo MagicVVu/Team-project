@@ -171,11 +171,12 @@ class AssistantExecutionUiTest {
             compose.onNodeWithTag("auth-password").performScrollTo().performTextInput(args.getString("fixturePassword")!!)
             compose.onNodeWithTag("auth-submit").performScrollTo().performClick()
             compose.waitUntil(30_000) { current.cloud.signedIn && !current.cloud.busy }
+            val fixtureHome = requireNotNull(args.getString("fixtureHousehold"))
             compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
             compose.onNodeWithText("我的家庭").performScrollTo().performClick()
-            compose.onNodeWithTag("family-${args.getString("fixtureHousehold")}").performScrollTo().performClick()
-            compose.waitUntil(30_000) { current.cloud.account?.householdId == args.getString("fixtureHousehold") && !current.cloud.busy }
-            compose.onNodeWithText("关闭").performClick()
+            assertEquals(fixtureHome, current.cloud.account?.householdId)
+            compose.onNodeWithTag("household-name").assertTextEquals(requireNotNull(current.cloud.household).name)
+            compose.onNodeWithContentDescription("返回").performClick()
             compose.onNodeWithText("首页", useUnmergedTree = true).performClick()
             if (dark) compose.onNodeWithContentDescription("发送").performScrollTo().performClick()
             else compose.onNodeWithText("发送").performScrollTo().performClick()

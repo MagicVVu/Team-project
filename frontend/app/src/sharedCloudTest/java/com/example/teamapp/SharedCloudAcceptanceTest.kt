@@ -57,8 +57,9 @@ class SharedCloudAcceptanceTest {
             compose.onNodeWithTag("auth-confirmation").performScrollTo().performTextInput(password)
             compose.onNodeWithTag("auth-submit").performScrollTo().performClick()
             compose.waitUntil(30_000) { store.cloud.signedIn && !store.cloud.busy }
-            compose.onNodeWithText("新家庭名称").performScrollTo().performTextInput("mumu-team-$suffix")
-            compose.onNodeWithText("创建家庭").performScrollTo().performClick()
+            compose.onNodeWithTag("household-setup-entry").performClick()
+            compose.onNodeWithTag("household-setup-input").performTextInput("mumu-team-$suffix")
+            compose.onNodeWithTag("household-setup-submit").performClick()
             compose.waitUntil(30_000) { !store.cloud.account?.householdId.isNullOrBlank() && !store.cloud.busy }
             val user = requireNotNull(store.cloud.account)
             val fixture = JSONObject().put("run", prefix).put("user_ids", org.json.JSONArray(listOf(user.userId)))

@@ -55,6 +55,19 @@ def lock_household(db: Session, household_id: UUID) -> Household:
     return household
 
 
+def require_no_household(db: Session, user_id: UUID) -> None:
+    # Concurrent creates and joins can target different households. The shared
+    # user row serializes both operations even when no membership exists yet.
+    active = db.scalar(select(User.is_active).where(User.id == user_id).with_for_update(key_share=True))
+    if not active:
+        raise HTTPException(status_code=401, detail="Invalid or expired login")
+    existing = db.scalar(select(HouseholdMember.household_id).where(
+        HouseholdMember.user_id == user_id
+    ).limit(1))
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="Already a household member")
+
+
 def management_context(db: Session, household_id: UUID, user_id: UUID):
     household = lock_household(db, household_id)
     members = {m.user_id: m for m in db.scalars(select(HouseholdMember).where(
@@ -198,6 +211,7 @@ def create_household(
     identity: Identity = Depends(get_identity),
     db: Session = Depends(get_db),
 ) -> HouseholdResponse:
+    require_no_household(db, identity.user.id)
     household = Household(name=payload.name, created_by_user_id=identity.user.id)
     db.add(household)
     db.flush()
@@ -281,8 +295,7 @@ def join_household(
     )
     if invitation is None or invitation.used_at is not None or is_expired(invitation.expires_at):
         raise HTTPException(status_code=400, detail="Invite code is invalid, used, or expired")
-    if db.get(HouseholdMember, (invitation.household_id, identity.user.id)) is not None:
-        raise HTTPException(status_code=409, detail="Already a household member")
+    require_no_household(db, identity.user.id)
     household = db.get(Household, invitation.household_id)
     if household is None:
         raise HTTPException(status_code=400, detail="Household no longer exists")

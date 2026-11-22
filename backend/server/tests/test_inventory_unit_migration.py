@@ -87,7 +87,7 @@ def pg():
     connection.execute(sa.text('CREATE SCHEMA "'+schema+'"'))
     connection.execute(sa.text('SET LOCAL search_path TO "'+schema+'"'))
     context = MigrationContext.configure(connection)
-    prior = sorted(path for path in VERSIONS.glob('*.py') if path.name != '20261029_0012_inventory_units.py')
+    prior = sorted(path for path in VERSIONS.glob('*.py') if path.name < '20261029_0012_inventory_units.py')
     try:
         with Operations.context(context):
             for path in prior:

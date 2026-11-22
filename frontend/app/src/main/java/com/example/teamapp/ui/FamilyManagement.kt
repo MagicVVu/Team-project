@@ -9,8 +9,26 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.data.CloudMember
 import com.example.teamapp.data.CloudStore
+import com.example.teamapp.ui.i18n.UiStrings
 import com.example.teamapp.ui.i18n.rememberUiStrings
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+internal fun UiStrings.householdRole(role: String) = when (role) {
+    "owner" -> tr("所有者", "Owner")
+    "admin" -> tr("管理员", "Admin")
+    "member" -> tr("成员", "Member")
+    else -> tr("身份待同步", "Role pending sync")
+}
+
+private fun UiStrings.joinedDate(value: String): String {
+    val date = runCatching { LocalDate.parse(value.take(10)) }.getOrNull() ?: return "—"
+    val format = if (english) DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+        else DateTimeFormatter.ofPattern("yyyy年M月d日", locale)
+    return date.format(format)
+}
 
 @Composable
 internal fun FamilyManagement(cloud: CloudStore, members: List<CloudMember>, changed: () -> Unit) {
@@ -22,7 +40,6 @@ internal fun FamilyManagement(cloud: CloudStore, members: List<CloudMember>, cha
     var error by remember { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
     val actor = cloud.household?.role
-    fun label(role: String) = when(role) { "owner" -> s.tr("所有者", "Owner"); "admin" -> s.tr("管理员", "Admin"); else -> s.tr("成员", "Member") }
     fun actionLabel(key: String) = when(key) {
         "remove" -> s.tr("移除成员", "Remove member"); "admin" -> s.tr("设为管理员", "Make admin")
         "member" -> s.tr("取消管理员", "Remove admin role"); "transfer" -> s.tr("转让家庭", "Transfer ownership")
@@ -33,8 +50,8 @@ internal fun FamilyManagement(cloud: CloudStore, members: List<CloudMember>, cha
         OutlinedButton(onClick = changed, enabled = !working && !cloud.busy) { Text(s.tr("刷新成员与权限", "Refresh members & roles")) }
         members.forEach { member ->
             AlignmentCard(member.name) {
-                Text(label(member.role) + if (member.userId == cloud.account?.userId) s.tr(" · 我", " · Me") else "")
-                Text(s.tr("加入时间：", "Joined: ") + member.joinedAt, style = MaterialTheme.typography.bodySmall)
+                Text(s.householdRole(member.role) + if (member.userId == cloud.account?.userId) s.tr(" · 我", " · Me") else "")
+                Text(s.tr("加入时间：", "Joined: ") + s.joinedDate(member.joinedAt), style = MaterialTheme.typography.bodySmall)
                 if (member.userId != cloud.account?.userId && member.role != "owner") {
                     if (actor == "owner") {
                         TextButton(onClick = { target = member; action = if (member.role == "admin") "member" else "admin" }, enabled = !working && !cloud.busy) { Text(actionLabel(if (member.role == "admin") "member" else "admin")) }
@@ -45,9 +62,8 @@ internal fun FamilyManagement(cloud: CloudStore, members: List<CloudMember>, cha
             }
         }
         if (actor == "owner") {
-            Text(s.tr("所有者退出前须先转让或解散家庭。", "Owners must transfer ownership or dissolve the household before leaving."), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { action = "dissolve"; target = null; confirmation = "" }, enabled = !working && !cloud.busy) { Text(actionLabel("dissolve"), color = MaterialTheme.colorScheme.error) }
-        } else if (actor != null) TextButton(onClick = { action = "leave"; target = null }, enabled = !working && !cloud.busy) { Text(actionLabel("leave"), color = MaterialTheme.colorScheme.error) }
+        } else if (actor in listOf("admin", "member")) TextButton(onClick = { action = "leave"; target = null }, enabled = !working && !cloud.busy) { Text(actionLabel("leave"), color = MaterialTheme.colorScheme.error) }
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
     }
     if (action.isNotBlank()) AlertDialog(onDismissRequest = { if (!working) action = "" },

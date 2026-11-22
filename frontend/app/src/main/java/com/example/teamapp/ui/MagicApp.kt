@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -39,6 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -61,15 +63,15 @@ internal fun emoji(item: StockItem) = when { item.name.contains("奶") -> "🥛"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MagicApp(store: InventoryStore, onOpenAuth: () -> Unit = {}) {
-    AppLanguageProvider(store.language) { MagicAppContent(store, onOpenAuth) }
+fun MagicApp(store: InventoryStore, startInHousehold: Boolean = false, onOpenAuth: () -> Unit = {}) {
+    AppLanguageProvider(store.language) { MagicAppContent(store, startInHousehold, onOpenAuth) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MagicAppContent(store: InventoryStore, onOpenAuth: () -> Unit) {
+private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, onOpenAuth: () -> Unit) {
     val strings = rememberUiStrings()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(if (startInHousehold) 3 else 0) }
     var panel by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var inventoryDetailVisible by remember { mutableStateOf(false) }
@@ -122,39 +124,47 @@ private fun MagicAppContent(store: InventoryStore, onOpenAuth: () -> Unit) {
     val sheetItem = item ?: retainedItem
     val pageTravel = with(LocalDensity.current) { 28.dp.roundToPx() }
     BackHandler(panel != null) { closePanel() }
-    AssistantPullLayer(tab, panel == null && !inventoryDetailVisible, store, conversation, snackbar, notify) { headerModifier ->
-        Scaffold(snackbarHost = { InventoryFeedbackHost(snackbar) }, bottomBar = {
-            AppNavigation(tab) { selectTab(it) }
-        }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                AppHeader(tab, store, { panel = "提醒" }, headerModifier)
-                CloudStatus(store, onOpenAuth)
-                if (store.storageError != null && !store.cloud.signedIn) {
-                    Text(store.storageError!!, color = Red, modifier = Modifier.padding(22.dp))
-                    Button(onClick = { panel = "隐私与安全" }, modifier = Modifier.padding(horizontal = 22.dp)) { Text(strings.get(R.string.ui_export___manage_data)) }
-                } else HouseholdPullRefresh(
-                    enabled = store.cloud.signedIn && !store.cloud.expired && panel == null && !inventoryDetailVisible,
-                    busy = store.cloud.busy,
-                    onRefresh = { store.cloud.refresh() },
-                    modifier = Modifier.weight(1f).fillMaxWidth()
-                ) {
-                    AnimatedContent(tab, Modifier.fillMaxSize(), transitionSpec = {
-                        val direction = if (targetState > initialState) 1 else -1
-                        (fadeIn(tween(AppMotion.Duration)) + slideInHorizontally(tween(AppMotion.Page, easing = AppMotion.easing)) { direction * pageTravel })
-                            .togetherWith(fadeOut(tween(AppMotion.Quick)) + slideOutHorizontally(tween(AppMotion.Duration, easing = AppMotion.easing)) { -direction * pageTravel / 2 })
-                            .using(null)
-                    }, label = "main-page") { page ->
-                        pageStates.SaveableStateProvider(page) {
-                            Box(Modifier.fillMaxSize().motionInput(page == tab)) {
-                                when (page) {
-                                    0 -> Home(store, openItem, { selectTab(1) }, { panel = it }, { initialQuestion = it; panel = "AI 智能管家" })
-                                    1 -> RingInventoryPage(store, { stockItem, route -> selected = stockItem.id; panel = route },
-                                        { panel = "手动添加" }, notify, active = page == tab,
-                                        onDetailVisibilityChanged = { inventoryDetailVisible = it },
-                                        arrival = ringArrival.takeIf { page == tab },
-                                        onArrivalFinished = { if (ringArrival === it) ringArrival = null })
-                                    2 -> Shopping(store, { id, p -> selected = id; panel = p }, notify)
-                                    3 -> ProfilePage(store) { if (it == "登录 / 注册") onOpenAuth() else panel = it }
+    HouseholdNavigation(store, snackbar, notify, startInHousehold, onOpenAuth) { openHousehold ->
+        AssistantPullLayer(tab, panel == null && !inventoryDetailVisible, store, conversation, snackbar, notify) { headerModifier ->
+            Scaffold(snackbarHost = { InventoryFeedbackHost(snackbar) }, bottomBar = {
+                AppNavigation(tab) { selectTab(it) }
+            }) { padding ->
+                Column(Modifier.fillMaxSize().padding(padding)) {
+                    AppHeader(tab, store, { panel = "提醒" }, headerModifier)
+                    CloudStatus(store, onOpenAuth)
+                    if (store.storageError != null && !store.cloud.signedIn) {
+                        Text(store.storageError!!, color = Red, modifier = Modifier.padding(22.dp))
+                        Button(onClick = { panel = "隐私与安全" }, modifier = Modifier.padding(horizontal = 22.dp)) { Text(strings.get(R.string.ui_export___manage_data)) }
+                    } else HouseholdPullRefresh(
+                        enabled = store.cloud.signedIn && !store.cloud.expired && panel == null && !inventoryDetailVisible,
+                        busy = store.cloud.busy,
+                        onRefresh = { store.cloud.refresh() },
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                    ) {
+                        AnimatedContent(tab, Modifier.fillMaxSize(), transitionSpec = {
+                            val direction = if (targetState > initialState) 1 else -1
+                            (fadeIn(tween(AppMotion.Duration)) + slideInHorizontally(tween(AppMotion.Page, easing = AppMotion.easing)) { direction * pageTravel })
+                                .togetherWith(fadeOut(tween(AppMotion.Quick)) + slideOutHorizontally(tween(AppMotion.Duration, easing = AppMotion.easing)) { -direction * pageTravel / 2 })
+                                .using(null)
+                        }, label = "main-page") { page ->
+                            pageStates.SaveableStateProvider(page) {
+                                Box(Modifier.fillMaxSize().motionInput(page == tab)) {
+                                    when (page) {
+                                        0 -> Home(store, openItem, { selectTab(1) }, { panel = it }, { initialQuestion = it; panel = "AI 智能管家" })
+                                        1 -> RingInventoryPage(store, { stockItem, route -> selected = stockItem.id; panel = route },
+                                            { panel = "手动添加" }, notify, active = page == tab,
+                                            onDetailVisibilityChanged = { inventoryDetailVisible = it },
+                                            arrival = ringArrival.takeIf { page == tab },
+                                            onArrivalFinished = { if (ringArrival === it) ringArrival = null })
+                                        2 -> Shopping(store, { id, p -> selected = id; panel = p }, notify)
+                                        3 -> ProfilePage(store) { route ->
+                                            when (route) {
+                                                "我的家庭" -> openHousehold()
+                                                "登录 / 注册" -> onOpenAuth()
+                                                else -> panel = route
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -211,6 +221,41 @@ private fun MagicAppContent(store: InventoryStore, onOpenAuth: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HouseholdNavigation(
+    store: InventoryStore,
+    snackbar: SnackbarHostState,
+    notify: (String) -> Unit,
+    initiallyOpen: Boolean,
+    onOpenAuth: () -> Unit,
+    mainPage: @Composable (openHousehold: () -> Unit) -> Unit
+) {
+    var householdOpen by rememberSaveable { mutableStateOf(initiallyOpen) }
+    val focus = LocalFocusManager.current
+    val goBack = {
+        focus.clearFocus()
+        householdOpen = false
+    }
+    BackHandler(enabled = householdOpen, onBack = goBack)
+    AnimatedContent(
+        targetState = householdOpen,
+        modifier = Modifier.fillMaxSize().clipToBounds(),
+        transitionSpec = {
+            val direction = if (targetState) 1 else -1
+            val slide = tween<IntOffset>(AppMotion.Page, easing = AppMotion.easing)
+            (slideInHorizontally(slide) { direction * it } togetherWith
+                slideOutHorizontally(slide) { -direction * it }).using(null)
+        },
+        label = "household-navigation"
+    ) { household ->
+        val pageTag = if (household) "household-page" else "main-tabs-page"
+        Box(Modifier.fillMaxSize().testTag(pageTag).motionInput(household == householdOpen)) {
+            if (household) HouseholdPage(store, snackbar, notify, onOpenAuth = onOpenAuth, onBack = goBack)
+            else mainPage { householdOpen = true }
         }
     }
 }

@@ -349,7 +349,7 @@ internal fun ProfilePage(store: InventoryStore, open: (String) -> Unit) {
                 MewMascot(MewPose.Overview, Modifier.size(72.dp), strings.get(R.string.ui_mew_profile))
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(store.nickname, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
-                    Text(store.family, fontSize = 12.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                    if (store.family.isNotBlank()) Text(store.family, fontSize = 12.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                     Text(if (store.cloud.signedIn) strings.get(R.string.ui_edit_cloud_profile) else strings.get(R.string.ui_edit_local_profile), fontSize = 10.sp, lineHeight = 16.sp, color = colors.primary, modifier = Modifier.padding(top = 6.dp))
                 }
             }

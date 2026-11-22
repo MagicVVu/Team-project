@@ -72,7 +72,7 @@ class CloudStore(context: Context, private val apiFactory: (String, String) -> C
                 shopping = json.getJSONArray("shopping").objects().map { it.toShopping() }
                 products = json.optJSONArray("products")?.objects()?.map { productWithPhotos(it, a) }.orEmpty()
                 lastSync = json.optString("lastSync")
-                households = listOf(CloudHousehold(a.householdId, json.optString("householdName", "云端家庭"), "member"))
+                households = listOf(CloudHousehold(a.householdId, json.optString("householdName", "云端家庭"), json.optString("householdRole")))
             }
         }.onFailure { items = emptyList(); shopping = emptyList(); error = "云端缓存不可读，请联网刷新；本机游客数据仍保留" }
     }
@@ -139,6 +139,7 @@ class CloudStore(context: Context, private val apiFactory: (String, String) -> C
         val json = JSONObject().put("inventory", JSONArray(stockJson)).put("shopping", JSONArray(shoppingJson))
             .put("inventory_schema", "individual-v1")
             .put("lastSync", synced).put("householdName", household?.name ?: "云端家庭")
+            .put("householdRole", household?.role.orEmpty())
         if (productJson != null) json.put("products", JSONArray(productJson))
         else cache.getString(cacheKey(a), null)?.let { previous ->
             JSONObject(previous).takeIf { it.optString("inventory_schema") == "individual-v1" }?.optJSONArray("products")?.let { json.put("products", it) }
@@ -171,23 +172,26 @@ class CloudStore(context: Context, private val apiFactory: (String, String) -> C
         households = homes
         refreshData()
     }
-    suspend fun createHousehold(name: String) = guarded {
+    suspend fun createHousehold(name: String) =
+        enterHousehold("/api/v1/households", JSONObject().put("name", name.trim()))
+
+    suspend fun joinHousehold(code: String) =
+        enterHousehold("/api/v1/households/join", JSONObject().put("invite_code", code.trim()))
+
+    private suspend fun enterHousehold(path: String, body: JSONObject) = guarded {
         val a = requireNotNull(account)
-        val created = localizedApi(a.address, a.token).request("POST", "/api/v1/households", JSONObject().put("name", name.trim()))
-        val homes = localizedApi(a.address, a.token).households()
-        val next = a.copy(householdId = created.getString("id"))
-        credentials.save(next); account = next; households = homes
+        val result = localizedApi(a.address, a.token).request("POST", path, body)
+        val home = CloudHousehold(result.getString("id"), result.getString("name"), result.getString("my_role"))
+        val next = a.copy(householdId = home.id)
+        credentials.save(next); account = next; households = listOf(home)
         items = emptyList(); shopping = emptyList(); products = emptyList(); productError = null; lastSync = ""
-        refreshData()
-    }
-    suspend fun joinHousehold(code: String) = guarded {
-        val a = requireNotNull(account)
-        val joined = localizedApi(a.address, a.token).request("POST", "/api/v1/households/join", JSONObject().put("invite_code", code.trim()))
-        val next = a.copy(householdId = joined.getString("id"))
-        val homes = localizedApi(a.address, a.token).households()
-        credentials.save(next); account = next; households = homes
-        items = emptyList(); shopping = emptyList(); products = emptyList(); productError = null; lastSync = ""
-        refreshData()
+        try {
+            refreshData()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            error = failure.message ?: "家庭已保存，请刷新家庭数据"
+        }
     }
     suspend fun invitation(): String {
         var code = ""
@@ -361,9 +365,12 @@ class CloudStore(context: Context, private val apiFactory: (String, String) -> C
                 val next = a.copy(displayName = user.getString("display_name"))
                 credentials.save(next); account = next
             }
-            if (home != household?.name) {
-                api.request("PATCH", root, JSONObject().put("name", home.trim()))
-                households = api.households()
+            if (home.isNotBlank() && home != household?.name) {
+                val updated = api.request("PATCH", root, JSONObject().put("name", home.trim()))
+                households = households.map { current ->
+                    if (current.id == a.householdId) current.copy(name = updated.getString("name"),
+                        role = updated.optString("my_role", current.role)) else current
+                }
             }
         }
     }

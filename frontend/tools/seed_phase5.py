@@ -11,7 +11,8 @@ from app.security import hash_password
 assert os.environ.get("DB_NAME") == "magicvvu_p7_execution_test"
 assert os.environ.get("DB_HOST") == "db" and os.environ.get("ISOLATED_APP_TEST") == "yes"
 password = secrets.token_urlsafe(24)
-keys = ("owner", "other", "member", "legacy", "legacy_other", "legacy_ui")
+owner_keys = ("owner", "second_owner", "other")
+keys = (*owner_keys, "member", "legacy", "legacy_other", "legacy_ui")
 ids = {k: uuid4() for k in keys}
 phones = {k: "+1997" + str(secrets.randbelow(10**9)).zfill(9) for k in keys}
 homes = [uuid4(), uuid4(), uuid4()]
@@ -19,8 +20,8 @@ with SessionLocal.begin() as db:
     for k in keys:
         db.add(User(id=ids[k], phone=phones[k], password_hash=hash_password(password), display_name="P5 synthetic " + k))
     db.flush()
-    for i, h in enumerate(homes):
-        owner = ids["owner" if i < 2 else "other"]
+    for h, owner_key in zip(homes, owner_keys):
+        owner = ids[owner_key]
         db.add(Household(id=h, name="P5 synthetic " + h.hex[:8], created_by_user_id=owner))
         db.flush()
         db.add(HouseholdMember(household_id=h, user_id=owner, role="owner"))
