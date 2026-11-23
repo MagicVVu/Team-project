@@ -18,7 +18,7 @@ from app.models import (
 from app.schemas import (
     HouseholdCreateRequest, HouseholdResponse, InvitationResponse, JoinRequest, MemberResponse,
 )
-from app.security import digest_token, is_expired, make_token, now_utc
+from app.security import digest_token, is_expired, make_invitation_code, now_utc
 
 router = APIRouter(prefix="/api/v1/households", tags=["Households"])
 
@@ -266,14 +266,23 @@ def issue_invitation(
     member = membership_or_404(db, household_id, identity.user.id)
     if member.role not in ("owner", "admin"):
         raise HTTPException(status_code=403, detail="Only owners and admins may invite")
-    secret, secret_hash = make_token()
     expires = now_utc() + timedelta(minutes=30)
-    db.add(HouseholdInvitation(
-        household_id=household_id, created_by_user_id=identity.user.id,
-        code_hash=secret_hash, expires_at=expires,
-    ))
-    db.commit()
-    return InvitationResponse(invite_code=secret, expires_at=expires)
+    for _ in range(5):
+        code = make_invitation_code()
+        code_hash = digest_token(code)
+        try:
+            with db.begin_nested():
+                db.add(HouseholdInvitation(
+                    household_id=household_id, created_by_user_id=identity.user.id,
+                    code_hash=code_hash, expires_at=expires,
+                ))
+        except IntegrityError:
+            if db.scalar(select(HouseholdInvitation.id).where(HouseholdInvitation.code_hash == code_hash)) is None:
+                raise
+            continue
+        db.commit()
+        return InvitationResponse(invite_code=code, expires_at=expires)
+    raise HTTPException(status_code=503, detail="Could not issue an invite code. Please try again.")
 
 
 @router.post("/join", response_model=HouseholdResponse)
@@ -283,14 +292,15 @@ def join_household(
     db: Session = Depends(get_db),
 ) -> HouseholdResponse:
     # Lock household before invitation, matching all membership mutations.
+    code_hash = digest_token(payload.invite_code)
     household_id = db.scalar(select(HouseholdInvitation.household_id).where(
-        HouseholdInvitation.code_hash == digest_token(payload.invite_code)))
+        HouseholdInvitation.code_hash == code_hash))
     if household_id is None:
         raise HTTPException(400, "Invite code is invalid, used, or expired")
     lock_household(db, household_id)
     invitation = db.scalar(
         select(HouseholdInvitation)
-        .where(HouseholdInvitation.code_hash == digest_token(payload.invite_code))
+        .where(HouseholdInvitation.code_hash == code_hash)
         .with_for_update()
     )
     if invitation is None or invitation.used_at is not None or is_expired(invitation.expires_at):

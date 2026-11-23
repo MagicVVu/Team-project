@@ -123,7 +123,9 @@
     <string name="ui_save_household_name">Save household name</string>
     <string name="ui_household_members">Household members</string>
     <string name="ui_create_member_invite">Invite a new member</string>
-    <string name="ui_invite_code__valid_for_30_minutes">Invite code (valid for 30 minutes, one use only; share privately):\n%1$s</string>
+    <string name="ui_invite_validity_hint">This invite code is valid for 30 minutes and can only be used once.</string>
+    <string name="ui_copy_invite_code">Copy</string>
+    <string name="ui_dismiss_invite">OK</string>
     <string name="ui_new_household_name">New household name</string>
     <string name="ui_create_household">Create household</string>
     <string name="ui_household_invite_code">Household invite code</string>
@@ -408,7 +410,6 @@
     <string name="ui_action_failed">Action failed</string>
     <string name="ui_household_switched">Household switched</string>
     <string name="ui_household_name_updated">Household name updated</string>
-    <string name="ui_invite_created__valid_for_30_minutes">Invite created: valid for 30 minutes and one use</string>
     <string name="ui_household_created">Household created</string>
     <string name="ui_joined_household">Joined household</string>
     <string name="ui_add_to_shopping_list">Add to shopping list</string>

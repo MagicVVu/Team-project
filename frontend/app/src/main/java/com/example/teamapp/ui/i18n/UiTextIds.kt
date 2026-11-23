@@ -362,7 +362,6 @@ internal object UiTextIds {
         "操作失败" to R.string.ui_action_failed,
         "已切换家庭" to R.string.ui_household_switched,
         "家庭名称已更新" to R.string.ui_household_name_updated,
-        "邀请码已生成，30 分钟内有效，仅能使用一次" to R.string.ui_invite_created__valid_for_30_minutes,
         "家庭已创建" to R.string.ui_household_created,
         "已加入家庭" to R.string.ui_joined_household,
         "加入采购清单" to R.string.ui_add_to_shopping_list,

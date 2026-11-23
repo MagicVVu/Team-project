@@ -1,10 +1,6 @@
 package com.example.teamapp.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -21,10 +17,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.R
 import com.example.teamapp.data.CloudMember
 import com.example.teamapp.data.InventoryStore
+import com.example.teamapp.data.StockItem
+import com.example.teamapp.data.activeBatch
 import com.example.teamapp.ui.i18n.rememberUiStrings
 import com.example.teamapp.ui.theme.LocalLightDesign
 import kotlinx.coroutines.CancellationException
@@ -39,8 +38,9 @@ internal fun HouseholdPage(
     snackbar: SnackbarHostState,
     notify: (String) -> Unit,
     onOpenAuth: () -> Unit,
-    onBack: () -> Unit
-) = HouseholdScreen(store, snackbar, notify, onOpenAuth, onBack)
+    onBack: () -> Unit,
+    onOpenItem: ((StockItem) -> Unit)? = null
+) = HouseholdScreen(store, snackbar, notify, onOpenAuth, onBack, onOpenItem)
 
 @Composable
 internal fun CloudFamilySetup(store: InventoryStore, onLogin: () -> Unit) {
@@ -55,13 +55,22 @@ private fun HouseholdScreen(
     snackbar: SnackbarHostState,
     notify: (String) -> Unit,
     onOpenAuth: () -> Unit,
-    onBack: (() -> Unit)?
+    onBack: (() -> Unit)?,
+    onOpenItem: ((StockItem) -> Unit)? = null
 ) {
     val strings = rememberUiStrings()
     val cloud = store.cloud
     val scope = rememberCoroutineScope()
     val scopeKey = cloud.scopeKey
     val householdId = cloud.household?.id
+    var selectedLocation by rememberSaveable(scopeKey) { mutableStateOf<String?>(null) }
+    val householdScroll = rememberScrollState()
+    val inventory = store.items
+    val inventoryByLocation = remember(inventory) {
+        inventory.asSequence().filter { it.activeBatch }.groupBy { it.location.trim().ifEmpty { "待定位" } }
+    }
+    val backFromHeader = if (selectedLocation == null) onBack else ({ selectedLocation = null })
+    BackHandler(enabled = selectedLocation != null) { selectedLocation = null }
     var members by remember(scopeKey) { mutableStateOf(emptyList<CloudMember>()) }
     val memberReads = remember(scopeKey) { Mutex() }
     suspend fun syncMembers(refreshHousehold: Boolean): Boolean {
@@ -99,17 +108,18 @@ private fun HouseholdScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                if (onBack != null) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                if (backFromHeader != null) {
+                    IconButton(onClick = backFromHeader, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, strings.tr("返回", "Back"), tint = headerInk)
                     }
                 }
                 Text(
-                    strings.get(R.string.ui_my_household), modifier = Modifier.weight(1f)
-                        .padding(start = if (onBack == null) 12.dp else 0.dp).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = headerInk
+                    selectedLocation ?: strings.get(R.string.ui_my_household), modifier = Modifier.weight(1f)
+                        .padding(start = if (backFromHeader == null) 12.dp else 0.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = headerInk,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
-                if (onBack == null) TextButton(
+                if (backFromHeader == null) TextButton(
                     onClick = { scope.launch { cloud.logout(); onOpenAuth() } }, enabled = !cloud.busy
                 ) { Text(strings.get(R.string.ui_log_out_2), color = headerInk) }
             }
@@ -119,8 +129,16 @@ private fun HouseholdScreen(
                 onRefresh = { syncMembers(refreshHousehold = true) },
                 modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
+                val location = selectedLocation
+                if (location != null) {
+                    Column(Modifier.fillMaxSize()) {
+                        CloudStatus(store, onOpenAuth)
+                        HouseholdLocationContents(inventoryByLocation[location].orEmpty(), onOpenItem)
+                    }
+                    return@HouseholdPullRefresh
+                }
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+                    Modifier.fillMaxSize().verticalScroll(householdScroll).padding(22.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     CloudStatus(store, onOpenAuth)
@@ -152,7 +170,7 @@ private fun HouseholdScreen(
                             Text(strings.get(R.string.ui_household_members), fontWeight = FontWeight.Bold)
                             ModeNotice(strings.get(R.string.ui___local_administrator_invites_and_live, store.nickname))
                         }
-                        HouseholdLocations(store, notify)
+                        HouseholdLocationGrid(store, inventoryByLocation, onOpen = { selectedLocation = it }, notify = notify)
                     }
                 }
             }
@@ -310,36 +328,4 @@ private fun HouseholdSetupEntry(
                 }) { Text(label) }
         }
     )
-}
-
-@Composable
-private fun HouseholdLocations(store: InventoryStore, notify: (String) -> Unit) {
-    val strings = rememberUiStrings()
-    var location by rememberSaveable { mutableStateOf("") }
-    val initialLocations = remember { store.locations.toSet() }
-    Text(strings.get(R.string.ui_storage_location), fontWeight = FontWeight.Bold)
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        store.locations.forEach { place ->
-            key(place) {
-                val visible = remember {
-                    MutableTransitionState(place in initialLocations).apply { targetState = true }
-                }
-                AnimatedVisibility(
-                    visibleState = visible,
-                    enter = fadeIn(tween(AppMotion.Quick)) +
-                        expandVertically(tween(AppMotion.Duration, easing = AppMotion.easing))
-                ) { Text("◇  $place") }
-            }
-        }
-    }
-    Field(strings.get(R.string.ui_new_storage_location), location, { location = it })
-    OutlinedButton(onClick = {
-        if (location.isBlank()) {
-            notify(strings.get(R.string.ui_enter_a_location_name))
-        } else {
-            store.addLocation(location)
-            location = ""
-            notify(strings.get(R.string.ui_location_saved))
-        }
-    }) { Text(strings.get(R.string.ui_add_location)) }
 }

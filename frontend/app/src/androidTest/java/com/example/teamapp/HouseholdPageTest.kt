@@ -1,16 +1,22 @@
 package com.example.teamapp
 
+import android.content.ClipboardManager
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import android.view.accessibility.AccessibilityEvent
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.teamapp.data.CloudAccount
 import com.example.teamapp.data.CloudApi
 import com.example.teamapp.data.CloudCredentials
 import com.example.teamapp.data.CloudStore
 import com.example.teamapp.data.InventoryStore
+import com.example.teamapp.data.StockItem
 import com.example.teamapp.ui.CloudFamilySetup
 import com.example.teamapp.ui.HouseholdPage
 import com.example.teamapp.ui.MagicApp
@@ -143,9 +149,131 @@ class HouseholdPageTest {
         assertEquals(card.left, button.left)
         assertEquals(card.right, button.right)
         assertTrue("The invite button must be above the dissolve action", button.bottom <= dissolve.top)
-        invite.performClick()
-        compose.onNodeWithText("fixture-invitation", substring = true).performScrollTo().assertIsDisplayed()
     }
+
+    @Test fun inviteDialogCopiesTheEightCharacterCodeAndClosesOnConfirm() {
+        val api = openCloudHousehold("owner")
+        compose.onNodeWithText("邀请新成员").performScrollTo().performClick()
+        val inDialog = hasAnyAncestor(isDialog())
+        val code = compose.onNode(hasText(api.inviteCode) and inDialog).assertIsDisplayed()
+        val copy = compose.onNode(hasContentDescription("复制") and hasClickAction() and inDialog).assertIsDisplayed()
+        val confirm = compose.onNode(hasText("确定") and inDialog).assertIsDisplayed()
+        val layouts = mutableListOf<TextLayoutResult>()
+        code.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+        val layout = layouts.single()
+        assertEquals(1, layout.lineCount)
+        assertEquals(api.inviteCode.length, layout.getLineEnd(0, visibleEnd = true))
+        assertTrue("The invite code must not be ellipsized", !layout.isLineEllipsized(0))
+        val visible = code.fetchSemanticsNode().boundsInRoot
+        assertTrue("The full line must fit inside the code field",
+            layout.getLineLeft(0) >= 0f && layout.getLineRight(0) <= visible.width + 1f &&
+                layout.getLineBottom(0) <= visible.height + 1f)
+        assertTrue(copy.getUnclippedBoundsInRoot().left >= code.getUnclippedBoundsInRoot().right)
+        assertTrue(confirm.getUnclippedBoundsInRoot().top >= copy.getUnclippedBoundsInRoot().bottom)
+
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.executeAndWaitForEvent(
+            { copy.performClick() },
+            { event ->
+                event.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED &&
+                    event.text.any { it.toString() == "邀请码30分钟内有效，仅能使用一次" }
+            },
+            5_000
+        )
+        compose.runOnIdle {
+            val clipboard = target.getSystemService(ClipboardManager::class.java)
+            assertEquals(api.inviteCode, clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        }
+        code.assertIsDisplayed()
+        confirm.performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        compose.onNodeWithText(api.inviteCode).assertDoesNotExist()
+    }
+
+    @Test fun locationCardsShowTwoColumnsAndOnlyTheSelectedActiveInventory() {
+        val store = InventoryStore(context)
+        store.createLocalHousehold("测试家庭")
+        store.saveItem(StockItem(name = "酸奶", quantity = 2.0, unit = "瓶", location = "冰箱"))
+        store.saveItem(StockItem(name = "鸡蛋", quantity = 1.0, unit = "个", location = "冰箱"))
+        store.saveItem(StockItem(name = "食盐", quantity = 1.0, unit = "袋", location = "厨房"))
+        val finished = StockItem(name = "用完的牛奶", quantity = 1.0, unit = "盒", location = "冰箱")
+        store.saveItem(finished)
+        store.changeQuantity(finished.id, -1.0)
+        compose.setContent { TeamAppTheme { MagicApp(store, startInHousehold = true) } }
+
+        val fridge = locationCard("冰箱").performScrollTo().assertIsDisplayed()
+        val kitchen = locationCard("厨房")
+        val cabinet = locationCard("储物柜")
+        val balcony = locationCard("阳台")
+        val first = fridge.getUnclippedBoundsInRoot()
+        val second = kitchen.getUnclippedBoundsInRoot()
+        val third = cabinet.getUnclippedBoundsInRoot()
+        val fourth = balcony.getUnclippedBoundsInRoot()
+        assertEquals(first.top, second.top)
+        assertEquals(third.top, fourth.top)
+        assertEquals(first.left, third.left)
+        assertEquals(second.right, fourth.right)
+        assertTrue(first.right < second.left && first.bottom < third.top)
+        fridge.assert(hasText("3 件物品"))
+        kitchen.assert(hasText("1 件物品"))
+        cabinet.assert(hasText("0 件物品"))
+
+        fridge.performClick()
+        compose.onNodeWithText("鸡蛋").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText("酸奶").fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithText("食盐").assertDoesNotExist()
+        compose.onNodeWithText("用完的牛奶").assertDoesNotExist()
+        compose.onNodeWithText("鸡蛋").performClick()
+        compose.onNodeWithTag("inventory-detail-name").assertTextEquals("鸡蛋")
+        compose.onNodeWithText("关闭").performClick()
+        compose.onNodeWithTag("inventory-detail-name").assertDoesNotExist()
+        compose.onNodeWithText("鸡蛋").assertIsDisplayed()
+        Espresso.pressBack()
+        cabinet.performScrollTo().performClick()
+        compose.onNodeWithText("这里还没有在库物品").assertIsDisplayed()
+        compose.onNodeWithContentDescription("返回").performClick()
+        fridge.performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun addLocationOpensAFormAndPersistsOnlyOnSave() {
+        val store = InventoryStore(context)
+        store.createLocalHousehold("测试家庭")
+        showHouseholdPage(store)
+        val add = compose.onNode(hasText("新增存放位置") and hasClickAction())
+        add.performScrollTo().assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        add.performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("不保存的位置")
+        compose.onNodeWithText("取消").performClick()
+        locationCard("不保存的位置").assertDoesNotExist()
+
+        add.performClick()
+        val input = compose.onNode(hasSetTextAction())
+        val save = compose.onNodeWithText("保存").assertIsNotEnabled()
+        input.performTextInput("冰箱")
+        save.assertIsNotEnabled()
+        input.assertTextContains("冰箱")
+        input.performTextReplacement("地下室")
+        save.performClick()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        val added = locationCard("地下室").performScrollTo().assertIsDisplayed()
+        added.assert(hasText("0 件", substring = true))
+        assertEquals(1, InventoryStore(context).locations.count { it == "地下室" })
+        val first = locationCard("冰箱").getUnclippedBoundsInRoot()
+        val last = added.getUnclippedBoundsInRoot()
+        assertEquals(first.right - first.left, last.right - last.left)
+    }
+
+    @Test fun cloudInventoryIntroducesItsOwnStorageLocation() {
+        val stock = JSONObject().put("id", "remote-item").put("version", 1)
+            .put("name", "共享储物箱").put("unit", "个").put("storage_location", "楼梯间")
+        openCloudHousehold("member", JSONArray().put(stock))
+        val location = locationCard("楼梯间").performScrollTo().assertIsDisplayed()
+        location.assert(hasText("1 件", substring = true)).performClick()
+        compose.onNodeWithText("共享储物箱").assertIsDisplayed()
+    }
+
+    private fun locationCard(name: String) = compose.onNode(hasText(name) and hasClickAction())
 
     private fun assertIdentity(expectedName: String, expectedRole: String) {
         val inCard = hasAnyAncestor(hasTestTag("household-identity"))
@@ -153,24 +281,28 @@ class HouseholdPageTest {
         compose.onNode(hasText(expectedRole, substring = true) and inCard, useUnmergedTree = true).assertIsDisplayed()
     }
 
-    private fun openCloudHousehold(role: String): HouseholdApi {
-        val api = HouseholdApi(role)
+    private fun openCloudHousehold(role: String, inventory: JSONArray = JSONArray()): HouseholdApi {
+        val api = HouseholdApi(role, inventory)
         CloudCredentials(context).save(CloudAccount(BuildConfig.CLOUD_API_URL, "offline-test", "user", "测试用户", "home"))
         val cloud = CloudStore(context) { _, _ -> api }
         runBlocking { cloud.refresh() }
-        val store = InventoryStore(context, cloud)
+        showHouseholdPage(InventoryStore(context, cloud))
+        return api
+    }
+
+    private fun showHouseholdPage(store: InventoryStore) {
         val snackbar = SnackbarHostState()
         compose.setContent {
-            TeamAppTheme(darkTheme = false) {
+            TeamAppTheme {
                 AppLanguageProvider("zh-CN") {
                     HouseholdPage(store, snackbar, notify = {}, onOpenAuth = {}, onBack = {})
                 }
             }
         }
-        return api
     }
 
-    private class HouseholdApi(var role: String) : CloudApi(BuildConfig.CLOUD_API_URL) {
+    private class HouseholdApi(var role: String, private val inventory: JSONArray) : CloudApi(BuildConfig.CLOUD_API_URL) {
+        val inviteCode = "A7T4W6X9"
         var homeName = "原有家庭"
         var memberName = "测试用户"
         var renames = 0
@@ -184,10 +316,12 @@ class HouseholdPageTest {
                 method == "GET" && path == "/api/v1/households/home/members" ->
                     listOfRow(JSONObject().put("user_id", "user").put("display_name", memberName)
                         .put("role", role).put("joined_at", "2026-10-02T08:09:11Z"))
+                method == "GET" && path.startsWith("/api/v1/households/home/inventory-items?") ->
+                    JSONObject().put("items", inventory).put("total", inventory.length())
                 method == "GET" && path.startsWith("/api/v1/households/home/") ->
                     JSONObject().put("items", JSONArray()).put("total", 0)
                 method == "POST" && path == "/api/v1/households/home/invitations" ->
-                    JSONObject().put("invite_code", "fixture-invitation")
+                    JSONObject().put("invite_code", inviteCode)
                 method == "PATCH" && path == "/api/v1/households/home" -> {
                     check(role == "owner")
                     homeName = requireNotNull(body).getString("name")

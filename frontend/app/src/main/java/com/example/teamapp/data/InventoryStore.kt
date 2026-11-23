@@ -150,7 +150,20 @@ class InventoryStore(context: Context, val cloud: CloudStore = CloudStore(contex
             error(storageError.orEmpty())
         }
     }
-    fun addLocation(name: String) { if (name.isNotBlank() && name.trim() !in locations) locations = locations + name.trim(); persist() }
+    fun addLocation(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || trimmed in locations) return
+        check(!readFailed) { storageError.orEmpty() }
+        val previous = locations
+        locations = previous + trimmed
+        try {
+            persist(retryWrite = true)
+            check(storageError == null) { storageError.orEmpty() }
+        } catch (failure: Exception) {
+            locations = previous
+            throw failure
+        }
+    }
     fun rules(days: Int, minimums: Map<String, Double>) {
         require(!cloud.signedIn)
         require(days in 0..365 && minimums.values.all { it.isFinite() && it >= 0 })
@@ -195,9 +208,10 @@ class InventoryStore(context: Context, val cloud: CloudStore = CloudStore(contex
         put("items", JSONArray().apply { localItems.forEach { i -> put(JSONObject().apply { put("id", i.id); put("name", i.name); put("unit", i.unit); put("category", i.category); put("location", i.location); put("minimum", i.minimum); put("expiry", i.expiry); put("image", i.image); put("purchasedAt", i.purchasedAt); put("openedAt", i.openedAt); put("lifecycleStatus", i.lifecycleStatus); put("specification", i.specification); put("history", JSONArray(i.history)) }) } })
         put("purchases", JSONArray().apply { localPurchases.forEach { put(JSONObject().put("itemId", it.itemId).put("quantity", it.quantity)) } })
     }
-    private fun persist() {
-        if (storageError != null) return
-        if (!preferences.edit().putString("state", json().toString()).commit()) storageError = "保存失败，请检查设备存储空间并导出当前记录。"
+    private fun persist(retryWrite: Boolean = false) {
+        if (readFailed || (storageError != null && !retryWrite)) return
+        val saved = preferences.edit().putString("state", json().toString()).commit()
+        storageError = if (saved) null else "保存失败，请检查设备存储空间并导出当前记录。"
     }
     private fun JSONArray.strings() = (0 until length()).map { getString(it) }
 }

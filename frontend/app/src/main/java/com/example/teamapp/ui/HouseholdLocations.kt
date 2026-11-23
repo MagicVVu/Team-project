@@ -1,0 +1,140 @@
+package com.example.teamapp.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.teamapp.R
+import com.example.teamapp.data.InventoryStore
+import com.example.teamapp.data.StockItem
+import com.example.teamapp.ui.i18n.UiStrings
+import com.example.teamapp.ui.i18n.rememberUiStrings
+
+private fun UiStrings.locationItemCount(count: Int) = if (english) itemCount(count) else "$count 件物品"
+
+@Composable
+internal fun HouseholdLocationGrid(
+    store: InventoryStore,
+    inventoryByLocation: Map<String, List<StockItem>>,
+    onOpen: (String) -> Unit,
+    notify: (String) -> Unit
+) {
+    val strings = rememberUiStrings()
+    val locations = remember(store.locations, inventoryByLocation) {
+        (store.locations.map { it.trim() } + inventoryByLocation.keys).filter { it.isNotEmpty() }.distinct()
+    }
+    var adding by rememberSaveable(store.cloud.scopeKey) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(strings.get(R.string.ui_storage_location), Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        locations.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEach { place ->
+                    OutlinedCard(
+                        onClick = { onOpen(place) },
+                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("household-location-$place"),
+                        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(place, style = MaterialTheme.typography.titleMedium)
+                            Text(strings.locationItemCount(inventoryByLocation[place].orEmpty().size),
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        OutlinedButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth().testTag("household-location-add")) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(strings.get(R.string.ui_new_storage_location))
+        }
+    }
+    if (adding) {
+        var draft by rememberSaveable { mutableStateOf("") }
+        var error by remember { mutableStateOf("") }
+        val trimmed = draft.trim()
+        val duplicate = trimmed in locations
+        val message = when {
+            trimmed.isEmpty() -> strings.get(R.string.ui_enter_a_location_name)
+            duplicate -> strings.tr("此位置已存在", "This location already exists")
+            else -> error
+        }
+        AlertDialog(
+            onDismissRequest = { adding = false },
+            title = { Text(strings.get(R.string.ui_new_storage_location)) },
+            text = {
+                OutlinedTextField(value = draft, onValueChange = { draft = it; error = "" },
+                    label = { Text(strings.tr("位置名称", "Location name")) }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("household-location-name"),
+                    isError = duplicate || error.isNotEmpty(),
+                    supportingText = if (message.isNotEmpty()) { { Text(message) } } else null)
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        try {
+                            store.addLocation(trimmed)
+                            adding = false
+                            notify(strings.get(R.string.ui_location_saved))
+                        } catch (failure: Exception) {
+                            error = if (strings.english) strings.get(R.string.ui_could_not_save)
+                                else failure.message ?: strings.get(R.string.ui_could_not_save)
+                        }
+                    },
+                    enabled = trimmed.isNotEmpty() && !duplicate,
+                    modifier = Modifier.testTag("household-location-save")
+                ) { Text(strings.tr("保存", "Save")) }
+            },
+            dismissButton = { TextButton(onClick = { adding = false }) { Text(strings.get(R.string.ui_cancel)) } }
+        )
+    }
+}
+
+@Composable
+internal fun HouseholdLocationContents(items: List<StockItem>, onOpenItem: ((StockItem) -> Unit)?) {
+    val strings = rememberUiStrings()
+    val colors = MaterialTheme.colorScheme
+    LazyColumn(Modifier.fillMaxSize().testTag("household-location-contents"),
+        contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Text(strings.locationItemCount(items.size), style = MaterialTheme.typography.titleMedium)
+        }
+        if (items.isEmpty()) item {
+            Text(strings.tr("这里还没有在库物品", "No items are stored here yet"), color = colors.onSurfaceVariant)
+        }
+        items(items, key = { it.id }) { item ->
+            val open = if (onOpenItem == null) Modifier else Modifier.clickable(role = Role.Button) { onOpenItem(item) }
+            OutlinedCard(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().testTag("household-location-item-${item.id}").then(open).padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(item.name, style = MaterialTheme.typography.titleMedium)
+                        val facts = listOf(strings.label(item.category), item.specification).filter { it.isNotBlank() }
+                        if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant)
+                        if (item.expiry.isNotBlank()) Text(strings.get(R.string.ui_expires, item.expiry),
+                            style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    }
+                    if (onOpenItem != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null,
+                        tint = colors.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}

@@ -124,7 +124,7 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
     val sheetItem = item ?: retainedItem
     val pageTravel = with(LocalDensity.current) { 28.dp.roundToPx() }
     BackHandler(panel != null) { closePanel() }
-    HouseholdNavigation(store, snackbar, notify, startInHousehold, onOpenAuth) { openHousehold ->
+    HouseholdNavigation(store, snackbar, notify, startInHousehold, onOpenAuth, openItem) { openHousehold ->
         AssistantPullLayer(tab, panel == null && !inventoryDetailVisible, store, conversation, snackbar, notify) { headerModifier ->
             Scaffold(snackbarHost = { InventoryFeedbackHost(snackbar) }, bottomBar = {
                 AppNavigation(tab) { selectTab(it) }
@@ -232,6 +232,7 @@ private fun HouseholdNavigation(
     notify: (String) -> Unit,
     initiallyOpen: Boolean,
     onOpenAuth: () -> Unit,
+    onOpenItem: (StockItem) -> Unit,
     mainPage: @Composable (openHousehold: () -> Unit) -> Unit
 ) {
     var householdOpen by rememberSaveable { mutableStateOf(initiallyOpen) }
@@ -254,7 +255,7 @@ private fun HouseholdNavigation(
     ) { household ->
         val pageTag = if (household) "household-page" else "main-tabs-page"
         Box(Modifier.fillMaxSize().testTag(pageTag).motionInput(household == householdOpen)) {
-            if (household) HouseholdPage(store, snackbar, notify, onOpenAuth = onOpenAuth, onBack = goBack)
+            if (household) HouseholdPage(store, snackbar, notify, onOpenAuth = onOpenAuth, onBack = goBack, onOpenItem = onOpenItem)
             else mainPage { householdOpen = true }
         }
     }

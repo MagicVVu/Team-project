@@ -1,5 +1,11 @@
 package com.example.teamapp.ui
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.os.Build
+import android.os.PersistableBundle
+import android.widget.Toast
 import com.example.teamapp.ui.i18n.rememberUiStrings
 import com.example.teamapp.R
 import androidx.compose.foundation.layout.*
@@ -11,8 +17,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.example.teamapp.data.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -43,12 +55,11 @@ internal fun CloudFamilyPanel(
     var invitation by remember(cloud.scopeKey) { mutableStateOf("") }
     var error by remember(cloud.scopeKey) { mutableStateOf("") }
     val canManage = home.role == "owner" || home.role == "admin"
-    fun execute(message: String, block: suspend () -> Unit) {
+    fun createInvitation() {
         scope.launch {
             try {
-                block()
+                invitation = cloud.invitation()
                 error = ""
-                notify(strings.label(message))
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -70,16 +81,85 @@ internal fun CloudFamilyPanel(
         FamilyManagement(cloud, members, changed = onMembersChanged) {
             if (canManage) {
                 OutlinedButton(
-                    onClick = { execute("邀请码已生成，30 分钟内有效，仅能使用一次") { invitation = cloud.invitation() } },
+                    onClick = ::createInvitation,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !cloud.busy && !cloud.expired
                 ) { Text(strings.get(R.string.ui_create_member_invite)) }
-                if (invitation.isNotBlank()) androidx.compose.foundation.text.selection.SelectionContainer {
-                    Text(strings.get(R.string.ui_invite_code__valid_for_30_minutes, invitation))
-                }
+                if (invitation.isNotBlank()) HouseholdInvitationDialog(invitation) { invitation = "" }
             }
         }
         MotionErrorText(error)
+    }
+}
+
+@Composable
+private fun HouseholdInvitationDialog(code: String, onDismiss: () -> Unit) {
+    val strings = rememberUiStrings()
+    val context = LocalContext.current
+    val title = strings.get(R.string.ui_household_invite_code)
+    val colors = MaterialTheme.colorScheme
+    fun copyCode() {
+        val clip = ClipData.newPlainText(title, code)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            clip.description.extras = PersistableBundle().apply {
+                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+        }
+        requireNotNull(context.getSystemService(ClipboardManager::class.java)).setPrimaryClip(clip)
+        Toast.makeText(context, strings.get(R.string.ui_invite_validity_hint), Toast.LENGTH_SHORT).show()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = colors.primaryContainer,
+                contentColor = colors.onPrimaryContainer
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                        .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HouseholdInviteCode(code, Modifier.weight(1f))
+                    VerticalDivider(Modifier.height(24.dp), color = colors.onPrimaryContainer.copy(alpha = 0.24f))
+                    IconButton(onClick = ::copyCode, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            painterResource(R.drawable.ic_content_copy),
+                            contentDescription = strings.get(R.string.ui_copy_invite_code),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = MaterialTheme.shapes.medium
+            ) { Text(strings.get(R.string.ui_dismiss_invite), style = MaterialTheme.typography.titleSmall) }
+        }
+    )
+}
+
+@Composable
+private fun HouseholdInviteCode(code: String, modifier: Modifier) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.headlineMedium.copy(
+        fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+        lineHeight = 1.25.em, letterSpacing = 0.035.em
+    )
+    BoxWithConstraints(modifier) {
+        val widthPx = constraints.maxWidth
+        val fontSize = remember(code, widthPx, style, measurer) {
+            val size = (30 downTo 16 step 2).firstOrNull {
+                measurer.measure(code, style.copy(fontSize = it.sp), softWrap = false).size.width <= widthPx
+            }
+            (size ?: 16).sp
+        }
+        Text(code, style = style, fontSize = fontSize)
     }
 }
 

@@ -95,7 +95,13 @@ class InvitationResponse(BaseModel):
 
 class JoinRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    invite_code: str = Field(min_length=20, max_length=128)
+    invite_code: str = Field(min_length=8, max_length=128, pattern=r"^([A-Za-z0-9]{8}|[A-Za-z0-9_-]{20,128})$")
+
+    @field_validator("invite_code")
+    @classmethod
+    def normalize_short_code(cls, code: str) -> str:
+        # Previously issued URL-safe tokens remain case-sensitive until expiry.
+        return code.upper() if len(code) == 8 else code
 
 
 class ProfileUpdateRequest(BaseModel):

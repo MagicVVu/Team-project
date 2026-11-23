@@ -123,7 +123,9 @@
     <string name="ui_save_household_name">保存家庭名称</string>
     <string name="ui_household_members">家庭成员</string>
     <string name="ui_create_member_invite">邀请新成员</string>
-    <string name="ui_invite_code__valid_for_30_minutes">邀请码（30 分钟内有效，仅能使用一次，请私下分享）：\n%1$s</string>
+    <string name="ui_invite_validity_hint">邀请码30分钟内有效，仅能使用一次</string>
+    <string name="ui_copy_invite_code">复制</string>
+    <string name="ui_dismiss_invite">确定</string>
     <string name="ui_new_household_name">新家庭名称</string>
     <string name="ui_create_household">创建家庭</string>
     <string name="ui_household_invite_code">家庭邀请码</string>
@@ -408,7 +410,6 @@
     <string name="ui_action_failed">操作失败</string>
     <string name="ui_household_switched">已切换家庭</string>
     <string name="ui_household_name_updated">家庭名称已更新</string>
-    <string name="ui_invite_created__valid_for_30_minutes">邀请码已生成，30 分钟内有效，仅能使用一次</string>
     <string name="ui_household_created">家庭已创建</string>
     <string name="ui_joined_household">已加入家庭</string>
     <string name="ui_add_to_shopping_list">加入采购清单</string>

@@ -51,6 +51,15 @@ def make_token() -> tuple[str, str]:
     return token, digest_token(token)
 
 
+def make_invitation_code() -> str:
+    # O/0 and I/1 are easy to confuse when reading a code from another screen.
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    while True:
+        code = "".join(secrets.choice(alphabet) for _ in range(8))
+        if not code.isalpha() and not code.isdigit():
+            return code
+
+
 def digest_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
