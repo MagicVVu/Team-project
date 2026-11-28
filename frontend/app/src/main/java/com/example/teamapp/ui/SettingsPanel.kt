@@ -4,11 +4,6 @@ import com.example.teamapp.ui.i18n.rememberUiStrings
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -47,33 +42,6 @@ internal fun SettingsPanel(store: InventoryStore, page: String, notify: (String)
                     runCatching { store.profileSynced(name, store.family) }.onSuccess { notify(strings.get(R.string.ui_profile_saved)); close() }.onFailure { notify(it.message ?: strings.get(R.string.ui_could_not_save)) }
                 } }) { Text(strings.get(R.string.ui_save_profile)) }
                 if (store.cloud.signedIn) OutlinedButton(onClick = { scope.launch { store.cloud.logout(); notify(strings.get(R.string.ui_logged_out__back_in_local_space)); close() } }, enabled = !store.cloud.busy) { Text(strings.get(R.string.ui_log_out_2)) }
-            }
-            "我的家庭" -> {
-                if (store.cloud.signedIn) CloudFamilyPanel(store, notify) else {
-                var family by rememberSaveable { mutableStateOf(store.family) }
-                Field(strings.get(R.string.ui_household_name), family, { family = it })
-                Button(onClick = { if (family.isBlank()) notify(strings.get(R.string.ui_enter_a_household_name)) else { store.profile(store.nickname, family); notify(strings.get(R.string.ui_household_name_saved)) } }) { Text(strings.get(R.string.ui_save_household_name)) }
-                Text(strings.get(R.string.ui_household_members), fontWeight = FontWeight.Bold)
-                ModeNotice(strings.get(R.string.ui___local_administrator_invites_and_live, store.nickname))
-                }
-                var location by rememberSaveable { mutableStateOf("") }
-                val initialLocations = remember { store.locations.toSet() }
-                Text(strings.get(R.string.ui_storage_location), fontWeight = FontWeight.Bold)
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    store.locations.forEach { place ->
-                        key(place) {
-                            val visible = remember {
-                                MutableTransitionState(place in initialLocations).apply { targetState = true }
-                            }
-                            AnimatedVisibility(
-                                visibleState = visible,
-                                enter = fadeIn(tween(AppMotion.Quick)) + expandVertically(tween(AppMotion.Duration, easing = AppMotion.easing))
-                            ) { Text("◇  $place") }
-                        }
-                    }
-                }
-                Field(strings.get(R.string.ui_new_storage_location), location, { location = it })
-                OutlinedButton(onClick = { if (location.isBlank()) notify(strings.get(R.string.ui_enter_a_location_name)) else { store.addLocation(location); location = ""; notify(strings.get(R.string.ui_location_saved)) } }) { Text(strings.get(R.string.ui_add_location)) }
             }
             "库存检测规则" -> {
                 var days by rememberSaveable { mutableStateOf(store.reminderDays.toString()) }

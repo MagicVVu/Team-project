@@ -54,6 +54,14 @@ fun AppEntry(store: InventoryStore) {
 private fun AppEntryContent(store: InventoryStore) {
     var showAuth by rememberSaveable { mutableStateOf(!store.cloud.signedIn) }
     var entryVersion by rememberSaveable { mutableIntStateOf(0) }
+    val needsHousehold = store.cloud.signedIn && store.cloud.account?.householdId.isNullOrBlank()
+    var landing by rememberSaveable(store.cloud.account?.userId) {
+        mutableStateOf(if (needsHousehold) HouseholdLanding.Setup else HouseholdLanding.Home)
+    }
+    LaunchedEffect(needsHousehold, store.cloud.busy) {
+        if (needsHousehold) landing = HouseholdLanding.Setup
+        else if (landing == HouseholdLanding.Setup && !store.cloud.busy) landing = HouseholdLanding.Household
+    }
     val owner = LocalContext.current as? LifecycleOwner
     LaunchedEffect(store.cloud.scopeKey, store.cloud.expired) {
         if (store.cloud.expired) showAuth = true
@@ -66,13 +74,21 @@ private fun AppEntryContent(store: InventoryStore) {
             }
         }
     }
-    AppMotionContent(Triple(showAuth, entryVersion, store.cloud.scopeKey), Modifier.fillMaxSize(), label = "authentication") { entry ->
+    // Keep the onboarding screen mounted until its create/join request finishes syncing.
+    val route = when {
+        showAuth -> "auth"
+        needsHousehold || landing == HouseholdLanding.Setup -> "setup"
+        else -> store.cloud.scopeKey
+    }
+    AppMotionContent(Triple(showAuth, entryVersion, route), Modifier.fillMaxSize(), label = "authentication") { entry ->
         if (entry.first) AuthScreen(store) { entryVersion++; showAuth = false }
-        else if (store.cloud.signedIn && store.cloud.account?.householdId.isNullOrBlank()) {
+        else if (entry.third == "setup") {
             CloudFamilySetup(store) { entryVersion++; showAuth = true }
-        } else MagicApp(store, onOpenAuth = { entryVersion++; showAuth = true })
+        } else MagicApp(store, startInHousehold = landing == HouseholdLanding.Household, onOpenAuth = { entryVersion++; showAuth = true })
     }
 }
+
+private enum class HouseholdLanding { Home, Setup, Household }
 
 @Composable
 internal fun AuthScreen(store: InventoryStore? = null, onContinue: () -> Unit) {

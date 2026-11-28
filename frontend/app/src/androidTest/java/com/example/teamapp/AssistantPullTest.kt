@@ -127,7 +127,8 @@ class AssistantPullTest {
         var minimumCordHeight = restHeight
         val edges = mutableListOf<Float>()
         val surfaceHeights = mutableListOf<Float>()
-        repeat(75) { frame ->
+        val settledFrame = 34
+        repeat(42) { frame ->
             compose.mainClock.advanceTimeBy(16)
             edges += compose.onNodeWithTag("assistant-curtain").fetchSemanticsNode().boundsInRoot.bottom
             surfaceHeights += compose.onNodeWithTag("assistant-impact-surface").fetchSemanticsNode().boundsInRoot.height
@@ -135,23 +136,29 @@ class AssistantPullTest {
                 minimumCordHeight = minOf(minimumCordHeight,
                     compose.onNodeWithTag("assistant-cord-recoil").fetchSemanticsNode().boundsInRoot.height)
             }
+            if (frame == settledFrame) compose.onNodeWithTag("assistant-close").assertIsDisplayed()
         }
         Assert.assertTrue("Activated cord stays mounted through its overshoot", minimumCordHeight < restHeight - 1f)
         Assert.assertTrue("Paper descends while the cord starts recoiling", edges[5] > fullHeight * .01f)
         val firstLanding = edges.indexOfFirst { it > fullHeight - pixelsPerDp }
-        Assert.assertTrue("Gravity fall lands around 472ms plus startup frames", firstLanding in 28..32)
-        Assert.assertTrue("Descent accelerates after release", edges[14] - edges[7] > edges[7] - edges[0])
-        Assert.assertTrue("Descent keeps accelerating toward landing", edges[22] - edges[17] > edges[17] - edges[12])
+        Assert.assertTrue("Gravity fall lands around 304ms plus startup frames", firstLanding in 18..21)
+        Assert.assertTrue("Descent accelerates after release", edges[10] - edges[5] > edges[5] - edges[0])
+        Assert.assertTrue("Descent keeps accelerating toward landing", edges[17] - edges[14] > edges[14] - edges[11])
         val lifts = edges.drop(firstLanding).map { fullHeight - it }
         Assert.assertTrue("Impact rebounds only a few physical pixels", lifts.max() in 6f..11f)
+        Assert.assertTrue("The rebound remains visible across at least seven frames", lifts.count { it > 1f } >= 7)
         val rising = lifts.zipWithNext().count { (previous, next) -> previous <= 1f && next > 1f }
         Assert.assertEquals("One rebound without sustained oscillation", 1, rising)
-        Assert.assertTrue("Collision briefly compresses the sheet",
-            surfaceHeights.subList(firstLanding, firstLanding + 4).min() < fullHeight * .998f)
+        val firstCompression = surfaceHeights.subList(firstLanding, firstLanding + 4).min()
+        Assert.assertTrue("Collision briefly compresses the sheet", firstCompression < fullHeight * .998f)
+        val secondLanding = firstLanding + lifts.indexOfLast { it > 1f } + 1
+        val secondCompression = surfaceHeights.drop(secondLanding).min()
+        Assert.assertTrue("The second impact compresses the sheet less than the first",
+            secondCompression > firstCompression && secondCompression < fullHeight * .999f)
         // During descent bounds are clipped by the screen; inspect deformation only after contact.
         Assert.assertTrue("Collision deformation stays below one percent",
             surfaceHeights.drop(firstLanding).min() >= fullHeight * .99f)
-        Assert.assertEquals("Paper settles within 740ms including startup", fullHeight, edges[45], 1f)
+        Assert.assertEquals("Paper settles within 560ms including startup", fullHeight, edges[settledFrame], 1f)
         Assert.assertEquals("Compression fully recovers", fullHeight, surfaceHeights.last(), 1f)
         Assert.assertEquals("Paper settles with full coverage", fullHeight, edges.last(), 1f)
         compose.onNodeWithTag("assistant-cord-recoil").assertDoesNotExist()

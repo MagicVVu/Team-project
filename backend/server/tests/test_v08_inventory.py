@@ -85,6 +85,27 @@ def test_cross_household_source_and_profile_rules(state):
     assert client.patch("/api/v1/users/me", headers=headers(), json={"display_name": "New name"}).json()["display_name"] == "New name"
 
 
+def test_one_household_at_a_time(state):
+    client, _, ids = state
+    households = "/api/v1/households"
+    member = headers("member")
+    create_home = {"name": "New household"}
+    invitation = client.post(f"{households}/{ids['other_home']}/invitations", headers=headers("outsider"))
+    assert invitation.status_code == 201
+    join = {"invite_code": invitation.json()["invite_code"]}
+
+    assert client.post(households, headers=member, json=create_home).status_code == 409
+    assert client.post(households + "/join", headers=member, json=join).status_code == 409
+    assert client.post(f"{households}/{ids['home']}/leave", headers=member).status_code == 204
+    # The refused request must leave the one-time invitation available.
+    joined = client.post(households + "/join", headers=member, json=join)
+    assert joined.status_code == 200 and joined.json()["id"] == str(ids["other_home"])
+    assert client.post(f"{households}/{ids['other_home']}/leave", headers=member).status_code == 204
+    created = client.post(households, headers=member, json=create_home)
+    assert created.status_code == 201
+    assert [home["id"] for home in client.get(households, headers=member).json()] == [created.json()["id"]]
+
+
 def test_shopping_create_with_stable_id_and_validation(state):
     client, _, ids = state
     stable_id = str(uuid4())

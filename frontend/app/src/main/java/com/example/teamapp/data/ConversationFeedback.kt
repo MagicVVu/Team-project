@@ -8,8 +8,7 @@ internal object ConversationFeedback {
     fun dialogue(raw: String, locale: String = "zh-CN"): String {
         val metadata = raw.takeIf { it.isNotBlank() }?.let(::JSONObject)?.optJSONObject("dialogue") ?: return ""
         if (locale == "en") return when (metadata.stringOrEmpty("status")) {
-            "", "completed" -> ""
-            "needs_input" -> "More information is needed. Review the reply and supply the missing details."
+            "", "completed", "needs_input" -> ""
             "needs_confirmation" -> "Waiting for your review and confirmation; nothing has been executed."
             "stopped" -> {
                 val reason = when (metadata.stringOrEmpty("loop_stop_reason").ifBlank { metadata.stringOrEmpty("stop_reason") }) {
@@ -24,8 +23,7 @@ internal object ConversationFeedback {
             else -> "The processing status is unavailable. The original reply and verified information are retained."
         }
         return when (metadata.stringOrEmpty("status")) {
-            "", "completed" -> ""
-            "needs_input" -> "需要补充资料，请查看本轮回答后继续补充。"
+            "", "completed", "needs_input" -> ""
             "needs_confirmation" -> "等待你核对并确认；尚未执行。"
             "stopped" -> {
                 val reason = when (metadata.stringOrEmpty("stop_reason").lowercase(Locale.ROOT)) {

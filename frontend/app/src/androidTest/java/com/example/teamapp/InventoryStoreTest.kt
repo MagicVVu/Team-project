@@ -19,6 +19,22 @@ class InventoryStoreTest {
     }
     @Before fun setup() { context.getSharedPreferences("magicvvu_v1", 0).edit().clear().commit() }
     @After fun cleanup() { context.getSharedPreferences("magicvvu_v1", 0).edit().clear().commit() }
+    @Test fun legacyHouseholdNamesDistinguishTheDefaultFromAnExplicitChoice() {
+        val prefs = context.getSharedPreferences("magicvvu_v1", 0)
+        val legacy = org.json.JSONObject().put("items", org.json.JSONArray()).put("purchases", org.json.JSONArray())
+        fun restore(name: String): InventoryStore {
+            prefs.edit().putString("state", legacy.put("family", name).toString()).commit()
+            return InventoryStore(context)
+        }
+        val existing = restore("林间小屋")
+        assertTrue(existing.hasLocalHousehold)
+        assertEquals("林间小屋", existing.family)
+        val guest = restore("温暖的家")
+        assertFalse(guest.hasLocalHousehold)
+        guest.createLocalHousehold("温暖的家")
+        assertTrue(InventoryStore(context).hasLocalHousehold)
+        assertTrue(runCatching { guest.createLocalHousehold("第二个家") }.isFailure)
+    }
     @Test fun purchasingUsesActualAmountAndPersistsAcrossInstances() {
         val store = InventoryStore(context)
         val item = StockItem(name = "测试牛奶", quantity = 1.0, unit = "盒", minimum = 3.0)

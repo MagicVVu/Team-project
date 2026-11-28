@@ -1,5 +1,11 @@
 package com.example.teamapp.ui
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.os.Build
+import android.os.PersistableBundle
+import android.widget.Toast
 import com.example.teamapp.ui.i18n.rememberUiStrings
 import com.example.teamapp.R
 import androidx.compose.foundation.layout.*
@@ -11,9 +17,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.example.teamapp.data.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -32,65 +43,123 @@ internal fun CloudStatus(store: InventoryStore, onLogin: () -> Unit) {
 }
 
 @Composable
-internal fun CloudFamilySetup(store: InventoryStore, onLogin: () -> Unit) {
+internal fun CloudFamilyPanel(
+    cloud: CloudStore,
+    members: List<CloudMember>,
+    onMembersChanged: () -> Unit,
+    notify: (String) -> Unit
+) {
+    val home = cloud.household ?: return
     val strings = rememberUiStrings()
     val scope = rememberCoroutineScope()
-    Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(strings.get(R.string.ui_welcome, store.nickname), style = MaterialTheme.typography.headlineSmall)
-            Text(strings.get(R.string.ui_create_a_household_or_join_one))
-            CloudStatus(store, onLogin)
-            CloudFamilyPanel(store) {}
-            TextButton(onClick = { scope.launch { store.cloud.logout(); onLogin() } }) { Text(strings.get(R.string.ui_log_out)) }
+    var invitation by remember(cloud.scopeKey) { mutableStateOf("") }
+    var error by remember(cloud.scopeKey) { mutableStateOf("") }
+    val canManage = home.role == "owner" || home.role == "admin"
+    fun createInvitation() {
+        scope.launch {
+            try {
+                invitation = cloud.invitation()
+                error = ""
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.message ?: strings.tr("操作失败，请重试", "Could not complete this action. Try again.")
+            }
         }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        key(cloud.scopeKey) {
+            HouseholdIdentityCard(
+                name = home.name, role = strings.householdRole(home.role),
+                canRename = canManage && !cloud.expired, busy = cloud.busy
+            ) { name ->
+                cloud.profile(requireNotNull(cloud.account).displayName, name)
+                notify(strings.get(R.string.ui_household_name_updated))
+            }
+        }
+        Text(strings.get(R.string.ui_household_members), fontWeight = FontWeight.Bold)
+        FamilyManagement(cloud, members, changed = onMembersChanged) {
+            if (canManage) {
+                OutlinedButton(
+                    onClick = ::createInvitation,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !cloud.busy && !cloud.expired
+                ) { Text(strings.get(R.string.ui_create_member_invite)) }
+                if (invitation.isNotBlank()) HouseholdInvitationDialog(invitation) { invitation = "" }
+            }
+        }
+        MotionErrorText(error)
     }
 }
 
 @Composable
-internal fun CloudFamilyPanel(store: InventoryStore, notify: (String) -> Unit) {
+private fun HouseholdInvitationDialog(code: String, onDismiss: () -> Unit) {
     val strings = rememberUiStrings()
-    val cloud = store.cloud
-    val scope = rememberCoroutineScope()
-    var newName by rememberSaveable { mutableStateOf("") }
-    var code by rememberSaveable { mutableStateOf("") }
-    var rename by rememberSaveable(cloud.account?.householdId, cloud.household?.name) { mutableStateOf(cloud.household?.name.orEmpty()) }
-    var invitation by remember(cloud.scopeKey) { mutableStateOf("") }
-    var members by remember(cloud.scopeKey) { mutableStateOf<List<CloudMember>>(emptyList()) }
-    var error by remember { mutableStateOf("") }
-    fun execute(message: String = "已保存", block: suspend () -> Unit) {
-        scope.launch { runCatching { block() }.onSuccess { error = ""; notify(strings.label(message)) }.onFailure { error = it.message ?: "操作失败" } }
+    val context = LocalContext.current
+    val title = strings.get(R.string.ui_household_invite_code)
+    val colors = MaterialTheme.colorScheme
+    fun copyCode() {
+        val clip = ClipData.newPlainText(title, code)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            clip.description.extras = PersistableBundle().apply {
+                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+        }
+        requireNotNull(context.getSystemService(ClipboardManager::class.java)).setPrimaryClip(clip)
+        Toast.makeText(context, strings.get(R.string.ui_invite_validity_hint), Toast.LENGTH_SHORT).show()
     }
-    LaunchedEffect(cloud.scopeKey) { runCatching { cloud.members() }.onSuccess { members = it } }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(strings.get(R.string.ui_my_household), fontWeight = FontWeight.Bold)
-        cloud.households.forEach { home ->
-            OutlinedButton(enabled = !cloud.busy && !cloud.expired, onClick = { execute("已切换家庭") { cloud.selectHousehold(home.id) } }, modifier = Modifier.fillMaxWidth().testTag("family-${home.id}")) {
-                Text("${if (home.id == cloud.account?.householdId) "✓ " else ""}${home.name} · ${home.role}")
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = colors.primaryContainer,
+                contentColor = colors.onPrimaryContainer
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                        .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HouseholdInviteCode(code, Modifier.weight(1f))
+                    VerticalDivider(Modifier.height(24.dp), color = colors.onPrimaryContainer.copy(alpha = 0.24f))
+                    IconButton(onClick = ::copyCode, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            painterResource(R.drawable.ic_content_copy),
+                            contentDescription = strings.get(R.string.ui_copy_invite_code),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
             }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = MaterialTheme.shapes.medium
+            ) { Text(strings.get(R.string.ui_dismiss_invite), style = MaterialTheme.typography.titleSmall) }
         }
-        if (cloud.household != null) {
-            Field(strings.get(R.string.ui_current_household_name), rename, { rename = it })
-            Button(enabled = !cloud.busy && rename.isNotBlank() && cloud.household?.role in listOf("owner", "admin"),
-                onClick = { execute("家庭名称已更新") { cloud.profile(store.nickname, rename) } }) { Text(strings.get(R.string.ui_save_household_name)) }
-            Text(strings.get(R.string.ui_household_members), fontWeight = FontWeight.Bold)
-            FamilyManagement(cloud, members, changed = { execute("家庭成员已更新") {
-                cloud.refresh(); members = if (cloud.household != null) cloud.members() else emptyList()
-            } })
-            OutlinedButton(enabled = !cloud.busy && cloud.household?.role in listOf("owner", "admin"),
-                onClick = { execute("邀请码已生成，30 分钟内有效，仅能使用一次") { invitation = cloud.invitation() } }) { Text(strings.get(R.string.ui_create_member_invite)) }
-            if (invitation.isNotBlank()) androidx.compose.foundation.text.selection.SelectionContainer {
-                Text(strings.get(R.string.ui_invite_code__valid_for_30_minutes, invitation))
+    )
+}
+
+@Composable
+private fun HouseholdInviteCode(code: String, modifier: Modifier) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.headlineMedium.copy(
+        fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+        lineHeight = 1.25.em, letterSpacing = 0.035.em
+    )
+    BoxWithConstraints(modifier) {
+        val widthPx = constraints.maxWidth
+        val fontSize = remember(code, widthPx, style, measurer) {
+            val size = (30 downTo 16 step 2).firstOrNull {
+                measurer.measure(code, style.copy(fontSize = it.sp), softWrap = false).size.width <= widthPx
             }
+            (size ?: 16).sp
         }
-        HorizontalDivider()
-        Field(strings.get(R.string.ui_new_household_name), newName, { newName = it })
-        Button(enabled = !cloud.busy && !cloud.expired && newName.isNotBlank(),
-            onClick = { execute("家庭已创建") { cloud.createHousehold(newName); newName = "" } }) { Text(strings.get(R.string.ui_create_household)) }
-        Field(strings.get(R.string.ui_household_invite_code), code, { code = it })
-        OutlinedButton(enabled = !cloud.busy && !cloud.expired && code.isNotBlank(),
-            onClick = { execute("已加入家庭") { cloud.joinHousehold(code); code = "" } }) { Text(strings.get(R.string.ui_join_household)) }
-        MotionErrorText(error)
-        Text(strings.get(R.string.ui_switching_households_shows_only_that_household_s), style = MaterialTheme.typography.bodySmall)
+        Text(code, style = style, fontSize = fontSize)
     }
 }
 

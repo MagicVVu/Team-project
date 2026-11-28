@@ -81,7 +81,7 @@ internal fun AddFlow(
                     focus.clearFocus()
                     if (step.index + 1 < step.total) index = step.index + 1 else close()
                 }, cancel = { focus.clearFocus(); reviewVersion++; review = false; draftSource = ""; index = 0 }, sourceText = step.sourceText,
-                    onAdded = { if (mode == "手动添加") onAdded(it) })
+                    onAdded = { if (mode == "手动添加") onAdded(it) }, showGuidance = mode != "手动添加")
             }
         }
     } else {
@@ -108,7 +108,18 @@ internal fun AddFlow(
 }
 
 @Composable
-internal fun Editor(store: InventoryStore, initial: StockItem?, image: String = "", draft: VoiceDraft? = null, notify: (String) -> Unit, onSaved: () -> Unit, cancel: (() -> Unit)? = null, sourceText: String = "", onAdded: (StockItem) -> Unit = {}) {
+internal fun Editor(
+    store: InventoryStore,
+    initial: StockItem?,
+    image: String = "",
+    draft: VoiceDraft? = null,
+    notify: (String) -> Unit,
+    onSaved: () -> Unit,
+    cancel: (() -> Unit)? = null,
+    sourceText: String = "",
+    onAdded: (StockItem) -> Unit = {},
+    showGuidance: Boolean = true
+) {
     val strings = rememberUiStrings()
     val scope = rememberCoroutineScope()
     var submitting by remember { mutableStateOf(false) }
@@ -144,17 +155,21 @@ internal fun Editor(store: InventoryStore, initial: StockItem?, image: String = 
         }
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (initial == null) strings.get(R.string.ui_review_item) else strings.get(R.string.ui_edit_item), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (showGuidance) {
+            Text(if (initial == null) strings.get(R.string.ui_review_item) else strings.get(R.string.ui_edit_item), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        }
         if (sourceText.isNotBlank()) Text(strings.get(R.string.ui_original_transcript, sourceText), style = MaterialTheme.typography.bodySmall)
         Photo(initial?.image ?: image)
-        if (store.cloud.signedIn) Text(strings.get(R.string.ui_save_to_the_current_household__items), style = MaterialTheme.typography.bodySmall)
-        else ModeNotice(strings.get(R.string.ui___required__inventory_changes_only_after))
+        if (showGuidance) {
+            if (store.cloud.signedIn) Text(strings.get(R.string.ui_save_to_the_current_household__items), style = MaterialTheme.typography.bodySmall)
+            else ModeNotice(strings.get(R.string.ui___required__inventory_changes_only_after))
+        }
         Field(strings.get(R.string.ui_item_name), name, { name = it }, errors["name"], enabled = !submitting)
         if (initial?.individualRecord != true) {
             Field(if (store.cloud.signedIn) strings.tr("入库件数（最多10000件）", "Items to add (up to 10,000)") else strings.get(R.string.ui_quantity), quantity, { quantity = it }, errors["quantity"], numeric = true, enabled = !submitting)
         }
         Field(strings.tr("规格（可选，如500g/盒）", "Specification (optional, e.g. 500g/box)"), specification, { specification = it }, errors["specification"], enabled = !submitting)
-        if (store.cloud.signedIn) Text(strings.tr("每件物品单独保存；重量或容量作为一份的规格。", "Each object has its own record. Weight or volume describes one portion."), style = MaterialTheme.typography.bodySmall)
+        if (showGuidance && store.cloud.signedIn) Text(strings.tr("每件物品单独保存；重量或容量作为一份的规格。", "Each object has its own record. Weight or volume describes one portion."), style = MaterialTheme.typography.bodySmall)
         Text(strings.get(R.string.ui_category), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("食品", "日用品", "药品", "其他").forEach { c -> FilterChip(selected = category == c, onClick = { category = c }, enabled = !submitting, label = { Text(if (c == "药品") strings.tr("药品", "Medicine") else strings.label(c)) }) } }
         Choice(strings.get(R.string.ui_location), store.locations, location, enabled = !submitting) { location = it }

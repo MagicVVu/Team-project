@@ -81,6 +81,54 @@ class MotionBehaviorTest {
     private fun SemanticsNodeInteraction.assertInput(value: String) =
         assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(value)))
 
+    @Test fun householdPageSlidesBesideProfileOnOpenAndBack() {
+        launch()
+        compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
+        val entry = compose.onNodeWithText("我的家庭")
+        entry.performScrollTo()
+        val profile = compose.onNodeWithTag("main-tabs-page", useUnmergedTree = true)
+        val household = compose.onNodeWithTag("household-page", useUnmergedTree = true)
+        val viewport = profile.fetchSemanticsNode().boundsInRoot
+
+        fun sharedEdge(): Float {
+            val oldPage = profile.fetchSemanticsNode()
+            val newPage = household.fetchSemanticsNode()
+            // Unclipped origins preserve the travel of the part already outside the viewport.
+            val left = newPage.positionInRoot.x
+            assertEquals(oldPage.positionInRoot.x + oldPage.size.width, left, 1f)
+            assertTrue("Both pages should be visible", left > viewport.left && left < viewport.right)
+            return left
+        }
+
+        compose.mainClock.autoAdvance = false
+        entry.performClick()
+        compose.mainClock.advanceTimeBy(96)
+        val entering = sharedEdge()
+        compose.mainClock.advanceTimeBy(80)
+        assertTrue("Both pages should move left", sharedEdge() < entering)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        profile.assertDoesNotExist()
+        compose.onNodeWithText("我的家庭").assertIsDisplayed()
+        compose.onNodeWithText("创建/加入家庭").assertIsDisplayed()
+        compose.onNodeWithTag("household-identity").assertDoesNotExist()
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.mainClock.advanceTimeBy(96)
+        val exiting = sharedEdge()
+        compose.mainClock.advanceTimeBy(80)
+        assertTrue("Both pages should move right", sharedEdge() > exiting)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        household.assertDoesNotExist()
+        entry.assertIsDisplayed().performClick()
+        household.assertIsDisplayed()
+        Espresso.pressBack()
+        household.assertDoesNotExist()
+        entry.assertIsDisplayed()
+    }
+
     @Test fun rapidTabChangesKeepInventorySearchAndFilters() {
         launch()
         compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
@@ -207,6 +255,7 @@ class MotionBehaviorTest {
         launch()
         compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
         compose.waitForIdle()
+        val initialItems = compose.runOnIdle { store.items.toList() }
         val restHeight = compose.onNodeWithTag("assistant-pull-cord").fetchSemanticsNode().boundsInRoot.height
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("assistant-pull-cord").performTouchInput {
@@ -221,17 +270,18 @@ class MotionBehaviorTest {
         compose.onNodeWithTag("assistant-pull-cord").assertIsDisplayed()
         assertEquals(restHeight, compose.onNodeWithTag("assistant-pull-cord").fetchSemanticsNode().boundsInRoot.height, 1f)
         compose.onNodeWithTag("app-top-bar-title").assertTextEquals("我的库存")
-        compose.runOnIdle { assertEquals(2, store.items.size) }
+        compose.runOnIdle { assertEquals(initialItems, store.items.toList()) }
     }
 
     @Test fun reversingAssistantEntranceKeepsItsExitUntilItFinishes() {
         launch()
         compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
         compose.waitForIdle()
+        val initialItems = compose.runOnIdle { store.items.toList() }
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("assistant-pull-cord").performSemanticsAction(SemanticsActions.OnClick) { it() }
-        // Advance beyond the cord's recoil lead-in and interrupt the moving paper.
-        compose.mainClock.advanceTimeBy(360)
+        // Interrupt the curtain while it is still descending.
+        compose.mainClock.advanceTimeBy(176)
         Espresso.pressBack()
         compose.mainClock.advanceTimeBy(32)
         compose.onNodeWithTag("assistant-curtain").assertExists()
@@ -243,6 +293,6 @@ class MotionBehaviorTest {
         compose.onNodeWithTag("assistant-curtain").assertDoesNotExist()
         compose.onNodeWithTag("assistant-pull-cord").assertIsDisplayed()
         compose.onNodeWithTag("app-top-bar-title").assertTextEquals("我的库存")
-        compose.runOnIdle { assertEquals(2, store.items.size) }
+        compose.runOnIdle { assertEquals(initialItems, store.items.toList()) }
     }
 }

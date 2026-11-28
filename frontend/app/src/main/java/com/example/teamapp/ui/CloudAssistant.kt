@@ -3,7 +3,6 @@ package com.example.teamapp.ui
 import com.example.teamapp.ui.i18n.rememberUiStrings
 import com.example.teamapp.R
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -82,7 +81,7 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
     }
     val hasContext = assistant.activeEntry != null || assistant.referenceLabel.isNotBlank()
     LaunchedEffect(assistant.visibleEntries.size) {
-        val leadingItems = (if (toolsExpanded) 1 else 0) + (if (hasContext) 1 else 0) + (if (assistant.historyCursor.isBlank()) 0 else 1)
+        val leadingItems = 1 + (if (hasContext) 1 else 0) + (if (assistant.historyCursor.isBlank()) 0 else 1)
         if (assistant.visibleEntries.isNotEmpty()) scroll.animateScrollToItem(assistant.visibleEntries.lastIndex + leadingItems)
     }
     Column(Modifier.fillMaxSize()) {
@@ -92,23 +91,21 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
                 if (toolsExpanded) uiScope.launch { scroll.animateScrollToItem(0) }
             }, showBrand = showIntro, close = closeAssistant)
             LazyColumn(Modifier.weight(1f).testTag("ai-tasks"), state = scroll, verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
-                if (toolsExpanded) item(key = "ai-tools") {
-                    Column(Modifier.fillMaxWidth().testTag("ai-tools"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        AssistantQuickActions(enabled = !assistant.busy && !cloud.expired, send = ::send)
+                item(key = "ai-tools") {
+                    AssistantShortcutPanel(toolsExpanded) {
+                        val additionalActions = buildList {
+                            add(strings.tr("消费统计", "Consumption") to strings.tr("最近28天的消费统计", "Show recorded consumption for the last 28 days"))
+                            add(strings.tr("还能用多久", "Forecast") to strings.tr("库存还能用多久", "How long will the inventory last?"))
+                            add(strings.tr("补货依据", "Restock") to strings.tr("计算本次补货建议，只展示不提交", "Calculate restock suggestions for review only; do not submit"))
+                            add(strings.tr("关注概览", "Overview") to strings.tr("今天需要关注什么，分别展示风险和规划资料", "What needs attention today? Show risks and planning evidence separately"))
+                            if (assistant.conversationEnabled) {
+                                add(strings.get(R.string.ui_start_a_new_task) to strings.tr("开始新任务", "Start a new task"))
+                            }
+                        }
+                        AssistantQuickActions(enabled = !assistant.busy && !submitting && !cloud.expired, send = ::send, additionalActions = additionalActions)
                         if (strings.english) Text(strings.get(R.string.ui_ai_language_note), style = MaterialTheme.typography.bodySmall)
                         Text(strings.get(R.string.ui_household_ai___actions_require_confirmation), style = MaterialTheme.typography.labelLarge)
                         Text(if (assistant.conversationEnabled) strings.get(R.string.ui_continue_the_current_task_directly__edited) else strings.get(R.string.ui_this_service_handles_separate_tasks__candidate), style = MaterialTheme.typography.bodySmall)
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(Triple("消费统计", "Consumption", "最近28天的消费统计"), Triple("还能用多久", "Forecast", "库存还能用多久"),
-                                Triple("补货依据", "Restock", "计算本次补货建议，只展示不提交"), Triple("关注概览", "Overview", "今天需要关注什么，分别展示风险和规划资料"))
-                                .forEach { (zh, en, query) -> SuggestionChip(onClick = { send(if (strings.english) when (en) {
-                                    "Consumption" -> "Show recorded consumption for the last 28 days"
-                                    "Forecast" -> "How long will the inventory last?"
-                                    "Restock" -> "Calculate restock suggestions for review only; do not submit"
-                                    else -> "What needs attention today? Show risks and planning evidence separately"
-                                } else query) }, enabled = !assistant.busy && !cloud.expired, label = { Text(strings.tr(zh, en)) }) }
-                        }
-                        if (assistant.conversationEnabled) TextButton(onClick = { send(strings.tr("开始新任务", "Start a new task")) }, enabled = !assistant.busy && !cloud.expired) { Text(strings.get(R.string.ui_start_a_new_task)) }
                         val caps = JSONObject(assistant.capabilities).optJSONObject("actions")
                         Text(if (caps == null) strings.get(R.string.ui_available_actions_have_not_been_verified) else listOf("ADD", "MOVE", "CONSUME", "PLAN_ADD", "OPEN", "DISCARD").joinToString(" · ") {
                             "${strings.label(actionLabel(it))}${if (caps.optBoolean(it)) " ✓" else strings.get(R.string.ui_not_supported)}"
@@ -205,19 +202,23 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
     var factsTarget by rememberSaveable(cloud.scopeKey) { mutableStateOf<String?>(null) }
     var factsSection by rememberSaveable { mutableStateOf("preferences") }
     var eventTarget by rememberSaveable { mutableStateOf<String?>(null) }
-    Card(Modifier.fillMaxWidth().testTag("ai-task-$id")) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(JSONObject(entry.requestBody).getString("text"), fontWeight = FontWeight.SemiBold)
-            Text(if (historical) strings.get(R.string.ui_earlier_message_for_this_task) else strings.label(entry.state.label), color = if (entry.state == AssistantStatus.COMMITTED) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.testTag("ai-state-$id"))
-            if (entry.reply.isNotBlank()) {
-                if (entry.state in setOf(AssistantStatus.COMMITTED, AssistantStatus.CANCELLED)) Text(strings.get(R.string.ui_ai_reply_when_generated__history), style = MaterialTheme.typography.labelSmall)
-                if (entry.structuredResults.none { it.optJSONObject("inventory_summary") != null })
-                    Text(entry.reply)
+    val structuredResults = entry.structuredResults
+    Column(Modifier.fillMaxWidth().testTag("ai-task-$id"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AssistantMessageBubble(JSONObject(entry.requestBody).getString("text"), fromUser = true)
+        val reply = entry.reply
+        if (reply.isNotBlank() && structuredResults.none { it.optJSONObject("inventory_summary") != null }) {
+            val caption = if (entry.state in setOf(AssistantStatus.COMMITTED, AssistantStatus.CANCELLED))
+                strings.get(R.string.ui_ai_reply_when_generated__history) else null
+            AssistantMessageBubble(reply, fromUser = false, caption = caption)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!historical) {
+                Text(strings.label(entry.state.label), color = if (entry.state == AssistantStatus.COMMITTED) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("ai-state-$id"))
             }
             if (entry.dialogueNotice.isNotBlank()) Text(ConversationFeedback.dialogue(entry.conversationResponse, strings.language),
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("ai-dialogue-$id"))
-            entry.structuredResults.forEach { result ->
+            structuredResults.forEach { result ->
                 AgentResultCards(result, facts = { batch, section -> factsTarget = batch; factsSection = section }, events = { eventTarget = it })
             }
             if (entry.planningReview.isNotBlank()) AgentResultCards(JSONObject().put("planning_review", JSONObject(entry.planningReview)),
