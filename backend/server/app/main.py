@@ -76,7 +76,7 @@ app.include_router(session_memory_router)
 def health_check() -> dict:
     return {"status": "ok", "service": "magicvvu-backend", "version": app.version,
             "maintenance_release": "V1-P9",
-            "ai_adapter_release": "V1-P8.7",
+            "ai_adapter_release": "V1-P8.8",
             "isolated_test": os.getenv("ISOLATED_APP_TEST") == "yes"}
 
 
