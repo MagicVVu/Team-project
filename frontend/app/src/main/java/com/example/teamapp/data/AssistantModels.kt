@@ -39,6 +39,8 @@ data class AssistantEntry(
     }
     val automaticPlan get() = result.optJSONObject("planning_basis") != null ||
         result.stringOrEmpty("quantity_source") == "planning_calculation" || result.stringOrEmpty("intent") == "SUGGEST_PURCHASE"
+    internal val fromPurchaseSuggestion get() = transportMode == "procurement"
+    internal val suggestionProductId get() = if (fromPurchaseSuggestion) JSONObject(requestBody).stringOrEmpty("product_id") else ""
     val command get() = if (checkedPreview.isNotBlank()) JSONObject(checkedPreview).getJSONObject("command") else draftJson.optJSONObject("draft") ?: result.optJSONObject("draft") ?: JSONObject()
     val taskId get() = taskJson.stringOrEmpty("task_id")
     val draftId get() = taskJson.stringOrEmpty("draft_id").ifBlank { executionJson.stringOrEmpty("draft_id") }

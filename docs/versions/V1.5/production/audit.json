@@ -1,0 +1,29 @@
+{
+  "release": "V1.5",
+  "containers": {
+    "agent": {
+      "image": "magicvvu/agent:p88-a51d9dfba9b6",
+      "id": "91d0c6c9539218c832d02a9abc82a8d20595e2476215f28241a7670821c56ef7",
+      "image_id": "sha256:e46b9c2f31d5db4a439beda5462e72959b2722fa9c642d664b7542deaf4c5778",
+      "health": "healthy"
+    },
+    "backend": {
+      "image": "magicvvu/backend:household-invite-7eeae8481de2",
+      "id": "dcc7f03470881014c364ddd6c721720e2f730213e6f6b46382fafa98076072ef",
+      "image_id": "sha256:d090c8391624c647df15ccec55eeb6b4829ca48f1de3a48aaeb08f71baa5aeed",
+      "health": "healthy"
+    },
+    "db": {
+      "image": "public.ecr.aws/docker/library/postgres:17",
+      "id": "38d319a0f2a93b462ef476ec0ccdb833909dab7b52cfe9b06f1f5ed67f492cc2",
+      "image_id": "sha256:2d2b8998d31037bf721cfdf764d76ba74171b4fab3431b7f72c27c56ddbdf9e3",
+      "health": "healthy"
+    }
+  },
+  "schema_revision": "20261122_0013",
+  "compose_sha256": "6c2f6ce379222c3d7650a373b24677bea063957f6a87f4b7236358831ee10d82",
+  "reconciled_files": [
+    "agent/integration/source_manifest.py"
+  ],
+  "unresolved_files": []
+}

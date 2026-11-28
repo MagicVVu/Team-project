@@ -122,6 +122,13 @@ def page(db, identity, home, cursor=None, limit=20):
         evidence = list(saved.get("evidence", []))
         if summary := historical_result.get("inventory_summary"):
             evidence.append({"kind": "inventory_summary", "result": {"inventory_summary": summary}})
+        if (overview := historical_result.get('household_overview')) and not any(
+                isinstance(entry, dict) and entry.get('kind') == 'household_overview' for entry in evidence):
+            evidence.append({'kind': 'household_overview', 'result': {'household_overview': overview,
+                'overview_focus': historical_result.get('overview_focus', 'overview')}})
+        if (advice := historical_result.get("v15_advice")) and not any(
+                isinstance(entry, dict) and entry.get("kind") == "v15_advice" for entry in evidence):
+            evidence.append({"kind": "v15_advice", "result": {"v15_advice": advice}})
         messages.append(dict(request_id=row.request_id, original_text=row.original_text, created_at=row.created_at,
             phase=row.phase, locale=saved.get('locale','zh-CN'),reply=saved.get("reply", ""), task_id=str(row.task_id) if row.task_id else None,
             historical_status=(saved.get("task") or {}).get("status"), evidence=evidence))
@@ -214,7 +221,7 @@ def context_for(db, identity, home, latest):
     focus_id = info.get("focus_task_id") if in_window(latest) else None
     if focus_id:
         focus = routing.source_task(db, identity, UUID(focus_id), home)
-        if (focus.result_json or {}).get("inventory_summary") and not reference:
+        if ((focus.result_json or {}).get("inventory_summary") or (focus.result_json or {}).get('household_overview')) and not reference:
             reference_error = "SUMMARY_OBJECT_SELECTION_REQUIRED"
         for item in routing.rows(focus):
             if any(r["batch_id"] == str(item["id"]) for r in choices):

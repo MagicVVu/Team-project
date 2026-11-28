@@ -1,0 +1,11 @@
+{
+  "source_id": "hunan-amr-packaged-food",
+  "local_check": true,
+  "observation": {
+    "checked_at": "2026-11-28T10:12:33.902061Z",
+    "version": "e711be919d722e348518a4ddca25a0d1fd8ad4892b203b0f519ecf2dbb0b2e38"
+  },
+  "runtime_cache": {
+    "network_checked_count": 4
+  }
+}

@@ -13,10 +13,14 @@ import androidx.compose.ui.unit.dp
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.i18n.rememberUiStrings
 import org.json.JSONObject
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /** Values are server facts, never estimates derived from reply text or missing values. */
 @Composable
-internal fun AgentResultCards(result: JSONObject, facts: (String, String) -> Unit, events: (String) -> Unit) {
+internal fun AgentResultCards(result: JSONObject, facts: (String, String) -> Unit, events: (String) -> Unit,
+    purchase: ((String) -> Unit)? = null, navigate: ((String) -> Unit)? = null) {
     val s = rememberUiStrings()
     fun rows(key: String) = result.optJSONArray(key)?.objects().orEmpty()
     fun missing(value: String) = value.ifBlank { s.tr("未知 / 尚不足以判断", "Unknown / insufficient data") }
@@ -46,6 +50,24 @@ internal fun AgentResultCards(result: JSONObject, facts: (String, String) -> Uni
         if (codes != null && codes.length() > 0) Text(s.tr("原因：", "Reasons: ") + (0 until codes.length()).joinToString { alignmentReason(codes.getString(it), s.english) }, style = MaterialTheme.typography.bodySmall)
     }
     Column(Modifier.fillMaxWidth().testTag("ai-structured-results"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        result.optJSONObject("household_overview")?.let { overview ->
+            AlignmentCard(s.tr("家里的情况", "Your household")) {
+                Text(s.tr("${overview.getInt("total_count")} 件在库 · ${overview.getInt("pending_count")} 项待购",
+                    "${overview.getInt("total_count")} items · ${overview.getInt("pending_count")} pending purchases"))
+                val checkedAt = overview.getString("checked_at")
+                val checkedLabel = runCatching { OffsetDateTime.parse(checkedAt).atZoneSameInstant(ZoneId.systemDefault())
+                    .format(DateTimeFormatter.ofPattern("MM-dd HH:mm")) }.getOrDefault(checkedAt)
+                Text(s.tr("核对时间：", "Checked: ") + checkedLabel, style = MaterialTheme.typography.bodySmall)
+                navigate?.let { open ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { open("inventory") }, modifier = Modifier.weight(1f)) { Text(s.tr("查看库存", "Inventory")) }
+                        TextButton(onClick = { open("shopping") }, modifier = Modifier.weight(1f)) { Text(s.tr("打开清单", "Shopping list")) }
+                        TextButton(onClick = { open("reminders") }, modifier = Modifier.weight(1f)) { Text(s.tr("查看提醒", "Reminders")) }
+                    }
+                }
+            }
+        }
+        result.optJSONObject("v15_advice")?.let { V15AdviceCards(it, facts, purchase) }
         result.optJSONObject("inventory_summary")?.let { summary ->
             val groups = summary.getJSONArray("groups").objects()
             val total = summary.getInt("total_count")

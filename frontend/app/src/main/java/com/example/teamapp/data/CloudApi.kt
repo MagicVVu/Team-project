@@ -20,7 +20,7 @@ data class CloudAccount(val address: String, val token: String, val userId: Stri
 data class CloudHousehold(val id: String, val name: String, val role: String)
 data class CloudMember(val userId: String, val name: String, val role: String, val joinedAt: String)
 data class CloudShoppingItem(val id: String, val sourceId: String, val name: String, val quantity: Double, val unit: String,
-    val purchased: Boolean, val addedBy: String, val purchasedBy: String)
+    val purchased: Boolean, val addedBy: String, val purchasedBy: String, val sourceProductId: String = "", val version: String = "")
 class CloudFailure(val status: Int, message: String, val errorCode: String = "", val taskIdHint: String = "") : IOException(message)
 
 /** No automatic mutation retries: callers keep IDs stable when retrying a confirmed operation. */
@@ -43,6 +43,13 @@ open class CloudApi(val address: String, private val token: String = "") {
         TargetPolicy.capabilities(caps.optString("protocol_version"), caps.optString("owner"))
         targetChecks.put(targetKey, System.nanoTime() / 1_000_000, caps.toString())
         caps
+    }
+
+    open suspend fun householdCapabilities(householdId: String): JSONObject {
+        verifiedCapabilities()
+        val caps = request("GET", "/api/v1/agent/execution-capabilities?household_id=${UUID.fromString(householdId)}")
+        TargetPolicy.capabilities(caps.optString("protocol_version"), caps.optString("owner"))
+        return caps
     }
 
     open suspend fun request(method: String, path: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
@@ -144,7 +151,8 @@ internal fun JSONObject.toStock(): StockItem = StockItem(
     specification = stringOrEmpty("specification"), individualRecord = true
 )
 internal fun JSONObject.toShopping(): CloudShoppingItem = CloudShoppingItem(getString("id"), stringOrEmpty("source_inventory_item_id"),
-    getString("name"), getString("quantity").toDouble(), getString("unit"), getBoolean("is_checked"), stringOrEmpty("added_by_user_id"), stringOrEmpty("purchased_by_user_id"))
+    getString("name"), getString("quantity").toDouble(), getString("unit"), getBoolean("is_checked"), stringOrEmpty("added_by_user_id"),
+    stringOrEmpty("purchased_by_user_id"), stringOrEmpty("source_product_id"), stringOrEmpty("version"))
 internal fun StockItem.toCloudJson() = JSONObject().put("id", id).put("name", name).put("quantity", BigDecimal.valueOf(quantity).toPlainString())
     .put("specification", specification)
     .put("unit", InventoryContract.unit(unit) ?: unit).put("category", InventoryContract.category(category)).put("storage_location", location).put("minimum_quantity", BigDecimal.valueOf(minimum).toPlainString())

@@ -28,7 +28,7 @@ class Selector(Wire):
 
 
 class Read(Wire):
-    kind: Literal["quantity", "location", "dates", "risk", "consumption", "forecast", "purchase"]
+    kind: Literal["quantity", "location", "dates", "risk", "consumption", "forecast", "purchase", "overview", "attention", "shopping"]
 
 
 class Plan(Wire):

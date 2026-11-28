@@ -17,15 +17,22 @@ router = APIRouter(tags=["Draft execution — business backend"])
 
 
 @router.get("/api/v1/agent/execution-capabilities")
-def capabilities(identity: Identity = Depends(get_identity)):
+def capabilities(household_id: UUID | None = None, identity: Identity = Depends(get_identity), db: Session = Depends(get_db)):
     from app.services.dialogue import configured_protocol
     from app.services import autonomous
     from app.services.conversation import reference_enabled
     from app.services.planning_facts import business_zone
-    return {'ai_adapter_release':'V1-P8.8','inventory_quantity_summary':True,
+    from app.services import purchase_suggestions, v15_flags
+    if household_id is not None:
+        service.membership(db, identity.user.id, household_id)
+    return {'ai_adapter_release':'V1.5-P1','inventory_quantity_summary':True,
+            'household_butler_overview': True,
+            'v15_advice': v15_flags.enabled('advice', household_id) and autonomous.enabled(),
+            'v15_reminders': v15_flags.enabled('reminders', household_id),
+            'v15_procurement': purchase_suggestions.enabled(household_id),
             'assistant_language_protocol':'assistant-language-1','assistant_languages':['zh-CN','en'],
             'inventory_name_resolution_protocol':'inventory-name-resolution-1',"protocol_version": "draft-execution-1", "owner": "business_backend",
-            "maintenance_release": "V1-P9",
+            "maintenance_release": "V1.5-P1",
             "product_identity_protocol": "household-product-1",
             "inventory_ledger_protocol": "inventory-ledger-1",
             "planning_revalidation_protocol": "planning-revalidation-1",

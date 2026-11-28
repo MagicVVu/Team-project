@@ -1,5 +1,7 @@
 # Team-project
 
+当前维护版本为 **[V1.5-P1 家庭管家体验优化](docs/versions/V1.5-P1/README.md)**，应用版本 `1.5.1`。AI、后端与 Android 配套信息、原服务器替换及验收结果见版本目录。
+
 CS353 团队项目仓库，所有成员在 `dev` 共享开发，通过 `dev → main` 发布稳定版本。默认分支为 `dev`。
 
 仓库地址：https://github.com/MagicVVu/Team-project

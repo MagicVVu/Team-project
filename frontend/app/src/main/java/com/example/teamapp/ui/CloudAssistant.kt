@@ -24,7 +24,7 @@ import org.json.JSONObject
 
 @Composable
 internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: () -> Unit = {}, showIntro: Boolean = true, closeAssistant: (() -> Unit)? = null,
-    assistant: AssistantStore = cloud.assistant) {
+    assistant: AssistantStore = cloud.assistant, navigate: ((String) -> Unit)? = null, page: String = "home") {
     val strings = rememberUiStrings()
     val scroll = rememberLazyListState()
     val uiScope = rememberCoroutineScope()
@@ -94,22 +94,12 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
                 item(key = "ai-tools") {
                     AssistantShortcutPanel(toolsExpanded) {
                         val additionalActions = buildList {
-                            add(strings.tr("消费统计", "Consumption") to strings.tr("最近28天的消费统计", "Show recorded consumption for the last 28 days"))
-                            add(strings.tr("还能用多久", "Forecast") to strings.tr("库存还能用多久", "How long will the inventory last?"))
-                            add(strings.tr("补货依据", "Restock") to strings.tr("计算本次补货建议，只展示不提交", "Calculate restock suggestions for review only; do not submit"))
-                            add(strings.tr("关注概览", "Overview") to strings.tr("今天需要关注什么，分别展示风险和规划资料", "What needs attention today? Show risks and planning evidence separately"))
                             if (assistant.conversationEnabled) {
                                 add(strings.get(R.string.ui_start_a_new_task) to strings.tr("开始新任务", "Start a new task"))
                             }
                         }
                         AssistantQuickActions(enabled = !assistant.busy && !submitting && !cloud.expired, send = ::send, additionalActions = additionalActions)
                         if (strings.english) Text(strings.get(R.string.ui_ai_language_note), style = MaterialTheme.typography.bodySmall)
-                        Text(strings.get(R.string.ui_household_ai___actions_require_confirmation), style = MaterialTheme.typography.labelLarge)
-                        Text(if (assistant.conversationEnabled) strings.get(R.string.ui_continue_the_current_task_directly__edited) else strings.get(R.string.ui_this_service_handles_separate_tasks__candidate), style = MaterialTheme.typography.bodySmall)
-                        val caps = JSONObject(assistant.capabilities).optJSONObject("actions")
-                        Text(if (caps == null) strings.get(R.string.ui_available_actions_have_not_been_verified) else listOf("ADD", "MOVE", "CONSUME", "PLAN_ADD", "OPEN", "DISCARD").joinToString(" · ") {
-                            "${strings.label(actionLabel(it))}${if (caps.optBoolean(it)) " ✓" else strings.get(R.string.ui_not_supported)}"
-                        }, style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("ai-capabilities"))
                     }
                 }
                 if (hasContext) item(key = "ai-context") { AssistantChatContext(cloud) }
@@ -118,9 +108,16 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
                         Text(strings.tr("加载更早对话", "Load earlier messages"))
                     }
                 }
-                if (assistant.visibleEntries.isEmpty()) item { Text(strings.get(R.string.ui_try_a_chinese_request_such_as)) }
+                if (assistant.visibleEntries.isEmpty()) item {
+                    Text(when (page) {
+                        "shopping" -> strings.tr("想买什么，或者怕重复买？告诉我，我们一起看看清单。", "Planning a purchase? Tell me what you need and we can review the list.")
+                        "inventory" -> strings.tr("想找东西、核对日期或登记变化，都可以直接告诉我。", "Ask me to find an item, check its label, or help record a change.")
+                        "household" -> strings.tr("家庭设置或物品管理遇到问题，可以直接问我。", "Ask me about household settings or managing your items.")
+                        else -> strings.tr("我是 Mew。想看看家里、安排采购，或者聊聊怎么整理，都可以直接说。", "I'm Mew. Ask about your household, plan shopping, or work through organizing ideas with me.")
+                    })
+                }
                 items(assistant.visibleEntries, key = { it.requestId }) { entry ->
-                    AssistantTaskCard(entry, cloud, assistant.busy || cloud.expired,
+                    AssistantTaskCard(entry, cloud, assistant.busy || cloud.expired, navigate = navigate,
                         confirm = { assistant.launch { validateDraft(entry.requestId); if (assistant.error.isBlank()) confirmId = entry.requestId } })
                 }
             }
@@ -191,7 +188,8 @@ private val fieldLabels = mapOf("name" to "物品名称", "quantity" to "数量"
     "to_location" to "目标位置", "purchased_at" to "购入日期（YYYY-MM-DD，可空）", "label_expiry" to "有效日期（YYYY-MM-DD，可空）", "opened_at" to "开封日期")
 
 @Composable
-internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disabled: Boolean, confirm: () -> Unit) {
+internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disabled: Boolean, confirm: () -> Unit,
+    navigate: ((String) -> Unit)? = null) {
     val strings = rememberUiStrings()
     val assistant = cloud.assistant
     val id = entry.requestId
@@ -202,6 +200,7 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
     var factsTarget by rememberSaveable(cloud.scopeKey) { mutableStateOf<String?>(null) }
     var factsSection by rememberSaveable { mutableStateOf("preferences") }
     var eventTarget by rememberSaveable { mutableStateOf<String?>(null) }
+    var purchaseTarget by rememberSaveable(cloud.scopeKey) { mutableStateOf<String?>(null) }
     val structuredResults = entry.structuredResults
     Column(Modifier.fillMaxWidth().testTag("ai-task-$id"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AssistantMessageBubble(JSONObject(entry.requestBody).getString("text"), fromUser = true)
@@ -212,14 +211,15 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
             AssistantMessageBubble(reply, fromUser = false, caption = caption)
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!historical) {
+            if (!historical && entry.state != AssistantStatus.ANSWERED) {
                 Text(strings.label(entry.state.label), color = if (entry.state == AssistantStatus.COMMITTED) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("ai-state-$id"))
             }
-            if (entry.dialogueNotice.isNotBlank()) Text(ConversationFeedback.dialogue(entry.conversationResponse, strings.language),
+            if (details && entry.dialogueNotice.isNotBlank()) Text(ConversationFeedback.dialogue(entry.conversationResponse, strings.language),
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("ai-dialogue-$id"))
             structuredResults.forEach { result ->
-                AgentResultCards(result, facts = { batch, section -> factsTarget = batch; factsSection = section }, events = { eventTarget = it })
+                AgentResultCards(result, facts = { batch, section -> factsTarget = batch; factsSection = section }, events = { eventTarget = it },
+                    purchase = if (cloud.v15.flags.procurement) { productId -> purchaseTarget = productId } else null, navigate = navigate)
             }
             if (entry.planningReview.isNotBlank()) AgentResultCards(JSONObject().put("planning_review", JSONObject(entry.planningReview)),
                 facts = { batch, section -> factsTarget = batch; factsSection = section }, events = { eventTarget = it })
@@ -351,6 +351,16 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
                 Column {
                     TextButton(onClick = { eventTarget = null }) { Text(strings.tr("关闭消费流水", "Close ledger")) }
                     ConsumptionEventsPanel(cloud, target)
+                }
+            }
+        }
+    }
+    purchaseTarget?.let { target ->
+        Dialog(onDismissRequest = { purchaseTarget = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(Modifier.fillMaxWidth(.94f).fillMaxHeight(.92f), shape = MaterialTheme.shapes.extraLarge) {
+                Column {
+                    TextButton(onClick = { purchaseTarget = null }) { Text(strings.tr("关闭采购建议", "Close purchase suggestions")) }
+                    Box(Modifier.weight(1f)) { V15PurchasePanel(cloud, target) }
                 }
             }
         }

@@ -87,8 +87,6 @@ def purchase_and_stock(
     if item is None:
         raise ShoppingItemNotFound("Shopping item not found in household")
 
-    from app.services.product_grouping import lock_household
-    lock_household(session, household_id)
     existing_rows = session.scalars(select(InventoryItem).where(
         InventoryItem.source_shopping_list_item_id == item.id).order_by(InventoryItem.created_at, InventoryItem.id)).all()
     first_id = uuid5(item.id, 'purchase-inventory')
@@ -126,16 +124,20 @@ def purchase_and_stock(
         .with_for_update().execution_options(populate_existing=True)) if item.source_inventory_item_id else None
     if source is not None and source.household_id != household_id:
         raise ShoppingItemNotFound("Source inventory is not in this household")
-    from app.product_models import ProductBatch
+    from app.product_models import Product, ProductBatch
     from app.services import ledger
     from app.services.physical_inventory import add_objects
     source_link = session.get(ProductBatch, source.id) if source else None
+    computed_source = item.computed_source
+    product = session.get(Product, computed_source.product_id) if computed_source else None
+    if computed_source and (product is None or product.household_id != household_id):
+        raise PurchaseReconciliationRequired("The purchase suggestion's product is unavailable")
     rows = add_objects(session, first_id=uuid5(item.id, 'purchase-inventory'), quantity=item.quantity,
         unit=item.unit, actor_user_id=actor_user_id, household_id=household_id,
-        product_id=source_link.product_id if source_link else None,
-        name=item.name, category=source.category if source else None,
+        product_id=product.id if product else source_link.product_id if source_link else None,
+        name=item.name, category=product.category if product else source.category if source else None,
         minimum_quantity=source.minimum_quantity if source else Decimal(0),
-        specification=source.specification if source else None,
+        specification=product.specification if product else source.specification if source else None,
         purchased_on=now.date(), expires_on=expires_on,
         storage_location=storage_location or (source.storage_location if source else None),
         history_json=[{"message": "采购入库一个独立物品", "created_at": now.isoformat()}],

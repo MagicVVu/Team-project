@@ -1,0 +1,17 @@
+{
+  "version": "1.5.0",
+  "version_code": 10,
+  "build": "passed",
+  "junit_passed": 78,
+  "device_tests": "compiled_not_run",
+  "artifacts": {
+    "app-debug": {
+      "bytes": 67936017,
+      "sha256": "75de783f1e4983b81b40d28c8fd57052459554c962fd90e7566f44a9f37c3891"
+    },
+    "androidTest": {
+      "bytes": 1729346,
+      "sha256": "74426e5d6f58f9c95952f919072d65e4bb0ed511b291e8851678f50526462734"
+    }
+  }
+}

@@ -9,11 +9,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.data.*
+import com.example.teamapp.ui.tr
 import com.example.teamapp.ui.i18n.rememberUiStrings
 
 /** Every row has a durable server identity and represents one physical object. */
 @Composable
-internal fun ProductInventoryDetail(product: CloudProduct, cloudMode: Boolean = true, action: (StockItem, String) -> Unit) {
+internal fun ProductInventoryDetail(product: CloudProduct, cloudMode: Boolean = true, knowledgeAvailable: Boolean = false,
+    action: (StockItem, String) -> Unit) {
     val s = rememberUiStrings()
     val summary = product.ringItem(s.english)
     var showEnded by remember(product.id) { mutableStateOf(false) }
@@ -55,6 +57,9 @@ internal fun ProductInventoryDetail(product: CloudProduct, cloudMode: Boolean = 
                             TextButton(onClick = { action(batch, "消耗库存") }, modifier = Modifier.testTag("consume-item-${batch.id}")) { Text(if (s.english) "Use this item" else "消耗这件") }
                             if (cloudMode) TextButton(onClick = { action(batch, "批次操作") }) { Text(if (s.english) "More" else "更多") }
                         }
+                    }
+                    if (knowledgeAvailable) TextButton(onClick = { action(batch, "知识依据") }) {
+                        Text(s.tr("查看知识依据", "Review knowledge sources"))
                     }
                 }
             }

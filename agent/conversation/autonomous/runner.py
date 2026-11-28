@@ -16,10 +16,11 @@ from ..p85.schemas import P85Plan, P85ResolveRequest, P85Resolved
 from . import engine
 from . import physical
 from .reads import ReadOnly
+from ..butler import literal_plan as household_plan
 from .schemas import RunResponse, Decision, Step
 from ..language import choose, using
 
-REPAIRABLE = {"UNGROUNDED_FIELD", "UNGROUNDED_SELECTOR", "CANDIDATE_SELECTION_UNGROUNDED", "ACTION_SEMANTIC_CONFLICT"}
+REPAIRABLE = {"UNGROUNDED_FIELD", "UNGROUNDED_SELECTOR", "CANDIDATE_SELECTION_UNGROUNDED", "ACTION_SEMANTIC_CONFLICT", "OVERVIEW_PLAN_MIXED"}
 QUESTIONS = {"intent":"你希望我查询资料、登记操作，还是先讨论一下？",
     "object":"你想处理哪个物品或批次？", "quantity":"请补充这次要登记的明确数量。",
     "unit":"请补充数量对应的单位。", "date":"请补充明确的日期。",
@@ -101,6 +102,13 @@ async def _run(owner, body, scope):
     owner._autonomous_context_lease = (scope, ctx.conversation_id, ctx.revision, ctx.trusted_now, deadline)
     reader = owner.reader = ReadOnly(owner.reader, scope, deadline)
     calls, trace, plans = 0, [], []
+    decisions = getattr(owner, "v15_decisions", None)
+    if body.v15_advice_enabled and decisions is not None:
+        def record_decision(attempted, report):
+            nonlocal calls
+            calls += int(attempted)
+            trace.append(Step(step=len(trace)+1, action="jev", model_call=attempted, jev=report))
+        owner._v15_decision_session = decisions.session(record_decision, deadline)
     router = getattr(owner, "jev_router", None)
     jev = router.session() if router is not None else None
     verified, last, last_plan = None, None, None
@@ -175,6 +183,8 @@ async def _run(owner, body, scope):
         literal = P85Plan(speech_act="new_task", preserve_active=False)
     elif purchase_only(body.text):
         literal = P85Plan(speech_act="discuss")
+    elif global_query := household_plan(body.text):
+        literal = P85Plan(**global_query.model_dump())
     elif query := inventory_question(body.text, ctx):
         literal = P85Plan(**query.model_dump())
     else:
@@ -198,6 +208,8 @@ async def _run(owner, body, scope):
                 "retrieved_episodes":[e.model_dump(mode="json") for e in episodes],
                 "observations":observation(last), "verified_facts":verified.facts if verified else {},
                 "previous_steps":[s.model_dump() for s in trace if s.action != "jev"][-6:]}
+            if body.v15_advice_enabled:
+                payload["v15_advice_enabled"] = True
             if hint is not None:
                 payload["jev_hint"] = hint
             # Do not silently remove active tasks or candidates to fit a prompt.

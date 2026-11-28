@@ -5,12 +5,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from app.dependencies import Identity, get_db, get_identity
 from app.models import InventoryItem, ShoppingList, ShoppingListItem
 from app.services import ledger
+from app.services.product_grouping import lock_household
 from app.routers.households import membership_or_404
 from app.services.shopping import (
     PurchaseReconciliationRequired,
@@ -81,6 +82,7 @@ def create_item(
     household_id: UUID, payload: ShoppingItemCreate,
     identity: Identity = Depends(get_identity), db: Session = Depends(get_db),
 ) -> ShoppingItemResponse:
+    lock_household(db, household_id)
     shopping_list = shared_list(db, household_id, identity.user.id)
     values = payload.model_dump(exclude_none=True)
     if payload.source_inventory_item_id is not None:
@@ -116,6 +118,7 @@ def update_item(
     household_id: UUID, item_id: UUID, payload: ShoppingItemUpdate,
     identity: Identity = Depends(get_identity), db: Session = Depends(get_db),
 ) -> ShoppingItemResponse:
+    lock_household(db, household_id)
     shopping_list = shared_list(db, household_id, identity.user.id)
     fingerprint = ledger.digest(['shopping_patch', str(item_id), payload.model_dump(mode='json', exclude_unset=True)])
     if payload.operation_id:
@@ -130,6 +133,9 @@ def update_item(
     if payload.expected_version is not None and payload.expected_version != ShoppingItemResponse.model_validate(item).version:
         raise HTTPException(409, {'code': 'SHOPPING_VERSION_CONFLICT'})
     changes = payload.model_dump(exclude_unset=True, exclude={'expected_version', 'operation_id'})
+    if item.computed_source and any(changes.get(key, getattr(item, key)) != getattr(item, key)
+                               for key in ('name', 'unit', 'source_inventory_item_id')):
+        raise HTTPException(409, {'code': 'PURCHASE_SUGGESTION_SOURCE_PROTECTED'})
     source_id = changes.get('source_inventory_item_id', item.source_inventory_item_id)
     if source_id is not None:
         source = db.scalar(select(InventoryItem).where(InventoryItem.id == source_id,
@@ -155,6 +161,7 @@ def delete_item(
     household_id: UUID, item_id: UUID,
     identity: Identity = Depends(get_identity), db: Session = Depends(get_db),
 ) -> Response:
+    lock_household(db, household_id)
     shopping_list = shared_list(db, household_id, identity.user.id)
     item = locked_pending_item(db, shopping_list.id, item_id)
     db.delete(item)
@@ -167,6 +174,7 @@ def purchase_item(
     household_id: UUID, item_id: UUID, payload: PurchaseRequest,
     identity: Identity = Depends(get_identity), db: Session = Depends(get_db),
 ) -> PurchaseResponse:
+    lock_household(db, household_id)
     shared_list(db, household_id, identity.user.id)
     # get_identity has already opened this session's transaction. Commit once,
     # after both the item and its new stock have passed database constraints.

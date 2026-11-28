@@ -9,6 +9,9 @@ open class AgentClient(address: String, token: String) {
     open suspend fun capabilities(): JSONObject {
         return api.verifiedCapabilities()
     }
+    open suspend fun householdCapabilities(householdId: String): JSONObject = api.householdCapabilities(householdId)
+    open suspend fun purchaseDraft(householdId: String, body: JSONObject): JSONObject =
+        api.request("POST", "/api/v1/households/${uuid(householdId)}/purchase-suggestions/drafts", body)
     open suspend fun conversation(body: JSONObject) = api.request("POST", "/api/v1/agent/conversation-messages", body)
     open suspend fun currentConversation(householdId: String, cursor: String? = null): JSONObject {
         val suffix = cursor?.let { "&cursor=${uuid(it)}" }.orEmpty()

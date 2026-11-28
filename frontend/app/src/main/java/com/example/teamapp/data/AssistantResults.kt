@@ -10,9 +10,18 @@ internal object AssistantResults {
         val results = mutableListOf<JSONObject>()
         if (taskResult.length() > 0) results += taskResult
         public.optJSONObject("task")?.optJSONObject("result")?.let { results += it }
-        public.optJSONArray("evidence")?.objects()?.filter { it.optString("kind") in setOf("verified_calculation", "inventory_summary") }
+        public.optJSONArray("evidence")?.objects()?.filter { it.optString("kind") in setOf("verified_calculation", "inventory_summary", "v15_advice", "household_overview") }
             ?.mapNotNullTo(results) { it.optJSONObject("result") }
-        return results.filter { it.length() > 0 }.distinctBy(::canonical)
+        val seenCards = mutableSetOf<String>()
+        return results.distinctBy(::canonical).map { result ->
+            JSONObject(result.toString()).apply {
+                for (key in listOf("v15_advice", "household_overview", "inventory_summary")) {
+                    optJSONObject(key)?.let { card ->
+                        if (!seenCards.add(key + canonical(card))) remove(key)
+                    }
+                }
+            }
+        }.filter { it.length() > 0 }
     }
 
     private fun canonical(value: Any?): String = when (value) {

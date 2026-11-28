@@ -1,0 +1,7 @@
+{
+  "unauthenticated_status": 403,
+  "tls_verified": true,
+  "authenticated_status": 200,
+  "version": "1.5.0",
+  "maintenance_release": "V1.5"
+}

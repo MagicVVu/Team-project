@@ -10,6 +10,19 @@ class ReadOnly:
         self.delegate, self.scope, self.deadline = delegate, scope, deadline
         self.rows, self.searches, self.planning = {}, {}, {}
         self.calls = 0
+        self.overview = None
+
+    async def household_overview(self, scope):
+        self.authorize(scope)
+        if self.overview is None:
+            method = getattr(self.delegate, 'household_overview', None)
+            if method is None:
+                raise DomainError('TOOL_UNAVAILABLE', '家庭概览暂不可用。', 503)
+            value = await self.read(method, scope)
+            if value.scope != scope:
+                raise DomainError('HOUSEHOLD_FORBIDDEN', '家庭概览不属于当前用户。', 403)
+            self.overview = value
+        return self.overview.model_copy(deep=True)
 
     def authorize(self, scope):
         if scope != self.scope:
@@ -97,3 +110,10 @@ class ReadOnly:
                     if batch.id in self.rows: self.same_stock(self.rows[batch.id], batch)
             self.planning[key] = value.model_copy(deep=True)
         return self.planning[key].model_copy(deep=True)
+
+    async def v15_purchase_suggestion(self, scope, item_key):
+        self.authorize(scope)
+        method = getattr(self.delegate, "v15_purchase_suggestion", None)
+        if method is None:
+            raise DomainError("PURCHASE_ADVICE_UNAVAILABLE", "暂不能核实采购建议。", 503)
+        return await self.read(method, scope, item_key)

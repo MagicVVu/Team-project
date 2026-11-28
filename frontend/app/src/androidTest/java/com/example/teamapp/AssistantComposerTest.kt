@@ -291,6 +291,7 @@ class AssistantComposerTest {
     @Test fun cloudShortcutsCanBeReopenedAfterAReply() {
         val fake = ComposerAgent()
         val assistant = cloud(fake)
+        compose.onNodeWithTag("ai-tools").assertDoesNotExist()
         fake.release.complete(Unit)
         compose.onNodeWithTag("ai-input").performTextInput("查询库存")
         compose.onNodeWithTag("ai-send").performClick()
@@ -300,13 +301,13 @@ class AssistantComposerTest {
         val panel = compose.onNodeWithTag("ai-tools")
         val toggle = compose.onNodeWithTag("ai-tools-toggle")
         val inventoryShortcut = compose.onNode(hasText("查库存") and hasClickAction())
-        val consumptionShortcut = compose.onNode(hasText("消费统计") and hasClickAction())
+        val shoppingShortcut = compose.onNode(hasText("补货建议") and hasClickAction())
 
         panel.assertDoesNotExist()
         toggle.performClick()
         panel.assertIsDisplayed()
         inventoryShortcut.assertIsDisplayed().assertIsEnabled()
-        consumptionShortcut.assertIsDisplayed().assertIsEnabled()
+        shoppingShortcut.assertIsDisplayed().assertIsEnabled()
 
         toggle.performClick()
         panel.assertDoesNotExist()
@@ -314,7 +315,7 @@ class AssistantComposerTest {
         toggle.performClick()
         panel.assertIsDisplayed()
         inventoryShortcut.assertIsDisplayed()
-        consumptionShortcut.assertIsDisplayed()
+        shoppingShortcut.assertIsDisplayed()
         compose.runOnIdle { assertEquals(1, fake.posts) }
     }
 

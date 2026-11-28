@@ -100,10 +100,10 @@ def get_inventory(household_id: UUID, item_id: UUID,
 @ledger.retry_conflicts
 def create_inventory(household_id: UUID, payload: InventoryCreate,
                      identity: Identity = Depends(get_identity), db: Session = Depends(get_db)):
-    membership_or_404(db, household_id, identity.user.id)
     from app.services.physical_inventory import add_objects
     from app.services.product_grouping import lock_household
     lock_household(db, household_id)
+    membership_or_404(db, household_id, identity.user.id)
     digest = fingerprint("create", payload)
     prior = ledger.replay(db, payload.id, household_id, identity.user.id, digest)
     if prior is not None:
@@ -131,6 +131,7 @@ def create_inventory(household_id: UUID, payload: InventoryCreate,
 def mutate(db, household_id, item_id, payload, kind, actor_user_id=None):
     from app.services.product_grouping import lock_household
     lock_household(db, household_id)
+    membership_or_404(db, household_id, actor_user_id)
     digest = fingerprint(kind, payload)
     prior = ledger.replay(db, payload.operation_id, household_id, actor_user_id, digest)
     if prior is not None:
@@ -206,11 +207,6 @@ def mutate(db, household_id, item_id, payload, kind, actor_user_id=None):
 @ledger.retry_conflicts
 def edit_inventory(household_id: UUID, item_id: UUID, payload: InventoryUpdate,
                    identity: Identity = Depends(get_identity), db: Session = Depends(get_db)):
-    membership_or_404(db, household_id, identity.user.id)
-    if 'name' in payload.model_fields_set:
-        # Match create/purchase lock order before taking the object's row lock.
-        from app.services.product_grouping import lock_household
-        lock_household(db, household_id)
     result = StockResponse.model_validate(mutate(db, household_id, item_id, payload, "edit", identity.user.id))
     db.commit()
     return result
@@ -220,7 +216,6 @@ def edit_inventory(household_id: UUID, item_id: UUID, payload: InventoryUpdate,
 @ledger.retry_conflicts
 def adjust_inventory(household_id: UUID, item_id: UUID, payload: Adjustment,
                      identity: Identity = Depends(get_identity), db: Session = Depends(get_db)):
-    membership_or_404(db, household_id, identity.user.id)
     result = StockResponse.model_validate(mutate(db, household_id, item_id, payload, "adjust", identity.user.id))
     db.commit()
     return result
@@ -230,7 +225,6 @@ def adjust_inventory(household_id: UUID, item_id: UUID, payload: Adjustment,
 @ledger.retry_conflicts
 def delete_inventory(household_id: UUID, item_id: UUID, payload: Versioned,
                      identity: Identity = Depends(get_identity), db: Session = Depends(get_db)):
-    membership_or_404(db, household_id, identity.user.id)
     mutate(db, household_id, item_id, payload, "delete", identity.user.id)
     db.commit()
     return Response(status_code=204)
@@ -246,7 +240,6 @@ class Correction(Versioned):
 @ledger.retry_conflicts
 def correct_inventory(household_id: UUID, item_id: UUID, payload: Correction,
                       identity: Identity = Depends(get_identity), db: Session = Depends(get_db)):
-    membership_or_404(db, household_id, identity.user.id)
     result = StockResponse.model_validate(mutate(db, household_id, item_id, payload, 'correct', identity.user.id))
     db.commit()
     return result

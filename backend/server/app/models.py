@@ -195,6 +195,11 @@ class ShoppingListItem(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     shopping_list: Mapped[ShoppingList] = relationship(back_populates="items")
+    computed_source: Mapped[ShoppingProductSource | None] = relationship("ShoppingProductSource", uselist=False, lazy="selectin")
+
+    @property
+    def source_product_id(self):
+        return self.computed_source.product_id if self.computed_source else None
 
 
 class AuthSession(Base):
@@ -295,3 +300,5 @@ from app.execution_models import BusinessEvent, DraftDecision, DraftOperation  #
 from app.conversation_models import ConversationBinding, ConversationTurn  # noqa: E402,F401
 from app.planning_fact_models import InventoryPlanningFacts, PlanningFactWrite  # noqa: E402,F401
 from app.product_models import Product, ProductBatch, MutationReceipt  # noqa: E402,F401
+from app.purchase_suggestion_models import PurchaseSuggestionDraft, ShoppingProductSource  # noqa: E402,F401
+from app.reminder_models import Reminder, ReminderAction, ReminderPreference, ReminderScan  # noqa: E402,F401

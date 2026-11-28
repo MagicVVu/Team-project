@@ -22,6 +22,25 @@ def invalid():
 
 
 class RemoteReader(LegacyRemoteReader):
+    async def household_overview(self, scope):
+        from .butler import Overview
+        data = await self._read(scope, '/internal/v1/v15/household-overview')
+        try:
+            value = Overview.model_validate(data)
+        except (ValueError, TypeError):
+            raise DomainError('TOOL_UNAVAILABLE', '暂时无法核对家庭概览，请稍后重试。', 503) from None
+        if value.scope != scope:
+            raise DomainError('HOUSEHOLD_FORBIDDEN', '家庭概览不属于当前用户。', 403)
+        return value
+
+    async def v15_purchase_suggestion(self, scope, item_key):
+        from .v15.schemas import Procurement
+        data = await self._read(scope, "/internal/v1/v15/purchase-suggestion", {"item_key": item_key})
+        try:
+            return Procurement.model_validate(data)
+        except (ValueError, TypeError):
+            raise DomainError("PURCHASE_ADVICE_INVALID", "采购建议无法核实。", 503) from None
+
     async def quantity_summary(self, scope, name):
         from .quantity_summary import InventorySummary
         try:

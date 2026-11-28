@@ -1,0 +1,10 @@
+[Unit]
+Description=Mewstow household reminder scan
+After=docker.service magicvvu-direct.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/magicvvu/magicvvu-starter/deploy
+ExecStart=/usr/bin/docker compose exec -T backend python -m app.reminder_worker
+TimeoutStartSec=10min

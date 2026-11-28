@@ -1,0 +1,14 @@
+{
+  "scope_isolation": true,
+  "simple_query_model_calls": 0,
+  "stop_reason": "data_unavailable",
+  "knowledge": {
+    "sources": [
+      "cdc-home-cleaning",
+      "fda-food-storage",
+      "fujian-health-cleaners",
+      "hunan-amr-packaged-food"
+    ],
+    "network_checked_count": 3
+  }
+}

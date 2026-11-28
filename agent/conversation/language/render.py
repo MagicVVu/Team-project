@@ -99,6 +99,13 @@ def localize_frame(frame,body):
     frame.locale=body.context.locale
     if frame.locale!='en':return frame
     plan=getattr(body,'plan',None);domain=frame.result or {};lines=[]
+    if domain.get('household_overview'):
+        from ..butler import Overview
+        frame.reply = Overview.model_validate(domain['household_overview']).reply(domain.get('overview_focus', 'overview'), True)
+        frame.facts = {'f0': frame.reply}
+        frame.expression_required = False
+        frame.result = {**domain, 'reply': frame.reply}
+        return frame
     if domain.get("inventory_summary"):
         from ..quantity_summary import InventorySummary
         frame.reply = InventorySummary.model_validate(domain["inventory_summary"]).reply(True)
@@ -149,6 +156,10 @@ def localize_frame(frame,body):
         else:lines.append('We can take this one step at a time. Start with a small area, group similar items together, and tell me what you would like help with.')
     for evidence in frame.evidence:
         if evidence.get('kind')=='verified_calculation':lines+=calculation_lines(evidence.get('result') or {})
+        if evidence.get("kind") == "v15_advice":
+            from ..v15.advice import lines as advice_lines
+            from ..v15.schemas import Advice
+            lines.extend(advice_lines(Advice.model_validate(evidence["result"]["v15_advice"]), True))
     lines+=calculation_lines(domain)
     if not lines:
         if frame.answers:lines=['Continuing the current task with the supplied information. Nothing has been executed.']

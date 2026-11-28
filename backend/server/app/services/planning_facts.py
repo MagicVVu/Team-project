@@ -171,6 +171,9 @@ def with_product_identity(db, item, result):
 
 
 def patch(db, identity_value, household_id, item_id, body):
+    from app.services.product_grouping import lock_household
+
+    lock_household(db, household_id)
     item = owned_item(db, identity_value, household_id, item_id, write=True)
     request_hash = digest({"user_id": str(identity_value.user.id), "household_id": str(household_id),
         "item_id": str(item_id), "body": body.model_dump(mode="json", exclude_unset=True)})

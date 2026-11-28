@@ -1,0 +1,159 @@
+{
+  "passed": true,
+  "cases": [
+    {
+      "case": "overview_zh",
+      "http_status": 200,
+      "status": "completed",
+      "stop_reason": "completed",
+      "model_calls": 0,
+      "tool_reads": 1,
+      "elapsed_ms": 97,
+      "read_kinds": [
+        "overview"
+      ],
+      "overview_present": true,
+      "scope_checked": true,
+      "writes": false,
+      "object_reference": false,
+      "error_code": null
+    },
+    {
+      "case": "attention_zh",
+      "http_status": 200,
+      "status": "completed",
+      "stop_reason": "completed",
+      "model_calls": 0,
+      "tool_reads": 1,
+      "elapsed_ms": 46,
+      "read_kinds": [
+        "attention"
+      ],
+      "overview_present": true,
+      "scope_checked": true,
+      "writes": false,
+      "object_reference": false,
+      "error_code": null
+    },
+    {
+      "case": "shopping_zh",
+      "http_status": 200,
+      "status": "completed",
+      "stop_reason": "completed",
+      "model_calls": 0,
+      "tool_reads": 1,
+      "elapsed_ms": 45,
+      "read_kinds": [
+        "shopping"
+      ],
+      "overview_present": true,
+      "scope_checked": true,
+      "writes": false,
+      "object_reference": false,
+      "error_code": null
+    },
+    {
+      "case": "overview_en",
+      "http_status": 200,
+      "status": "completed",
+      "stop_reason": "completed",
+      "model_calls": 0,
+      "tool_reads": 1,
+      "elapsed_ms": 46,
+      "read_kinds": [
+        "overview"
+      ],
+      "overview_present": true,
+      "scope_checked": true,
+      "writes": false,
+      "object_reference": false,
+      "error_code": null
+    },
+    {
+      "case": "attention_en",
+      "http_status": 200,
+      "status": "completed",
+      "stop_reason": "completed",
+      "model_calls": 0,
+      "tool_reads": 1,
+      "elapsed_ms": 51,
+      "read_kinds": [
+        "attention"
+      ],
+      "overview_present": true,
+      "scope_checked": true,
+      "writes": false,
+      "object_reference": false,
+      "error_code": null
+    },
+    {
+      "case": "shopping_en",
+      "http_status": 200,
+      "status": "completed",
+      "stop_reason": "completed",
+      "model_calls": 0,
+      "tool_reads": 1,
+      "elapsed_ms": 45,
+      "read_kinds": [
+        "shopping"
+      ],
+      "overview_present": true,
+      "scope_checked": true,
+      "writes": false,
+      "object_reference": false,
+      "error_code": null
+    },
+    {
+      "case": "natural_overview",
+      "http_status": 200,
+      "status": "completed",
+      "stop_reason": "completed",
+      "model_calls": 1,
+      "tool_reads": 1,
+      "elapsed_ms": 715,
+      "read_kinds": [
+        "overview"
+      ],
+      "overview_present": true,
+      "scope_checked": true,
+      "writes": false,
+      "object_reference": false,
+      "error_code": null
+    },
+    {
+      "case": "organizing",
+      "http_status": 200,
+      "status": "completed",
+      "stop_reason": "completed",
+      "model_calls": 1,
+      "tool_reads": 0,
+      "elapsed_ms": 1277,
+      "read_kinds": [],
+      "overview_present": false,
+      "scope_checked": null,
+      "writes": false,
+      "object_reference": false,
+      "error_code": null
+    },
+    {
+      "case": "compound",
+      "http_status": 200,
+      "status": "completed",
+      "stop_reason": "completed",
+      "model_calls": 3,
+      "tool_reads": 1,
+      "elapsed_ms": 2181,
+      "read_kinds": [
+        "overview",
+        "shopping"
+      ],
+      "overview_present": true,
+      "scope_checked": true,
+      "writes": false,
+      "object_reference": false,
+      "error_code": null
+    }
+  ],
+  "nonmember_status": 404,
+  "unauthenticated_status": 401
+}

@@ -67,11 +67,13 @@ def test_english_explicit_references_and_states_zero_calls(text):
 
 
 def test_fixed_translation_binds_real_stock_without_rewriting_original():
-    text='How much milk do we have?'
-    plan={'speech_act':'question','selector':{'name':'milk'},'reads':[{'kind':'quantity'}]}
+    # Quantity now has a separate zero-model summary contract (test_quantity_summary).
+    # Location still exercises the dictionary lookup and physical-object binding.
+    text='Where is milk?'
+    plan={'speech_act':'question','selector':{'name':'milk'},'reads':[{'kind':'location'}]}
     value,engine,_=execute(text,[{'action':'resolve','plan':plan,'finish_after_resolve':True}])
     assert value.status=='completed' and value.resolved.result['facts'][0]['name']=='牛奶'
-    assert 'registered count 1' in value.reply and engine.calls==1
+    assert '冰箱' in value.reply and engine.calls==1
     assert any(e.get('match_kind')=='dictionary' for e in value.resolved.evidence)
 
 

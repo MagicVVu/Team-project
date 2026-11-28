@@ -109,7 +109,7 @@ def refresh_linked_name(db, item, actor_user_id, create_if_missing=True):
 def lock_household(db, household_id):
     # Serialize all product classification/intake in a household, including the
     # empty catalogue case where no existing product row could be locked.
-    db.scalar(select(Household).where(Household.id == household_id).with_for_update())
+    db.scalar(select(Household).where(Household.id == household_id).with_for_update(key_share=True))
 
 
 def classify_new(db, item, choice, actor_user_id):

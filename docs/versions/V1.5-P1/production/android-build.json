@@ -1,0 +1,9 @@
+{
+  "release": "V1.5-P1",
+  "version": "1.5.1",
+  "version_code": 11,
+  "build": "passed",
+  "device_tests": "not_run",
+  "apk_bytes": 66854063,
+  "apk_sha256": "4404a9daf56757300dd27ed4d73bbdfe29ac72a5c0ee49e899b384939431f013"
+}

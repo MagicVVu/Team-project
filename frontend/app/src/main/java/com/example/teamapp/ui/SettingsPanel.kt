@@ -23,7 +23,8 @@ import com.example.teamapp.ui.i18n.LanguageSettings
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun SettingsPanel(store: InventoryStore, page: String, notify: (String) -> Unit, close: () -> Unit) {
+internal fun SettingsPanel(store: InventoryStore, page: String, notify: (String) -> Unit,
+    onReminderChanged: () -> Unit = {}, close: () -> Unit) {
     val strings = rememberUiStrings()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -67,8 +68,11 @@ internal fun SettingsPanel(store: InventoryStore, page: String, notify: (String)
                 ModeNotice(strings.get(R.string.ui_units_are_set_per_item_and_2))
             }
             "消息通知" -> {
-                ModeNotice(strings.get(R.string.ui_these_are_in_app_alerts__turning_them))
-                listOf("库存不足提醒", "有效期临期提醒", "过期物品提醒").forEachIndexed { i, label -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(strings.label(label), modifier = Modifier.weight(1f)); Switch(store.notifications[i], { store.setNotification(i, it) }) } }
+                if (store.cloud.v15.flags.reminders) V15ReminderPreferencesPanel(store.cloud, onReminderChanged)
+                else {
+                    ModeNotice(strings.get(R.string.ui_these_are_in_app_alerts__turning_them))
+                    listOf("库存不足提醒", "有效期临期提醒", "过期物品提醒").forEachIndexed { i, label -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(strings.label(label), modifier = Modifier.weight(1f)); Switch(store.notifications[i], { store.setNotification(i, it) }) } }
+                }
             }
             "隐私与安全" -> {
                 Text(strings.get(R.string.ui_data_and_permissions), fontWeight = FontWeight.Bold)

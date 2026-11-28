@@ -1,0 +1,12 @@
+{
+  "ai": {
+    "version": "1.5.1",
+    "exact_match": true,
+    "match_ignoring_decimal_renderer_pattern": true
+  },
+  "backend": {
+    "version": "1.5.1",
+    "exact_match": false,
+    "match_ignoring_decimal_renderer_pattern": true
+  }
+}

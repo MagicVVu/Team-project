@@ -4,7 +4,7 @@
 
 本目录是 Kotlin / Jetpack Compose 原生 Android App，支持 Android 7.0（API 24）及以上。已接入 v0.8 云端后端，完整连接与体验说明见 [云端联调指南](云端联调指南.md)。
 
-当前测试版：**v1.2.0-test · 中英文界面切换**（2026-10-24，versionCode 4）。详见 [更新说明](CHANGELOG.md) 与 [中英文界面说明](中英文界面说明.md)。
+当前验收包为 **V1.5-P1 / 1.5.1 / versionCode 11**（2026-11-28），包含多 Agent 配套与管家体验优化。[更新说明](CHANGELOG.md) 与 [V1.5-P1 发布记录](../docs/versions/V1.5-P1/README.md)记录实际开放能力和设备验收状态。
 
 品牌显示名为 **Mewstow**，使用 V1 不连写字标；猫又正式英文名 **Nekomata**，日常昵称 **Mew**。应用包名、原有数据与接口标识保持兼容。资源位置和本次替换说明见 [Mewstow 品牌接入说明](Mewstow品牌接入说明.md)。
 

@@ -272,7 +272,8 @@ internal fun RingInventoryPage(
                         }
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().motionInput(phase == InventoryDetailPhase.Expanded)) {
-                        if (product != null) ProductInventoryDetail(product, cloudMode = store.cloud.signedIn) { batch, action ->
+                        if (product != null) ProductInventoryDetail(product, cloudMode = store.cloud.signedIn,
+                            knowledgeAvailable = store.cloud.v15.flags.advice) { batch, action ->
                             actionBatch = batch
                             close(action)
                         } else Detail(store, item, { close(it) }, notify, { close() },

@@ -72,6 +72,7 @@ class ShoppingItemResponse(BaseModel):
     id: UUID
     shopping_list_id: UUID
     source_inventory_item_id: UUID | None
+    source_product_id: UUID | None = None
     name: str
     quantity: Decimal
     unit: str
@@ -85,9 +86,12 @@ class ShoppingItemResponse(BaseModel):
     @property
     def version(self) -> str:
         from app.services.ledger import digest
-        return digest([str(self.id), str(self.source_inventory_item_id), self.name,
+        identity = [str(self.id), str(self.source_inventory_item_id), self.name,
             str(self.quantity.normalize()), self.unit, self.is_checked,
-            str(self.checked_at), str(self.purchased_by_user_id)])
+            str(self.checked_at), str(self.purchased_by_user_id)]
+        if self.source_product_id:
+            identity.append(str(self.source_product_id))
+        return digest(identity)
 
 
 class ShoppingPage(BaseModel):

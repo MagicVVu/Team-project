@@ -71,6 +71,7 @@ def literal_plan(body):
 class P85ReadRequest(ResolveRequest):
     """Reuse deterministic business resolution with the P8.5 deadline only."""
     remaining_seconds: float = Field(default=60, gt=0, le=60)
+    v15_advice_enabled: bool = False
 
 
 async def understand(owner, body, scope):
@@ -212,7 +213,8 @@ async def _resolve(owner, body, scope):
     legacy = P85ReadRequest(text=body.text, request_id=body.request_id,
         household_timezone=body.household_timezone, context=ctx,
         current_task_plan=body.current_task_plan, remaining_seconds=body.remaining_seconds,
-        plan=Plan.model_validate(plan.model_dump(exclude={"memory_id"})))
+        plan=Plan.model_validate(plan.model_dump(exclude={"memory_id"})),
+        v15_advice_enabled=body.v15_advice_enabled)
     old = await previous.resolve(owner, legacy, scope)
     frame = P85Resolved(**old.model_dump(exclude={"protocol_version"}), memory=use)
     if (plan.speech_act in {"social", "discuss", "hypothesis", "negation"} and not plan.action and not plan.reads

@@ -1,0 +1,59 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "enabled": {
+      "default": true,
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "expiry": {
+      "default": true,
+      "title": "Expiry",
+      "type": "boolean"
+    },
+    "low_stock": {
+      "default": true,
+      "title": "Low Stock",
+      "type": "boolean"
+    },
+    "missing_information": {
+      "default": true,
+      "title": "Missing Information",
+      "type": "boolean"
+    },
+    "expiry_days": {
+      "default": 7,
+      "maximum": 90,
+      "minimum": 1,
+      "title": "Expiry Days",
+      "type": "integer"
+    },
+    "quiet_start": {
+      "default": "22:00",
+      "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
+      "title": "Quiet Start",
+      "type": "string"
+    },
+    "quiet_end": {
+      "default": "08:00",
+      "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
+      "title": "Quiet End",
+      "type": "string"
+    },
+    "daily_limit": {
+      "default": 3,
+      "maximum": 20,
+      "minimum": 0,
+      "title": "Daily Limit",
+      "type": "integer"
+    },
+    "version": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "title": "Preferences",
+  "type": "object"
+}

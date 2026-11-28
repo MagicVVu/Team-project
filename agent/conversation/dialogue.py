@@ -61,7 +61,7 @@ def inventory_question(text, context):
     if match["actual"] and not location:
         return None
     name = match["object"]
-    if re.search(r"第[一二两三四五六七八九十0-9]+(?:个|批|件|组)", name):
+    if re.search(r"第[一二两三四五六七八九十0-9]+(?:个|批|件|份|组)", name):
         return None
     if (actions(name) or re.search(r"如果|假如|是不是|为什么|不要|别|不想|之前|刚才|还有|还剩|放在|在哪里|数量|位置|(?:.+和.+)|以及|然后|临期|风险|统计|预测|全部|所有|分别|[吗呢]", name)):
         return None
@@ -275,6 +275,26 @@ async def _resolve(owner, body, scope):
             or plan.action == "PLAN_ADD" and purchase_intention(body.text)):
         return finish("要把这次购买计划加入采购清单吗？目前没有生成草稿。", kind="needs_input",
                       error_code="PURCHASE_INTENT_CONFIRM_REQUIRED")
+    global_reads = {read.kind for read in plan.reads} & {'overview', 'attention', 'shopping'}
+    if global_reads:
+        if len(plan.reads) != 1:
+            return finish('先核对全家概况，再分别核对其他问题。', kind='needs_input', error_code='OVERVIEW_PLAN_MIXED')
+        if plan.speech_act not in {'question', 'request'} or plan.action or plan.write_count or plan.fields or any(
+                getattr(plan.selector, field) is not None for field in ('name', 'location', 'choice_index')):
+            return finish('可以先查看全家概览，再选择要处理的物品。', kind='needs_input', error_code='OVERVIEW_SCOPE_REQUIRED')
+        snapshot = await owner.reader.household_overview(scope)
+        focus = 'overview' if 'overview' in global_reads else 'attention' if 'attention' in global_reads else 'shopping'
+        reply = snapshot.reply(focus, context.locale == 'en')
+        value = snapshot.model_dump(mode='json')
+        domain = {'status': 'answered', 'original_text': body.text, 'reply': reply,
+                  'trace_id': new_id('trace'), 'intent': 'QUERY_INVENTORY',
+                  'inventory_writes': False, 'shopping_writes': False,
+                  'household_overview': value, 'overview_focus': focus}
+        result.result = domain
+        result.reference = None
+        result.evidence.append({'kind': 'household_overview', 'result': {
+            'household_overview': value, 'overview_focus': focus}})
+        return finish(reply, kind='task', preserve_active=True)
     values, result.field_sources = grounded_fields(plan, body.text, context,body.household_timezone)
     result.filled_fields = values.copy()
     selector = plan.selector
@@ -431,7 +451,19 @@ async def _resolve(owner, body, scope):
     if action in {'CONSUME','DISCARD'} and len(rows)==1 and values.get('quantity') and Decimal(values['quantity'])==1 and re.search(r'\b(?:items?|pieces?)\b',body.text,re.I) and not re.search(r'\b(?:bottles?|boxes|cartons?|packs?|bags?)\b',body.text,re.I):
         values['unit']=rows[0].unit
         result.field_sources['unit']={'source':'verified_whole_object','batch_id':rows[0].id,'version':rows[0].version,'value':rows[0].unit}
+    advice = None
+    advisers = getattr(owner, "v15_advisers", None)
+    if getattr(body, "v15_advice_enabled", False) and advisers is not None and len(rows) == 1:
+        from .v15.advice import lines
+        advice = await advisers.advise(owner, body, scope, rows[0], plan)
+        if advice:
+            for line in lines(advice, context.locale == "en"):
+                fact(line)
+            result.evidence.append({"kind": "v15_advice",
+                "result": {"v15_advice": advice.model_dump(mode="json", exclude_none=True)}})
     for read in plan.reads:
+        if advice and (read.kind in {"risk", "forecast"} or read.kind == "purchase" and advice.procurement):
+            continue
         if read.kind in {"quantity", "location", "dates"}:
             for row in rows:
                 if read.kind == "quantity": fact(f"{row.name}：登记数量 {row.quantity} {row.unit}，状态 {row.status}。")
@@ -478,6 +510,8 @@ async def _resolve(owner, body, scope):
             result.kind = "task"
             result.result = AgentResult(status="answered", original_text=body.text, reply="\n".join(result.facts.values()),
                                        trace_id=new_id("trace"), intent="QUERY_INVENTORY", facts=rows).model_dump(mode="json")
+            if advice:
+                result.result["v15_advice"] = advice.model_dump(mode="json", exclude_none=True)
             if reference:
                 result.result.update(object_source="trusted_reference",reference_used={"source_task_id":str(reference.source_task_id),
                     "source_revision":reference.source_revision,"batch_id":reference.batch_id})

@@ -71,6 +71,10 @@ fun MagicApp(store: InventoryStore, startInHousehold: Boolean = false, onOpenAut
 @Composable
 private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, onOpenAuth: () -> Unit) {
     val strings = rememberUiStrings()
+    val householdScope = store.cloud.scopeKey
+    val v15 = store.cloud.v15.flags
+    var reminderDay by remember(householdScope, store.cloud.expired) { mutableStateOf<V15ReminderDay?>(null) }
+    var reminderRevision by remember(householdScope) { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableIntStateOf(if (startInHousehold) 3 else 0) }
     var panel by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -88,6 +92,18 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
     LaunchedEffect(store.cloud.scopeKey) {
         panel = null; selected = null
         store.cloud.assistant.bind(); store.cloud.planningFacts.bind()
+    }
+    LaunchedEffect(householdScope, store.cloud.expired, store.cloud.lastSync) {
+        if (!store.cloud.expired && !store.cloud.account?.householdId.isNullOrBlank()) {
+            try { store.cloud.v15.discover(householdScope) }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) { /* Existing cloud status owns offline feedback. */ }
+        }
+    }
+    LaunchedEffect(householdScope, v15.reminders, store.cloud.lastSync, reminderRevision) {
+        reminderDay = if (v15.reminders) try { store.cloud.v15.today(householdScope) }
+        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) { null } else null
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var closingPanel by remember { mutableStateOf(false) }
@@ -117,6 +133,21 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
         else scope.launch { snackbar.showSnackbar(InventorySavedNotice(strings.label(message))) }
     }
     val openItem: (StockItem) -> Unit = { selected = it.id; panel = "详情" }
+    val assistantPage = when (tab) { 1 -> "inventory"; 2 -> "shopping"; 3 -> "household"; else -> "home" }
+    val navigateAssistant: (String) -> Unit = { destination ->
+        panel = null
+        when (destination) {
+            "inventory" -> selectTab(1)
+            "shopping" -> selectTab(2)
+            "reminders" -> panel = "提醒"
+        }
+    }
+    fun openPanel(route: String) {
+        if (route == "关注概览") {
+            initialQuestion = strings.tr("今天需要关注什么", "What needs attention today?")
+            panel = "AI 智能管家"
+        } else panel = route
+    }
     val item = store.items.firstOrNull { it.id == selected }
     // A deleted item's sheet keeps its last frame while sliding off screen.
     var retainedItem by remember(selected) { mutableStateOf(item) }
@@ -125,12 +156,14 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
     val pageTravel = with(LocalDensity.current) { 28.dp.roundToPx() }
     BackHandler(panel != null) { closePanel() }
     HouseholdNavigation(store, snackbar, notify, startInHousehold, onOpenAuth, openItem) { openHousehold ->
-        AssistantPullLayer(tab, panel == null && !inventoryDetailVisible, store, conversation, snackbar, notify) { headerModifier ->
+        AssistantPullLayer(tab, panel == null && !inventoryDetailVisible, store, conversation, snackbar, notify,
+            navigate = navigateAssistant, page = assistantPage) { headerModifier ->
             Scaffold(snackbarHost = { InventoryFeedbackHost(snackbar) }, bottomBar = {
                 AppNavigation(tab) { selectTab(it) }
             }) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding)) {
-                    AppHeader(tab, store, { panel = "提醒" }, headerModifier)
+                    AppHeader(tab, store, { panel = "提醒" }, headerModifier,
+                        cloudReminderCount = if (v15.reminders) reminderDay?.unread ?: 0 else null)
                     CloudStatus(store, onOpenAuth)
                     if (store.storageError != null && !store.cloud.signedIn) {
                         Text(store.storageError!!, color = Red, modifier = Modifier.padding(22.dp))
@@ -150,8 +183,9 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
                             pageStates.SaveableStateProvider(page) {
                                 Box(Modifier.fillMaxSize().motionInput(page == tab)) {
                                     when (page) {
-                                        0 -> Home(store, openItem, { selectTab(1) }, { panel = it }, { initialQuestion = it; panel = "AI 智能管家" })
-                                        1 -> RingInventoryPage(store, { stockItem, route -> selected = stockItem.id; panel = route },
+                                        0 -> Home(store, openItem, { selectTab(1) }, ::openPanel,
+                                            { initialQuestion = it; panel = "AI 智能管家" }, reminderDay = reminderDay)
+                                        1 -> RingInventoryPage(store, { stockItem, route -> selected = stockItem.id; openPanel(route) },
                                             { panel = "手动添加" }, notify, active = page == tab,
                                             onDetailVisibilityChanged = { inventoryDetailVisible = it },
                                             arrival = ringArrival.takeIf { page == tab },
@@ -192,6 +226,9 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
                         Text(when (title) {
                             "AI 智能管家" -> strings.get(R.string.brand_assistant_title)
                             "库存检测规则" -> strings.get(R.string.ui_stock_rules)
+                            "知识依据" -> strings.tr("知识依据", "Knowledge sources")
+                            "采购建议" -> strings.tr("采购建议", "Purchase suggestions")
+                            "核对标签与保存条件" -> strings.tr("核对标签与保存条件", "Review label and storage facts")
                             else -> strings.label(title)
                         },
                             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -201,7 +238,8 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(top = 10.dp))
                 AppMotionContent(panel.orEmpty(), Modifier.weight(1f).fillMaxWidth(), label = "panel-content") { route ->
                     when (route) {
-                        "AI 智能管家" -> Chat(store, conversation, initialQuestion, { initialQuestion = "" }, notify)
+                        "AI 智能管家" -> Chat(store, conversation, initialQuestion, { initialQuestion = "" }, notify,
+                            navigate = navigateAssistant, page = assistantPage)
                         "语音添加", "手动添加" -> {
                             var added by remember(route) { mutableStateOf<StockItem?>(null) }
                             AddFlow(store, route, notifyInventorySaved, onAdded = { added = it }) {
@@ -210,14 +248,21 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
                         }
                         "编辑物品" -> sheetItem?.let { Editor(store, it, notify = notifyInventorySaved, onSaved = { focus.clearFocus(); panel = "详情" }) }
                         "详情" -> sheetItem?.let { Detail(store, it, { panel = it }, notify, close = { closePanel() }) }
-                        "资料与盘点" -> sheetItem?.let { PlanningFactsPanel(store.cloud, it, adjust = { panel = "盘点修正" }) }
+                        "资料与盘点", "核对标签与保存条件" -> sheetItem?.let {
+                            PlanningFactsPanel(store.cloud, it, initialSection = if (route == "核对标签与保存条件") "risk_facts" else "preferences",
+                                adjust = { panel = "盘点修正" })
+                        }
+                        "知识依据" -> if (v15.advice) sheetItem?.let {
+                            V15KnowledgePanel(store.cloud, it) { panel = "核对标签与保存条件" }
+                        }
+                        "采购建议" -> if (store.cloud.signedIn) V15PurchasePanel(store.cloud)
                         "消费流水" -> ConsumptionEventsPanel(store.cloud, sheetItem?.id.orEmpty())
                         "批次操作" -> sheetItem?.let { BatchOperationsPanel(store.cloud, it, "ASK") }
-                        "关注概览" -> CloudAssistant(store.cloud, "今天需要关注什么，分别展示风险和规划资料", showIntro = false)
                         "盘点修正" -> sheetItem?.let { QuantityAction(store, it, route, notify) { closePanel() } }
                         "加入采购清单", "调整采购数量", "购买入库", "增加库存", "消耗库存" -> sheetItem?.let { QuantityAction(store, it, route, notify) { closePanel() } }
-                        "提醒" -> Attention(store, openItem)
-                        else -> SettingsPanel(store, route, notify) { closePanel() }
+                        "提醒" -> if (v15.reminders) V15ReminderCenter(store.cloud, openItem,
+                            openPreferences = { panel = "消息通知" }, changed = { reminderRevision++ }) else Attention(store, openItem)
+                        else -> SettingsPanel(store, route, notify, onReminderChanged = { reminderRevision++ }) { closePanel() }
                     }
                 }
             }
@@ -348,10 +393,12 @@ private fun QuantityAction(store: InventoryStore, item: StockItem, mode: String,
 }
 
 @Composable
-internal fun Chat(store: InventoryStore, conversation: androidx.compose.runtime.snapshots.SnapshotStateList<Pair<String, Boolean>>, initial: String, consumed: () -> Unit, notify: (String) -> Unit, showIntro: Boolean = true, closeAssistant: (() -> Unit)? = null) {
+internal fun Chat(store: InventoryStore, conversation: androidx.compose.runtime.snapshots.SnapshotStateList<Pair<String, Boolean>>, initial: String, consumed: () -> Unit, notify: (String) -> Unit, showIntro: Boolean = true, closeAssistant: (() -> Unit)? = null,
+    navigate: ((String) -> Unit)? = null, page: String = "home") {
     val strings = rememberUiStrings()
     if (store.cloud.signedIn) {
-        key(store.cloud.scopeKey) { CloudAssistant(store.cloud, initial, consumed, showIntro = showIntro, closeAssistant = closeAssistant) }
+        key(store.cloud.scopeKey) { CloudAssistant(store.cloud, initial, consumed, showIntro = showIntro, closeAssistant = closeAssistant,
+            navigate = navigate, page = page) }
         return
     }
     var input by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }

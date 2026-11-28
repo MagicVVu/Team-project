@@ -43,11 +43,22 @@ class CloudStore(context: Context, private val apiFactory: (String, String) -> C
     val scopeKey get() = account?.let { "${it.address}|${it.userId}|${it.householdId}" }.orEmpty()
     val assistant = AssistantStore(context, this)
     val planningFacts = PlanningFactsStore(context, this) { localizedApi(it.address, it.token) }
+    internal val v15 = V15HouseholdApi(this)
     suspend fun capabilities(): JSONObject {
         val a = requireNotNull(account); val expected = scopeKey
         val result = localizedApi(a.address, a.token).verifiedCapabilities()
         check(expected == scopeKey && !expired) { "家庭已切换，请重新核对" }
         return result
+    }
+
+    internal suspend fun <T> householdRequest(expected: String, block: suspend (CloudApi, String) -> T): T {
+        val a = requireNotNull(account)
+        fun checkScope() = check(expected == scopeKey && !expired && account?.token == a.token) {
+            if (assistantLocale == "en") "The account or household changed. Refresh and try again." else "账号或家庭已切换，请刷新后重试"
+        }
+        checkScope()
+        val home = UUID.fromString(a.householdId).toString()
+        return block(localizedApi(a.address, a.token), home).also { checkScope() }
     }
     private val root get() = "/api/v1/households/${requireNotNull(account).householdId}"
 
@@ -342,13 +353,18 @@ class CloudStore(context: Context, private val apiFactory: (String, String) -> C
         else api.request("POST", "$root/shopping-list/items", JSONObject().put("id", requestId).put("source_inventory_item_id", item.id)
             .put("name", item.name).put("quantity", BigDecimal.valueOf(quantity).toPlainString()).put("unit", item.unit))
     }
-    suspend fun saveShopping(id: String, name: String, quantity: Double, unit: String, creating: Boolean, sourceId: String = "") = mutate {
+    suspend fun saveShopping(id: String, name: String, quantity: Double, unit: String, creating: Boolean,
+        sourceId: String = "", reviewedVersion: String = "", sourceOperationId: String = "") = mutate {
         require(name.trim().length in 1..80 && InventoryContract.unit(unit) != null && InventoryContract.amount(BigDecimal.valueOf(quantity).toPlainString(), 3, true) != null) { "请核对名称、单位及最多三位小数的采购数量" }
         val json = JSONObject().put("name", name.trim()).put("quantity", BigDecimal.valueOf(quantity).toPlainString()).put("unit", InventoryContract.unit(unit))
         if (creating) json.put("id", id)
-        if (creating && sourceId.isNotBlank()) {
+        if ((creating || reviewedVersion.isNotBlank()) && sourceId.isNotBlank()) {
             require(items.any { item -> item.id == sourceId && item.name.trim() == name.trim() && InventoryContract.unit(item.unit) == InventoryContract.unit(unit) }) { "关联批次的名称或单位不匹配，请重新核对；新物品请明确选择暂无关联" }
             json.put("source_inventory_item_id", sourceId)
+        }
+        if (reviewedVersion.isNotBlank()) {
+            require(!creating && sourceId.isNotBlank() && reviewedVersion.length == 64)
+            json.put("expected_version", reviewedVersion).put("operation_id", UUID.fromString(sourceOperationId).toString())
         }
         it.request(if (creating) "POST" else "PATCH", "$root/shopping-list/items" + if (creating) "" else "/$id", json)
     }

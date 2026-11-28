@@ -26,12 +26,12 @@ import com.example.teamapp.ui.theme.LocalLightDesign
 
 /** Shared header: the home wordmark starts at the margin; other pages keep their glyphs. */
 @Composable
-internal fun AppHeader(tab: Int, store: InventoryStore, reminders: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AppHeader(tab: Int, store: InventoryStore, reminders: () -> Unit, modifier: Modifier = Modifier, cloudReminderCount: Int? = null) {
     val strings = rememberUiStrings()
     val light = LocalLightDesign.current
     val ink = if (light) DesignInk else DarkInk
     val background = if (light) DesignHeaderColor else DarkHeaderColor
-    val count = store.items.count {
+    val count = cloudReminderCount ?: store.items.count {
         val status = it.status(store.reminderDays)
         (status.low && store.notifications[0]) || (status.soon && store.notifications[1]) || (status.expired && store.notifications[2])
     }

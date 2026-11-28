@@ -164,9 +164,14 @@ def project_intake(frame):
 async def run(db, identity, body, turn_id, nonce, saved, *, recovering=False):
     from app.services import session_memory as memory
     from app.services import memory_archive as archive
+    from app.services import v15_flags
     start = time.monotonic()
     state = copy.deepcopy(saved_state(saved) or {})
     original = dict(saved["payload"])
+    if v15_flags.enabled("advice", body.household_id):
+        original["v15_advice_enabled"] = True
+    else:
+        original.pop("v15_advice_enabled", None)
     if not state.get("result"):
         if recovering or state.get("started"): execution.fail("AI_OUTCOME_UNKNOWN")
         original["context"] = checked_context(db,identity,body,turn_id,nonce)

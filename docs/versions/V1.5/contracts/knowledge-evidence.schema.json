@@ -1,0 +1,121 @@
+{
+  "$defs": {
+    "KnowledgeEvidence": {
+      "properties": {
+        "status": {
+          "enum": [
+            "available",
+            "no_evidence",
+            "unavailable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "reason_codes": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Reason Codes",
+          "type": "array"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/KnowledgeSource"
+          },
+          "maxItems": 10,
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "KnowledgeEvidence",
+      "type": "object"
+    },
+    "KnowledgeSource": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "applicability": {
+          "title": "Applicability",
+          "type": "string"
+        },
+        "checked_at": {
+          "format": "date-time",
+          "title": "Checked At",
+          "type": "string"
+        },
+        "excerpt": {
+          "title": "Excerpt",
+          "type": "string"
+        },
+        "locale": {
+          "enum": [
+            "en",
+            "zh-CN"
+          ],
+          "title": "Locale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "url",
+        "version",
+        "applicability",
+        "checked_at",
+        "excerpt",
+        "locale"
+      ],
+      "title": "KnowledgeSource",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "object_id": {
+      "format": "uuid",
+      "title": "Object Id",
+      "type": "string"
+    },
+    "snapshot_version": {
+      "title": "Snapshot Version",
+      "type": "string"
+    },
+    "checked_at": {
+      "format": "date-time",
+      "title": "Checked At",
+      "type": "string"
+    },
+    "knowledge": {
+      "$ref": "#/$defs/KnowledgeEvidence"
+    }
+  },
+  "required": [
+    "object_id",
+    "snapshot_version",
+    "checked_at",
+    "knowledge"
+  ],
+  "title": "ItemKnowledge",
+  "type": "object"
+}

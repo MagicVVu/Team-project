@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh Mewstow knowledge sources daily
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

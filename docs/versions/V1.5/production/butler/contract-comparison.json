@@ -1,0 +1,10 @@
+{
+  "ai": {
+    "exact_match": true,
+    "match_ignoring_decimal_renderer_pattern": true
+  },
+  "backend": {
+    "exact_match": false,
+    "match_ignoring_decimal_renderer_pattern": true
+  }
+}

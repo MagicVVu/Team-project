@@ -34,7 +34,7 @@ import com.example.teamapp.ui.i18n.rememberUiStrings
 
 @Composable
 internal fun rememberAssistantToolsExpanded(scopeKey: String, lastMessageKey: String?): MutableState<Boolean> {
-    val expanded = rememberSaveable(scopeKey) { mutableStateOf(lastMessageKey == null) }
+    val expanded = rememberSaveable(scopeKey) { mutableStateOf(false) }
     // Restored history and messages sent from another entry point also start in chat mode.
     LaunchedEffect(lastMessageKey) { if (lastMessageKey != null) expanded.value = false }
     return expanded
@@ -152,9 +152,9 @@ internal fun AssistantQuickActions(
     val strings = rememberUiStrings()
     val colors = MaterialTheme.colorScheme
     val actions = listOf(
-        strings.label("查库存") to "家里有什么库存？",
-        strings.label("临期提醒") to "哪些快过期了？",
-        strings.label("补货建议") to "需要补什么？"
+        strings.label("查库存") to strings.tr("家里有什么库存？", "What do we have at home?"),
+        strings.label("临期提醒") to strings.tr("哪些快过期了？", "What expires soon?"),
+        strings.label("补货建议") to strings.tr("需要补什么？", "What should I buy?")
     ) + additionalActions
     // The experimental FlowRow overload is unavailable in the packaged Compose runtime.
     BoxWithConstraints(Modifier.fillMaxWidth()) {

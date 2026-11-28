@@ -52,6 +52,7 @@ class P85Plan(Plan):
 class P85Request(Request):
     remaining_seconds: float = Field(default=60, gt=0, le=60)
     archive: P85Archive | None = None
+    v15_advice_enabled: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def memory_scope(self):

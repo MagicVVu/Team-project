@@ -18,6 +18,7 @@ from sqlalchemy import select
 from app.execution_models import BusinessEvent, DraftDecision, DraftOperation
 from app.execution_schemas import AddFields, ConsumeFields, MoveFields, PlanFields, Target, OpenFields, DiscardFields
 from app.models import AIDraft, AITask, HouseholdMember, InventoryItem, ShoppingList, ShoppingListItem
+from app.purchase_suggestion_models import PurchaseSuggestionDraft, ShoppingProductSource
 from app.services.ai_inventory import UNIT_CANONICAL
 from app.shopping_schemas import ShoppingItemResponse, StockResponse
 
@@ -38,6 +39,8 @@ def editable(action, raw, task=None):
         return set()
     if action == "DISCARD" and isinstance(raw, dict) and raw.get("discard_mode") == "all":
         return set()
+    if action == "PLAN_ADD" and task is not None and (task.result_json or {}).get("v15_purchase_suggestion"):
+        return {"quantity"}
     return EDITABLE.get(action, set())
 
 
@@ -114,6 +117,8 @@ def pending(task, draft):
 
 
 def execution_status(db, identity, draft_id):
+    from app.services import purchase_suggestions
+
     task, draft = owned(db, identity, draft_id)
     decision = db.get(DraftDecision, draft_id)
     action = draft.command_json.get("action") if isinstance(draft.command_json, dict) else None
@@ -126,7 +131,8 @@ def execution_status(db, identity, draft_id):
         status, reason = "expired", "DRAFT_EXPIRED"
     elif not action_enabled(action):
         status, reason = "unavailable", "ACTION_NOT_EXECUTABLE"
-    elif action == "PLAN_ADD" and automated_plan(task):
+    elif action == "PLAN_ADD" and automated_plan(task) and not (
+            purchase_suggestions.enabled(draft.household_id) and db.get(PurchaseSuggestionDraft, task.id)):
         status, reason = "unavailable", "PLANNING_REVALIDATION_UNAVAILABLE"
     else:
         status = "pending"
@@ -188,7 +194,7 @@ def converted(quantity, source_unit, target_unit):
     return result
 
 
-def command(task, draft, edits):
+def command(task, draft, edits, *, verified_plan=False):
     if not isinstance(draft.command_json, dict):
         fail("INVALID_DRAFT_FIELDS", 422)
     raw = dict(draft.command_json)
@@ -197,7 +203,7 @@ def command(task, draft, edits):
         fail("ACTION_NOT_EXECUTABLE")
     if not set(edits).issubset(editable(action, draft.command_json, task)):
         fail("PROTECTED_OR_UNKNOWN_FIELD", 422)
-    if action == "PLAN_ADD" and automated_plan(task):
+    if action == "PLAN_ADD" and automated_plan(task) and not verified_plan:
         fail("PLANNING_REVALIDATION_UNAVAILABLE")
     target = None
     try:
@@ -305,6 +311,14 @@ def preview(db, identity, draft_id, body):
 
 
 def execute(db, identity, draft_id, body):
+    from app.services import purchase_suggestions
+    from app.services.product_grouping import lock_household
+
+    home = db.scalar(select(AIDraft.household_id).where(AIDraft.id == draft_id, AIDraft.user_id == identity.user.id))
+    if home is None:
+        fail("DRAFT_NOT_FOUND", 404)
+    # Household mutations use the same order before locking task, item or membership rows.
+    lock_household(db, home)
     task, draft = owned(db, identity, draft_id, lock=True)
     prior = recover(db, identity, draft_id, body)
     if prior is not None:
@@ -315,18 +329,19 @@ def execute(db, identity, draft_id, body):
     pending(task, draft)
     if expiry(task, draft) <= now():
         fail("DRAFT_EXPIRED")
+    computed = None
     if draft.command_json.get('action') == 'PLAN_ADD' and automated_plan(task):
+        if purchase_suggestions.enabled(home):
+            computed = db.get(PurchaseSuggestionDraft, task.id)
         basis = (task.result_json or {}).get('planning_basis')
-        if isinstance(basis, dict) and basis.get('protocol_version') == 'planning-revalidation-1':
+        if computed is None and isinstance(basis, dict) and basis.get('protocol_version') == 'planning-revalidation-1':
             from app.services.planning_revalidation import inspect
             report = inspect(db, identity, draft_id, body)
             if report['mismatches']:
                 raise HTTPException(409, {'code': 'PLANNING_BASIS_STALE', 'mismatches': report['mismatches'],
                                           'regenerate_required': True})
             raise HTTPException(409, {'code': 'PLANNING_REVALIDATION_UNAVAILABLE', 'blockers': report['blockers']})
-    action, target, fields, normalized = command(task, draft, body.edits)
-    from app.services.product_grouping import lock_household
-    lock_household(db, draft.household_id)
+    action, target, fields, normalized = command(task, draft, body.edits, verified_plan=computed is not None)
     at = now()
     event_id = uuid5(body.operation_id, "event")
     before, batch_versions, item, shopping = {}, {}, None, None
@@ -352,26 +367,38 @@ def execute(db, identity, draft_id, body):
         for key, value in changes.items():
             setattr(item, key, value)
     else:
-        source = procurement_source(db, task, normalized, lock=True)
+        source = procurement_source(db, task, normalized, lock=True) if computed is None else None
         shared = db.scalar(select(ShoppingList).where(ShoppingList.household_id == draft.household_id).with_for_update())
         if shared is None:
             fail("SHOPPING_LIST_MISSING")
-        # Lock/re-read current pending items. Automatic recommendations remain disabled.
+        # Re-read pending items under the household lock shared by all shopping writers.
         db.scalars(select(ShoppingListItem).where(ShoppingListItem.shopping_list_id == shared.id,
             ShoppingListItem.is_checked.is_(False)).with_for_update()).all()
+        quantity, shopping_unit = fields.quantity, unit(fields.unit)
+        if computed is not None:
+            reviewed = purchase_suggestions.calculate(db, home, computed.product_id, instant=at)
+            suggestion = reviewed.data
+            if suggestion["status"] != "suggested" or suggestion["basis_version"] != computed.basis_version:
+                fail("PLANNING_BASIS_STALE")
+            quantity, shopping_unit = reviewed.stock_amount(fields.quantity), suggestion["stock_unit"]
         shopping = ShoppingListItem(id=uuid5(body.operation_id, "shopping"), shopping_list_id=shared.id,
-            added_by_user_id=identity.user.id, name=normalized["name"], quantity=fields.quantity,
-            unit=unit(fields.unit), is_checked=False, source_inventory_item_id=source.id if source else None)
-        quantity = fields.quantity
+            added_by_user_id=identity.user.id, name=normalized["name"], quantity=quantity,
+            unit=shopping_unit, is_checked=False, source_inventory_item_id=source.id if source else None)
         db.add(shopping)
     for changed in created_objects or ([item] if item is not None else []):
         changed.history_json = ([{"id": str(body.operation_id), "event_id": str(event_id if changed == item else uuid5(body.operation_id, "event:" + str(changed.id))),
                               "kind": event_type, "created_at": at.isoformat()}] + (changed.history_json or []))[:30]
         batch_versions[str(changed.id)] = changed.version
+    if computed is not None:
+        provenance = {**suggestion, "final_order_quantity": format(fields.quantity, "f"),
+                      "final_stock_quantity": format(quantity, "f")}
+        shopping.computed_source = ShoppingProductSource(product_id=computed.product_id, basis_json=provenance)
     db.flush()
     after = (StockResponse.model_validate(item) if item is not None else ShoppingItemResponse.model_validate(shopping)).model_dump(mode="json")
     event_ids = [event_id] + [uuid5(body.operation_id, "event:" + str(row.id)) for row in created_objects[1:]]
     result = {"inventory_item" if item is not None else "shopping_item": after}
+    if computed is not None:
+        result["purchase_suggestion"] = provenance
     if created_objects:
         result.update(created_count=len(created_objects), inventory_item_ids=[str(row.id) for row in created_objects],
             inventory_items=[StockResponse.model_validate(row).model_dump(mode="json") for row in created_objects])

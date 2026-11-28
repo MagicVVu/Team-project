@@ -1,0 +1,10 @@
+[Unit]
+Description=Mewstow official knowledge source refresh
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/magicvvu/magicvvu-starter/deploy
+ExecStart=/usr/bin/docker compose exec -T agent python -m conversation.v15.knowledge
+TimeoutStartSec=2min

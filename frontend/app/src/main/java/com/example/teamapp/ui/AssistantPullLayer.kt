@@ -70,7 +70,8 @@ private object AssistantLandingMotion {
 internal fun AssistantPullLayer(
     tab: Int, available: Boolean, store: InventoryStore,
     conversation: SnapshotStateList<Pair<String, Boolean>>,
-    snackbar: SnackbarHostState, notify: (String) -> Unit, content: @Composable (Modifier) -> Unit
+    snackbar: SnackbarHostState, notify: (String) -> Unit, navigate: ((String) -> Unit)? = null,
+    page: String = "home", content: @Composable (Modifier) -> Unit
 ) {
     val strings = rememberUiStrings()
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -190,7 +191,9 @@ internal fun AssistantPullLayer(
                     scaleY = impactScale.value
                 }.testTag("assistant-impact-surface"), color = paper) {
                     Box(Modifier.fillMaxSize().motionInput(expanded && !transition.isRunning)) {
-                        AssistantCurtainPage(store, conversation, notify) { dismiss() }
+                        AssistantCurtainPage(store, conversation, notify, navigate = navigate?.let { open ->
+                            { route -> dismiss(); open(route) }
+                        }, page = page) { dismiss() }
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
                     }
                 }
@@ -284,11 +287,11 @@ private fun AssistantPullCord(open: () -> Unit, modifier: Modifier, opening: Boo
 @Composable
 private fun AssistantCurtainPage(
     store: InventoryStore, conversation: SnapshotStateList<Pair<String, Boolean>>,
-    notify: (String) -> Unit, close: () -> Unit
+    notify: (String) -> Unit, navigate: ((String) -> Unit)? = null, page: String = "home", close: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            Chat(store, conversation, "", {}, notify, closeAssistant = close)
+            Chat(store, conversation, "", {}, notify, closeAssistant = close, navigate = navigate, page = page)
         }
     }
 }

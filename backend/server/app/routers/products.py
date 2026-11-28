@@ -76,9 +76,9 @@ def create_product(household_id: UUID, body: ProductCreate, identity: Identity =
 @ledger.retry_conflicts
 def link_product(household_id: UUID, item_id: UUID, body: ProductLink, identity: Identity = Depends(get_identity),
                  db: Session = Depends(get_db)):
-    membership_or_404(db, household_id, identity.user.id)
     from app.services.product_grouping import lock_household
     lock_household(db, household_id)
+    membership_or_404(db, household_id, identity.user.id)
     item = db.scalar(select(InventoryItem).where(InventoryItem.id == item_id,
         InventoryItem.household_id == household_id).with_for_update().execution_options(populate_existing=True))
     if item is None:

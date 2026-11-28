@@ -1,0 +1,181 @@
+{
+  "$defs": {
+    "PurchaseSuggestion": {
+      "properties": {
+        "product_id": {
+          "format": "uuid",
+          "title": "Product Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "suggested",
+            "covered",
+            "needs_review"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "reason_codes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reason Codes",
+          "type": "array"
+        },
+        "basis_version": {
+          "title": "Basis Version",
+          "type": "string"
+        },
+        "stock_quantity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Stock Quantity"
+        },
+        "usable_quantity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Usable Quantity"
+        },
+        "excluded_item_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Excluded Item Ids",
+          "type": "array"
+        },
+        "stock_unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Stock Unit"
+        },
+        "pending_quantity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pending Quantity"
+        },
+        "target_quantity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Quantity"
+        },
+        "suggested_quantity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Suggested Quantity"
+        },
+        "order_unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Order Unit"
+        },
+        "pack_size": {
+          "title": "Pack Size",
+          "type": "string"
+        },
+        "checked_at": {
+          "format": "date-time",
+          "title": "Checked At",
+          "type": "string"
+        },
+        "rule_version": {
+          "title": "Rule Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id",
+        "name",
+        "status",
+        "reason_codes",
+        "basis_version",
+        "stock_quantity",
+        "usable_quantity",
+        "excluded_item_ids",
+        "stock_unit",
+        "pending_quantity",
+        "target_quantity",
+        "suggested_quantity",
+        "order_unit",
+        "pack_size",
+        "checked_at",
+        "rule_version"
+      ],
+      "title": "PurchaseSuggestion",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/PurchaseSuggestion"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "next_offset": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Next Offset"
+    }
+  },
+  "required": [
+    "items",
+    "next_offset"
+  ],
+  "title": "PurchaseSuggestionPage",
+  "type": "object"
+}

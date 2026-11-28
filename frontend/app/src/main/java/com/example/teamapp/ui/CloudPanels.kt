@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -184,6 +185,10 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
                 }
                 Text(strings.get(R.string.ui_shared_shopping_list___item_s, entries.size), fontWeight = FontWeight.Bold)
                 Text(strings.get(R.string.ui_each_purchase_creates_a_separate_inventory), style = MaterialTheme.typography.bodySmall)
+                if (!history && (cloud.v15.flags.procurement || cloud.assistant.purchaseEntries.isNotEmpty()))
+                    TextButton(onClick = { action("", "采购建议") }, modifier = Modifier.testTag("v15-open-purchase-suggestions")) {
+                        Text(strings.tr("查看采购建议", "Review purchase suggestions"))
+                    }
             }
         }
         if (!history) item(key = "shopping-title") { ShoppingPaperHeading(entries.size) }
@@ -205,8 +210,11 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
                         Text(entry.name, style = MaterialTheme.typography.titleMedium)
                     }
                     Text("${entry.quantity.display()} ${entry.unit}")
-                    Text(if (entry.sourceId.isBlank()) strings.tr("来源：新物品，尚无库存批次关联；AI 待购完整性需核对", "Source: new item without a stock link; AI pending completeness needs review")
-                        else strings.tr("关联批次：", "Linked batch: ") + entry.sourceId, style = MaterialTheme.typography.bodySmall)
+                    Text(when {
+                        entry.sourceProductId.isNotBlank() -> strings.tr("来源：已确认的商品采购建议", "Source: confirmed product recommendation")
+                        entry.sourceId.isBlank() -> strings.tr("来源：尚未关联库存记录", "Source: no linked stock record")
+                        else -> strings.tr("关联批次：", "Linked batch: ") + entry.sourceId
+                    }, style = MaterialTheme.typography.bodySmall)
                     Text(if (entry.purchased) strings.get(R.string.ui_recorded_the_purchase, if (entry.purchasedBy == cloud.account?.userId) strings.get(R.string.ui_me_actor) else strings.get(R.string.ui_household_member)) else strings.get(R.string.ui_added_by, if (entry.addedBy == cloud.account?.userId) strings.get(R.string.ui_me_actor) else strings.get(R.string.ui_household_member)), style = MaterialTheme.typography.bodySmall)
                     if (!entry.purchased) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(enabled = !cloud.busy && !cloud.expired, onClick = { purchasing = entry }) { Text(strings.get(R.string.ui_receive)) }
@@ -251,21 +259,38 @@ private fun CloudShoppingEditor(store: InventoryStore, item: CloudShoppingItem?,
     var quantity by rememberSaveable { mutableStateOf(item?.quantity?.display() ?: "1") }
     var unit by rememberSaveable { mutableStateOf(item?.unit ?: "个") }
     var sourceId by rememberSaveable { mutableStateOf(item?.sourceId.orEmpty()) }
+    val sourceOperationId = rememberSaveable { UUID.randomUUID().toString() }
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val canLink = item != null && item.sourceId.isBlank() && item.sourceProductId.isBlank() && item.version.isNotBlank() &&
+        store.cloud.v15.flags.procurement
     AlertDialog(onDismissRequest = { if (!store.cloud.busy) close() }, title = { Text(if (item == null) strings.get(R.string.ui_add_purchase) else strings.get(R.string.ui_edit_purchase)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (item == null) ContractChoice(strings.tr("采购来源", "Purchase source"),
                 listOf(Triple("", "新物品暂无关联", "New item, no batch link")) + store.items.filter { it.activeBatch }.map { Triple(it.id, "${it.name} · ${it.location} · ${it.id.take(8)}", "${it.name} · ${it.location} · ${it.id.take(8)}") }, sourceId) { selected ->
                 sourceId = selected
                 store.items.firstOrNull { it.id == selected }?.let { linked -> name = linked.name; unit = linked.unit }
-            } else Text(strings.tr("来源关联不能在当前服务中修改，保留原关联。", "This service does not support editing existing source links. The original link is retained."), style = MaterialTheme.typography.bodySmall)
+            } else if (canLink) {
+                val candidates = store.items.filter { batch ->
+                    batch.lifecycleStatus in setOf("ACTIVE", "FINISHED") && batch.name == name.trim() &&
+                        InventoryContract.unit(batch.unit) == InventoryContract.unit(unit)
+                }
+                ContractChoice(strings.tr("核对待购来源", "Review the purchase source"),
+                    listOf(Triple("", "暂不关联", "Keep unlinked")) + candidates.map {
+                        Triple(it.id, "${it.name} · ${it.location} · ${it.id.take(8)}", "${it.name} · ${it.location} · ${it.id.take(8)}")
+                    }, sourceId) { sourceId = it }
+                if (candidates.isEmpty()) Text(strings.tr("未找到名称和单位一致的库存记录。", "No same-name stock record with a matching unit was found."),
+                    style = MaterialTheme.typography.bodySmall)
+            } else Text(strings.tr("保留当前采购来源关联。", "Keep the current purchase source."), style = MaterialTheme.typography.bodySmall)
             Field(strings.get(R.string.ui_item_name_2), name, { name = it }); Field(strings.get(R.string.ui_planned_quantity), quantity, { quantity = it }, numeric = true); Field(strings.get(R.string.ui_unit), unit, { unit = it }); MotionErrorText(error)
         } }, dismissButton = { TextButton(onClick = close, enabled = !store.cloud.busy) { Text(strings.get(R.string.ui_cancel)) } },
         confirmButton = { TextButton(enabled = !store.cloud.busy, onClick = {
             val amount = positiveNumber(quantity)
             if (name.trim().length !in 1..80 || InventoryContract.unit(unit) == null || InventoryContract.amount(quantity, 3, true) == null || amount == null) error = strings.tr("名称最多 80 字，数量最多三位小数，请核对支持的单位", "Name up to 80 characters; quantity up to three decimals; review the supported unit")
-            else scope.launch { runCatching { store.cloud.saveShopping(id, name, amount, unit, item == null, sourceId) }
+            else scope.launch { runCatching {
+                val reviewedVersion = if (canLink && sourceId.isNotBlank()) item?.version.orEmpty() else ""
+                store.cloud.saveShopping(id, name, amount, unit, item == null, sourceId, reviewedVersion, sourceOperationId)
+            }
                 .onSuccess { notify(strings.get(R.string.ui_shopping_list_saved)); close() }.onFailure { error = it.message ?: "保存失败" } }
         }) { Text(strings.get(R.string.ui_save)) } })
 }

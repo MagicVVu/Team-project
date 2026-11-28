@@ -1,0 +1,23 @@
+{
+  "release": "V1.5-P1",
+  "application_version": "1.5.1",
+  "deployment_verified": true,
+  "source_sha256": "7920f0308606",
+  "tests": {
+    "ai_passed": 135,
+    "backend_passed": 25,
+    "backend_sqlite_skipped": 1,
+    "android_build": "passed",
+    "device_tests": "not_run"
+  },
+  "live_checks": {
+    "initial_completed": 8,
+    "initial_model_format_errors": [
+      "organizing"
+    ],
+    "repeat_passed": true,
+    "repeat_completed": 9,
+    "business_writes": false
+  },
+  "database_backup_restore_verified": true
+}

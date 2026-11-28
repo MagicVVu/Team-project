@@ -47,7 +47,7 @@ class BatchPlanningReader:
 async def read_query(operation, raw, message, scope, batch):
     from interaction.manager import Manager as InputManager
     from p3.schemas import AgentResult
-    if raw.multiple_items or raw.multiple_actions or re.search(r"然后|并且|顺便|同时", message.text):
+    if raw.multiple_items or raw.multiple_actions:
         return AgentResult(status="unsupported", intent="UNSUPPORTED", original_text=message.text,
                            trace_id=new_id("trace"), reply="请分次提交单物品、单动作请求。")
     if raw.intent == "QUERY_RISK":

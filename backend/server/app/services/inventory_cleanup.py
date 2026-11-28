@@ -4,12 +4,15 @@ from app.models import InventoryItem, ShoppingListItem
 from app.product_models import Product, ProductBatch
 from app.planning_fact_models import InventoryPlanningFacts, PlanningFactWrite
 from app.execution_models import BusinessEvent
+from app.purchase_suggestion_models import PurchaseSuggestionDraft, ShoppingProductSource
 
 
 def remove_empty_products(db, household_id):
     linked = select(ProductBatch.product_id)
     ids = list(db.scalars(select(Product.id).where(
-        Product.household_id == household_id, ~Product.id.in_(linked))))
+        Product.household_id == household_id, ~Product.id.in_(linked),
+        ~Product.id.in_(select(ShoppingProductSource.product_id)),
+        ~Product.id.in_(select(PurchaseSuggestionDraft.product_id)))))
     if ids:
         db.execute(update(BusinessEvent).where(BusinessEvent.product_id.in_(ids))
                    .values(product_id=None).execution_options(synchronize_session=False))

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.example.teamapp.R
 import com.example.teamapp.data.InventoryStore
 import com.example.teamapp.data.StockItem
+import com.example.teamapp.data.V15ReminderDay
 import com.example.teamapp.data.display
 import com.example.teamapp.data.status
 import com.example.teamapp.ui.i18n.rememberUiStrings
@@ -36,7 +37,8 @@ import com.example.teamapp.ui.ring.RingItemIllustration
 import com.example.teamapp.ui.theme.LocalLightDesign
 
 @Composable
-internal fun Home(store: InventoryStore, open: (StockItem) -> Unit, all: () -> Unit, panel: (String) -> Unit, ask: (String) -> Unit) {
+internal fun Home(store: InventoryStore, open: (StockItem) -> Unit, all: () -> Unit, panel: (String) -> Unit,
+    ask: (String) -> Unit, reminderDay: V15ReminderDay? = null) {
     val strings = rememberUiStrings()
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -71,6 +73,7 @@ internal fun Home(store: InventoryStore, open: (StockItem) -> Unit, all: () -> U
         }
 
         HomeAssistantCard(ask = ask, open = { panel("AI 智能管家") })
+        V15ReminderSummary(reminderDay) { panel("提醒") }
 
         Column {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

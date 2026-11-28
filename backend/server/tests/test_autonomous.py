@@ -3,8 +3,9 @@ import asyncio
 import sys
 from pathlib import Path
 from uuid import uuid4, UUID
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+import json
 import httpx
 import pytest
 from sqlalchemy import select
@@ -92,6 +93,45 @@ def test_p88_group_answer_history_recovery_and_fresh_stock(execution_state, auto
     assert fresh["task"]["result"]["inventory_summary"]["total_count"] == 2
 
 
+def test_v15_evidence_survives_conversation_recovery_and_batch_detail(execution_state, request, monkeypatch, tmp_path):
+    client, Session, ids = execution_state
+    today = datetime.now(timezone.utc)
+    with Session.begin() as db:
+        item = db.get(InventoryItem, ids["batch"])
+        item.category = "食品"
+        item.expires_on = today.date() + timedelta(days=14)
+    facts = client.patch(f"/api/v1/households/{ids['home']}/inventory-items/{ids['batch']}/planning-facts",
+        headers=headers(), json={"operation_id": str(uuid4()), "expected_inventory_version": 1,
+        "expected_facts_version": 0, "source": "Synthetic package label", "risk_facts": {
+            "category": "food", "label_date_type": "use_by", "label_context_valid": True,
+            "storage_condition": "refrigerated", "label_storage_condition": "refrigerated", "is_opened": False}})
+    assert facts.status_code == 200, facts.text
+    catalog = tmp_path / "knowledge.json"
+    catalog.write_text(json.dumps({"sources": {"hunan-amr-packaged-food": {
+        "checked_at": today.isoformat(), "version": "synthetic-integration-source"}}}), encoding="utf-8")
+    monkeypatch.setenv("V15_ADVICE_ENABLED", "true")
+    monkeypatch.setenv("V15_HOUSEHOLD_ALLOWLIST", str(ids["home"]))
+    monkeypatch.setenv("V15_KNOWLEDGE_PATH", str(catalog))
+    engine, _ = request.getfixturevalue("autonomous_ai")
+    engine.steps = [reading("risk", finish_after_resolve=True)]
+    session = ok(start(client, ids))
+    request_id = uuid4().hex
+    answer = ok(send(client, ids, session, "牛奶的保存风险有什么依据？", request_id=request_id))
+    advice = answer["task"]["result"]["v15_advice"]
+    assert advice["object_id"] == str(ids["batch"])
+    assert advice["knowledge"]["sources"][0]["version"] == "synthetic-integration-source"
+    assert not answer["inventory_written"] and answer["model_calls"] == 1
+    params = {"household_id": str(ids["home"])}
+    recovered = ok(client.get(BASE + "conversation-turns/" + request_id, headers=headers(), params=params))
+    assert recovered["response"]["task"]["result"]["v15_advice"] == advice
+    page = ok(client.get(BASE + "conversation", headers=headers(), params=params))
+    evidence = next(item["evidence"] for item in page["messages"] if item["request_id"] == request_id)
+    assert any(item.get("kind") == "v15_advice" for item in evidence)
+    path = f"/api/v1/households/{ids['home']}/inventory-items/{ids['batch']}/knowledge-evidence"
+    assert ok(client.get(path, headers=headers()))["knowledge"]["sources"] == advice["knowledge"]["sources"]
+    assert client.get(path, headers=headers("outsider")).status_code == 404
+
+
 def test_four_calls_persist_replay_and_original_request_recovery(execution_state,autonomous_ai):
     client,Session,ids=execution_state; engine,requests=autonomous_ai
     with Session.begin() as db:
@@ -113,6 +153,30 @@ def test_four_calls_persist_replay_and_original_request_recovery(execution_state
         assert turn.binding_json[autonomous.KEY]["result"]["model_calls"]==4
         assert "dialogue_v1" not in turn.binding_json
         assert db.query(AITask).count()==1 and db.query(DraftOperation).count()==0
+
+
+def test_household_overview_is_zero_model_and_recovers_in_history(execution_state, autonomous_ai):
+    client, _, ids = execution_state
+    engine, _ = autonomous_ai
+    session = ok(start(client, ids))
+    request_id = uuid4().hex
+    answer = ok(send(client, ids, session, '家里有什么库存？', request_id=request_id))
+    assert answer['model_calls'] == engine.calls == 0
+    overview = answer['task']['result']['household_overview']
+    assert overview['total_count'] == 1
+    recovered = ok(client.get(BASE+'conversation-turns/'+request_id, headers=headers(),
+        params={'household_id': str(ids['home'])}))
+    assert recovered['response']['task']['result']['household_overview'] == overview
+    page = ok(client.get(BASE+'conversation', headers=headers(), params={'household_id': str(ids['home'])}))
+    assert any(e.get('kind') == 'household_overview' for m in page['messages'] for e in m['evidence'])
+    # A new global question keeps working after the previous overview became a task in context.
+    second = ok(send(client, ids, answer, '需要补什么？'))
+    assert second['model_calls'] == 0 and second['task']['result']['overview_focus'] == 'shopping'
+    engine.steps = [{'action': 'resolve', 'plan': {'speech_act': 'request', 'action': 'MOVE',
+        'write_count': 1, 'selector': {'use_reference': True},
+        'fields': {'to_location': {'value': '书房', 'quote': '书房'}}}}]
+    move = ok(send(client, ids, second, '把它移到书房'))
+    assert move['kind'] == 'needs_input' and move['task'] is None
 
 
 def test_draft_revalidated_and_status_followup_zero_calls(execution_state,autonomous_ai):

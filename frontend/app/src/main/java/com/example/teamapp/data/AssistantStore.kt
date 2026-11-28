@@ -37,7 +37,9 @@ class AssistantStore(
     var historyCursor by mutableStateOf(""); private set
     val activeEntry get() = entries.firstOrNull { it.requestId == activeRequestId }
     fun hasConfirmation(item: AssistantEntry) = item.draftId.isNotBlank() && entries.any { it.draftId == item.draftId && it.commitBody.isNotBlank() }
-    val visibleEntries get() = entries.filter { it.conversationScopeId.isBlank() || it.conversationScopeId == conversationId }
+    val visibleEntries get() = entries.filter { !it.fromPurchaseSuggestion && (it.conversationScopeId.isBlank() || it.conversationScopeId == conversationId) }
+    internal val purchaseEntries get() = if (boundScope == cloud.scopeKey && !cloud.expired)
+        entries.filter { it.fromPurchaseSuggestion } else emptyList()
     val memoryEnabled get() = JSONObject(capabilities).optString("conversation_memory_protocol") == "conversation-memory-1"
     val conversationEnabled get() = memoryEnabled || JSONObject(capabilities).optString("conversation_protocol") == "backend-conversation-1"
     private val currentSession get() = cloud.account?.token?.let { token -> MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") { "%02x".format(it) } }.orEmpty()
@@ -94,7 +96,8 @@ class AssistantStore(
         else it
     })
 
-    private suspend fun session(id: String? = null, block: suspend (String, AgentClient) -> Unit) = mutex.withLock {
+    private suspend fun session(id: String? = null, procurement: Boolean = false,
+        block: suspend (String, AgentClient) -> Unit) = mutex.withLock {
         bind(); val scope = boundScope
         try {
             check(!unreadable) { error }
@@ -103,8 +106,12 @@ class AssistantStore(
             require(a.householdId.isNotBlank()) { "请先选择家庭" }
             busy = true; error = ""; phase = "正在核对服务能力"
             val api = clientFactory(a).useLanguage { cloud.assistantLocale }
-            val caps = api.capabilities(); verifyScope(scope); capabilities = caps.toString()
+            val isProcurement = procurement || purchaseEntries.any { it.requestId == id }
+            val caps = if (isProcurement) api.householdCapabilities(a.householdId) else api.capabilities()
+            verifyScope(scope); capabilities = caps.toString()
             block(scope, api)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (failure: Exception) {
             if (scope == cloud.scopeKey && boundScope == scope) {
                 val code = (failure as? CloudFailure)?.errorCode.orEmpty()
@@ -130,7 +137,8 @@ class AssistantStore(
                         code == "AI_OUTCOME_UNKNOWN" -> AssistantStatus.UNKNOWN
                         old.state in setOf(AssistantStatus.COMMITTED, AssistantStatus.CANCELLED, AssistantStatus.EXPIRED, AssistantStatus.CONFLICT) ||
                             (old.state == AssistantStatus.FAILED && old.commitBody.isNotBlank()) -> old.state
-                        code.contains("VERSION_CONFLICT") || code.contains("REVISION_CONFLICT") -> AssistantStatus.CONFLICT
+                        code.contains("VERSION_CONFLICT") || code.contains("REVISION_CONFLICT") || code == "PLANNING_BASIS_STALE" ->
+                            AssistantStatus.CONFLICT
                         code.contains("EXPIRED") -> AssistantStatus.EXPIRED
                         code in setOf("ACTION_NOT_EXECUTABLE", "PLANNING_REVALIDATION_UNAVAILABLE") -> AssistantStatus.UNSUPPORTED
                         failure is CloudFailure && failure.status in setOf(401, 403, 404, 409, 422) -> AssistantStatus.FAILED
@@ -153,7 +161,8 @@ class AssistantStore(
         for (pending in entries.filter { it.transportMode == "memory" && !it.conversationResolved }.toList()) {
             recoverMemory(scope, api, pending.requestId, allowResume = false)
         }
-        for (item in entries.filterNot { it.historical }.asReversed().distinctBy { it.taskId.ifBlank { it.requestId } }.asReversed()) {
+        for (item in entries.filterNot { it.historical || it.fromPurchaseSuggestion }.asReversed()
+            .distinctBy { it.taskId.ifBlank { it.requestId } }.asReversed()) {
             if (item.taskId.isNotBlank() && item.state !in setOf(AssistantStatus.CANCELLED, AssistantStatus.ANSWERED, AssistantStatus.EXPIRED)) {
                 try { recoverEntry(scope, api, item.requestId) }
                 catch (_: Exception) {
@@ -169,6 +178,51 @@ class AssistantStore(
                 }
             }
         }
+    }
+
+    internal suspend fun preparePurchase(suggestion: V15PurchaseSuggestion) = session(procurement = true) { scope, api ->
+        require(suggestion.ready)
+        check(purchaseEntries.none { it.suggestionProductId == suggestion.id && it.state in setOf(
+            AssistantStatus.PROCESSING, AssistantStatus.PENDING, AssistantStatus.SUBMITTING, AssistantStatus.UNKNOWN,
+            AssistantStatus.UNSUPPORTED
+        ) }) { "已有采购草稿，请先核对原草稿" }
+        check(JSONObject(capabilities).optBoolean("v15_procurement")) { "当前家庭未开放采购建议" }
+        val id = UUID.randomUUID().toString()
+        val body = JSONObject().put("request_id", id).put("product_id", UUID.fromString(suggestion.id).toString())
+            .put("basis_version", suggestion.basis).toString()
+        save(scope, entries + AssistantEntry(id, body, transportMode = "procurement", conversationReply = suggestion.name))
+        try {
+            sendPurchaseDraft(scope, api, id)
+        } catch (failure: Exception) {
+            verifyScope(scope)
+            val code = (failure as? CloudFailure)?.errorCode.orEmpty()
+            val state = when {
+                code == "PLANNING_BASIS_STALE" -> AssistantStatus.CONFLICT
+                failure is CloudFailure && failure.status in setOf(401, 403, 404, 409, 422) -> AssistantStatus.FAILED
+                else -> AssistantStatus.UNKNOWN
+            }
+            update(scope, entry(id).copy(state = state, failureCode = code, notice = failure.message.orEmpty()))
+            throw failure
+        }
+    }
+
+    private suspend fun sendPurchaseDraft(scope: String, api: AgentClient, id: String) {
+        check(JSONObject(capabilities).optBoolean("v15_procurement")) { "当前家庭未开放采购建议" }
+        val old = entry(id)
+        require(old.fromPurchaseSuggestion && old.taskId.isBlank() && old.commitBody.isBlank())
+        val task = api.purchaseDraft(requireNotNull(cloud.account).householdId, JSONObject(old.requestBody))
+        verifyScope(scope)
+        require(!task.getBoolean("inventory_written") && task.getString("status") == "needs_confirmation") { "采购草稿响应不匹配，请先核实" }
+        acceptTask(scope, api, id, task)
+    }
+
+    internal suspend fun recoverPurchase(id: String) = session(id) { scope, api ->
+        val old = entry(id)
+        require(old.fromPurchaseSuggestion)
+        if (old.taskId.isBlank()) {
+            require(old.state in setOf(AssistantStatus.PROCESSING, AssistantStatus.UNKNOWN))
+            sendPurchaseDraft(scope, api, id)
+        } else recoverEntry(scope, api, id)
     }
 
     suspend fun send(text: String) {
@@ -604,8 +658,10 @@ class AssistantStore(
         // A pending decision is insufficient evidence to clear an uncertain original POST.
         val item = entry(id)
         val caps = JSONObject(capabilities)
-        val automatic = item.automaticPlan
-        if (item.state == AssistantStatus.PENDING && (!caps.optJSONObject("actions")!!.optBoolean(item.action) || automatic)) {
+        val supportedPlan = if (item.fromPurchaseSuggestion) {
+            item.action == "PLAN_ADD" && item.automaticPlan && caps.optBoolean("v15_procurement")
+        } else !item.automaticPlan
+        if (item.state == AssistantStatus.PENDING && (caps.optJSONObject("actions")?.optBoolean(item.action) != true || !supportedPlan)) {
             update(scope, item.copy(state = AssistantStatus.UNSUPPORTED, notice = "当前版本暂不支持自动执行；可在库存或清单页面手动核对"))
         }
     }
@@ -761,14 +817,18 @@ class AssistantStore(
         require(!hasConfirmation(old)) { "这份草稿已有确认记录，请先核实执行结果" }
         require(old.commitBody.isBlank() && old.state in setOf(AssistantStatus.PENDING, AssistantStatus.UNSUPPORTED, AssistantStatus.UNKNOWN, AssistantStatus.CANCELLED))
         val latest = api.execution(old.draftId); verifyScope(scope)
-        if (latest.getString("status") == "cancelled") { acceptExecution(scope, id, latest); clearCancelledReference(scope, api, id); return@session }
+        if (latest.getString("status") == "cancelled") {
+            acceptExecution(scope, id, latest)
+            if (!old.fromPurchaseSuggestion) clearCancelledReference(scope, api, id)
+            return@session
+        }
         require(latest.getString("status") in setOf("pending", "unavailable") && latest.getInt("draft_revision") == old.draftRevision && latest.getInt("task_revision") == old.taskRevision) { "草稿已变化，请恢复核实" }
         val body = old.cancelBody.ifBlank { JSONObject().put("draft_revision", old.draftRevision).put("task_revision", old.taskRevision).toString() }
         update(scope, old.copy(cancelBody = body, state = AssistantStatus.SUBMITTING))
         val result = api.cancel(old.draftId, JSONObject(body)); verifyScope(scope)
         require(result.getString("status") == "cancelled" && result.getString("draft_id") == old.draftId)
         update(scope, entry(id).copy(state = AssistantStatus.CANCELLED, notice = ""))
-        clearCancelledReference(scope, api, id)
+        if (!old.fromPurchaseSuggestion) clearCancelledReference(scope, api, id)
     }
     private suspend fun clearCancelledReference(scope: String, api: AgentClient, entryId: String) {
         activeRequestId = ""; referenceLabel = ""; save(scope, entries)
