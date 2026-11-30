@@ -99,6 +99,7 @@ async def _run(owner, body, scope):
     deadline = start + min(58, body.remaining_seconds)
     ctx, episodes, memory = prepare(owner, body, scope)
     owner = copy.copy(owner)
+    owner.flexible_dialogue = body.flexible_dialogue
     owner._autonomous_context_lease = (scope, ctx.conversation_id, ctx.revision, ctx.trusted_now, deadline)
     reader = owner.reader = ReadOnly(owner.reader, scope, deadline)
     calls, trace, plans = 0, [], []
@@ -119,6 +120,10 @@ async def _run(owner, body, scope):
     review_step = None
     deepseek_calls = 0
     semantic_repair_used = False
+    format_repair_used, repair_context, work_proposal = False, None, None
+    prose_repair_used = False
+    empty_completion_repair_used = False
+    work_intent = None
 
     def finish(status, reason, *, reply=None, code=None, fallback=False):
         if jev is not None:
@@ -130,7 +135,7 @@ async def _run(owner, body, scope):
         frame = verified.model_copy(deep=True) if verified else last.model_copy(deep=True) if last else None
         if frame and frame.locale!=ctx.locale and last_plan:
             from ..language.render import localize_frame
-            localize_frame(frame,P85ResolveRequest(**body.model_dump(exclude={'remaining_seconds'}),plan=last_plan,plan_context_revision=ctx.revision))
+            localize_frame(frame,P85ResolveRequest(**body.model_dump(exclude={'remaining_seconds', 'work_plans_enabled', 'work_plan_active'}),plan=last_plan,plan_context_revision=ctx.revision))
         text = reply or (frame.reply if frame else choose("本轮尚未完成，请保留原文并核对原请求。","This turn is incomplete. Keep the original input and check the original request."))
         if reason not in {"completed", "confirmation_required", "user_input_required", "data_unavailable", "boundary"}:
             note = {"deadline":"处理达到本轮时限，以上仅为已核实部分，请核对未完成事项。",
@@ -150,7 +155,7 @@ async def _run(owner, body, scope):
         if frame:
             frame.reply = text
             if last_plan:
-                replay_body = P85ResolveRequest(**body.model_dump(exclude={"remaining_seconds"}),
+                replay_body = P85ResolveRequest(**body.model_dump(exclude={"remaining_seconds", "work_plans_enabled", "work_plan_active"}),
                     remaining_seconds=min(18, max(.001, deadline-time.monotonic())),
                     plan=last_plan, plan_context_revision=ctx.revision)
                 frame.memory_delta = delta(replay_body, frame)
@@ -158,7 +163,11 @@ async def _run(owner, body, scope):
             reply=text, status=status, stop_reason=reason, resolved=frame, plan=last_plan,
             verified_plans=plans, filled_fields=filled, model_calls=calls, tool_reads=reader.calls,
             elapsed_ms=(time.monotonic()-start)*1000, trace=trace,
-            error_code=code or (last.error_code if last else None), fallback_used=fallback)
+            error_code=code or (last.error_code if last else None), fallback_used=fallback,
+            work_plan_proposal=work_proposal, work_plan_intent=work_intent,
+            metrics={'format_repairs': int(format_repair_used), 'expression_rewrites': int(prose_repair_used),
+                'empty_completion_repairs': int(empty_completion_repair_used),
+                'clarifications': sum(s.action == 'ask' for s in trace) + int(status == 'needs_input')})
 
     async def review(trigger):
         nonlocal calls, review_step
@@ -177,11 +186,11 @@ async def _run(owner, body, scope):
         filled.clear()
         return finish("needs_input", "user_input_required", reply=original_ask, fallback=True)
 
-    if guard(body.text):
+    if guard(body.text) and not owner.flexible_dialogue:
         literal = P85Plan(speech_act="negation")
     elif re.fullmatch(r"开始新(?:的)?问题(?:[，,]\s*不沿用原对象)?[。！？?!]?", body.text.strip()):
         literal = P85Plan(speech_act="new_task", preserve_active=False)
-    elif purchase_only(body.text):
+    elif purchase_only(body.text) and not owner.flexible_dialogue:
         literal = P85Plan(speech_act="discuss")
     elif global_query := household_plan(body.text):
         literal = P85Plan(**global_query.model_dump())
@@ -210,6 +219,9 @@ async def _run(owner, body, scope):
                 "previous_steps":[s.model_dump() for s in trace if s.action != "jev"][-6:]}
             if body.v15_advice_enabled:
                 payload["v15_advice_enabled"] = True
+            payload.update(work_plans_enabled=body.work_plans_enabled, work_plan_active=body.work_plan_active)
+            if repair_context is not None:
+                payload['format_repair'] = repair_context
             if hint is not None:
                 payload["jev_hint"] = hint
             # Do not silently remove active tasks or candidates to fit a prompt.
@@ -232,14 +244,51 @@ async def _run(owner, body, scope):
             except (EngineError, ValueError, TypeError, KeyError, TimeoutError) as error:
                 trace.append(Step(step=len(trace)+1, action="model_error", model_call=True,
                                   error_code=getattr(error, "code", "AUTONOMOUS_MODEL_FAILED")))
+                if (getattr(error, 'code', '') == 'AUTONOMOUS_DECISION_INVALID' and not format_repair_used
+                        and deadline-time.monotonic() > 1):
+                    format_repair_used = True
+                    repair_context = {'instruction': '修复上次JSON格式，重新按原文输出合法决策，不补造对象或参数。',
+                        'validation': getattr(error, 'validation_hint', 'Invalid decision shape'),
+                        'candidate': getattr(error, 'candidate', '')[:6000]}
+                    continue
                 if original_ask:
                     return finish_original_ask()
                 return finish("stopped", "deadline" if time.monotonic() >= deadline else "model_error",
                               code=getattr(error, "code", "AUTONOMOUS_MODEL_FAILED"), fallback=True)
         else:
             decision, pending = pending, None
+        if (body.work_plans_enabled and not body.work_plan_active and decision.action == 'resolve'
+                and (decision.plan.action or decision.plan.write_count > 1) and decision.plan.speech_act == 'request'):
+            from ..flexible import explicit_steps
+            split = explicit_steps(body.text, allow_shared=decision.plan.write_count > 1)
+            if split:
+                decision = Decision.model_validate({'action':'decompose','work_plan':{'steps':split}})
         step = Step(step=len(trace)+1, action=decision.action, model_call=paid)
         trace.append(step)
+        repair_context = None
+        if decision.action == 'work_control':
+            if not body.work_plans_enabled or not body.work_plan_active:
+                return finish('needs_input', 'user_input_required', reply=choose('请指出要调整的当前任务。', 'Which current task would you like to change?'))
+            work_intent = decision.work_control
+            last_plan = P85Plan(speech_act='discuss')
+            reply = choose('我会核对这组任务的进度，再处理你的调整。', 'I will check the current progress before applying that change.')
+            last = verified = P85Resolved(original_text=body.text, kind='explain', reply=reply, facts={'f0':reply}, memory=memory, expression_required=False, locale=ctx.locale)
+            return finish('completed', 'completed')
+        if decision.action == 'decompose':
+            active_pending = bool(ctx.active and ctx.active.task.status == 'needs_confirmation' and not any(
+                item.task_id == ctx.active.task.task_id and item.execution_status in {'committed', 'cancelled', 'expired', 'conflict'} for item in ctx.tasks))
+            if not body.work_plans_enabled or body.work_plan_active or active_pending:
+                return finish('needs_input', 'user_input_required', reply=choose('你还有一项正在处理。可以继续它，或先停止这组任务再安排新的事项。', 'There is an active task. Continue it, or stop it before starting another group.'))
+            for item in decision.work_plan.steps:
+                positions = [body.text.find(part) for part in item.parts]
+                if any(not part.strip() for part in item.parts) or -1 in positions or positions != sorted(positions):
+                    return finish('needs_input', 'user_input_required', reply=choose('有一项还没能准确对应你的原话，请指出要先处理的事项。', 'One step could not be matched to your request. Which should we handle first?'))
+            work_proposal = decision.work_plan
+            last_plan = P85Plan(speech_act='discuss')
+            reply = choose('我会按你说的顺序逐项核对，需要修改的事项会先给你看完整预览。', 'I will work through these in order and show a preview before each change.')
+            last = verified = P85Resolved(original_text=body.text, kind='explain', reply=reply,
+                facts={'f0': reply}, memory=memory, expression_required=False, locale=ctx.locale)
+            return finish('completed', 'completed')
         matching_hint = bool(hint and decision.plan and decision.plan.action == hint["candidate_action"]
                              and decision.plan.speech_act == "request" and decision.plan.write_count == 1)
         if original_ask and not matching_hint:
@@ -264,9 +313,21 @@ async def _run(owner, body, scope):
             return finish("needs_input", "user_input_required", reply=(verified.reply+"\n" if verified else "")+question)
         if decision.action == "finish":
             if not verified or last and last.error_code:
+                if owner.flexible_dialogue and not verified and not empty_completion_repair_used and deadline-time.monotonic() > 1:
+                    empty_completion_repair_used = True
+                    repair_context = {'instruction': '上次给出了空finish，尚未回答用户。普通交流、知识解释和整理建议请resolve/discuss并提供social_reply；实际家庭事实请先resolve读取工具。不要让用户为普通问题补物品信息。'}
+                    continue
+                if owner.flexible_dialogue and not verified:
+                    return finish('needs_input', 'user_input_required', fallback=True, reply=choose(
+                        '这次的回复没能组织完整。你的问题还保留着，可以接着这次话题继续。',
+                        'I could not finish that reply. Your question is kept, and we can continue from it.'))
                 return finish("needs_input", "user_input_required", fallback=True)
             try:
-                reply = render.render(decision.expression, verified) if decision.expression else verified.reply
+                if decision.template:
+                    from ..flexible import template
+                    reply = template(decision.template, verified.facts)
+                else:
+                    reply = render.render(decision.expression, verified) if decision.expression else verified.reply
                 return finish("completed", "completed", reply=reply)
             except (ValueError, TypeError):
                 return finish("completed", "completed", fallback=True)
@@ -287,7 +348,7 @@ async def _run(owner, body, scope):
                 values, _ = grounded_fields(plan.model_copy(update={"fields":{name:field}}), body.text, ctx, body.household_timezone)
                 filled.update(values)
             except DomainError: pass
-        request = P85ResolveRequest(**body.model_dump(exclude={"remaining_seconds"}),
+        request = P85ResolveRequest(**body.model_dump(exclude={"remaining_seconds", "work_plans_enabled", "work_plan_active"}),
             plan=plan, plan_context_revision=ctx.revision, remaining_seconds=min(18, max(.001, deadline-time.monotonic())))
         try:
             last=physical.precheck(body,plan,memory,filled) if getattr(owner,"inventory_model",None)=="single-object-1" else None
@@ -301,6 +362,11 @@ async def _run(owner, body, scope):
         except TimeoutError:
             return finish("stopped", "deadline", fallback=True)
         step.error_code = last.error_code
+        if (owner.flexible_dialogue and not prose_repair_used and
+                'non_factual_discussion_fallback' in last.memory.summary.get('plan_normalizations', []) and deadline-time.monotonic() > 1):
+            prose_repair_used = True
+            repair_context = {'instruction': '请直接回应用户的讨论，给通用建议；不要断言未读取的家庭库存或声称执行成功。'}
+            continue
         if last.error_code:
             # Legacy error frames retain quoted fields before semantic checks.
             # Only independently grounded values may survive in a loop result.

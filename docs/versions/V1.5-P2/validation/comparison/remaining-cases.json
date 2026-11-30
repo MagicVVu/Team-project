@@ -1,0 +1,23 @@
+[
+  {
+    "id": "history-zh-CN-1",
+    "text": "刚才说的标签，可以怎样做得清楚一点",
+    "status": "stopped",
+    "error_code": "AUTONOMOUS_DECISION_INVALID",
+    "reply": "后续理解未完成，已停止调用；请核对以上结果或原请求。"
+  },
+  {
+    "id": "hypothetical-en-2",
+    "text": "Suppose my kitchen is tiny. How could I use the space?",
+    "status": "stopped",
+    "error_code": "DIALOGUE_PLAN_INVALID:social_reply",
+    "reply": "Further interpretation failed. Calls have stopped; verified information is retained."
+  },
+  {
+    "id": "numbers-en-4",
+    "text": "Help me split weekend chores into 2 sessions.",
+    "status": "completed",
+    "error_code": null,
+    "reply": "A new task has started. Existing drafts were neither cancelled nor executed."
+  }
+]

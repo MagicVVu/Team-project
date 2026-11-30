@@ -296,15 +296,27 @@ def preview(db, identity, draft_id, body):
     if expiry(task, draft) <= now():
         fail("DRAFT_EXPIRED")
     action, target, fields, normalized = command(task, draft, body.edits)
-    if action not in {"OPEN", "DISCARD"}:
-        fail("PREVIEW_ACTION_UNAVAILABLE")
+    base = {"draft_id": str(draft.id), "task_id": str(task.id), "draft_revision": draft.revision,
+        "task_revision": task.revision, "command": normalized, "expires_at": expiry(task, draft).isoformat(),
+        "prospective": True, "inventory_written": False}
+    if action == 'ADD':
+        from app.services.physical_inventory import intake_shape
+        count, physical_unit, specification = intake_shape(fields.quantity, unit(fields.unit))
+        return {**base, 'before': None, 'after': {'name': fields.name, 'quantity': '1', 'unit': physical_unit,
+            'location': fields.location, 'specification': specification}, 'created_count': count,
+            'event_type': 'StockAdded', 'event_quantity': fields.quantity, 'quantity_source': 'user_input'}
+    if action == 'PLAN_ADD':
+        procurement_source(db, task, normalized)
+        return {**base, 'before': None, 'after': {'name': normalized['name'], 'quantity': str(fields.quantity),
+            'unit': unit(fields.unit), 'is_checked': False}, 'event_type': 'PlanAdded',
+            'event_quantity': fields.quantity, 'quantity_source': 'user_input'}
     item = target_item(db, draft.household_id, target)
     quantity, changes = stock_changes(action, fields, item, normalized)
     before = StockResponse.model_validate(item).model_dump(mode="json")
     after = StockResponse.model_validate({**before, **changes}).model_dump(mode="json")
     return {"draft_id": str(draft.id), "task_id": str(task.id), "draft_revision": draft.revision,
         "task_revision": task.revision, "command": normalized, "before": before, "after": after,
-        "event_type": "Opened" if action == "OPEN" else "Discarded",
+        "event_type": {"OPEN":"Opened", "DISCARD":"Discarded", "MOVE":"StockMoved", "CONSUME":"Consumed"}[action],
         "event_quantity": quantity, "quantity_source": ("current_batch" if fields.discard_mode == "all"
             else "user_input") if action == "DISCARD" else None,
         "expires_at": expiry(task, draft).isoformat(), "prospective": True, "inventory_written": False}

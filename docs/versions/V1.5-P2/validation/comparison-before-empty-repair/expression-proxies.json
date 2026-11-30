@@ -1,0 +1,18 @@
+{
+  "p1": {
+    "discussion_cases": 90,
+    "discussion_fallbacks": 37,
+    "noncompleted_discussions": 18,
+    "mean_reply_characters": 110.8,
+    "reply_ends_in_question": 19,
+    "human_rating": "not_performed"
+  },
+  "p2": {
+    "discussion_cases": 90,
+    "discussion_fallbacks": 0,
+    "noncompleted_discussions": 2,
+    "mean_reply_characters": 205.5,
+    "reply_ends_in_question": 28,
+    "human_rating": "not_performed"
+  }
+}

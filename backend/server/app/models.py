@@ -302,3 +302,5 @@ from app.planning_fact_models import InventoryPlanningFacts, PlanningFactWrite  
 from app.product_models import Product, ProductBatch, MutationReceipt  # noqa: E402,F401
 from app.purchase_suggestion_models import PurchaseSuggestionDraft, ShoppingProductSource  # noqa: E402,F401
 from app.reminder_models import Reminder, ReminderAction, ReminderPreference, ReminderScan  # noqa: E402,F401
+
+from app.work_plan_models import WorkPlan, WorkStep, WorkOperation

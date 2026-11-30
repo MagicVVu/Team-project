@@ -50,6 +50,11 @@ _MOVE_DESTINATION = re.compile(rf"(?:{_MOVE_MARKER})\s*([^，,。！？!?、；;
 
 def inventory_question(text, context):
     """Recognize only literal, single-object requests for current inventory facts."""
+    reference_fields = re.fullmatch(r'(?:请|帮我|请帮我)?(?:核对|查看|查询|查一下)?(?:它|这件物品|这件)(?:的)?((?:位置|日期|数量)(?:(?:和|、|以及)(?:位置|日期|数量))*)[。！？?!]?', text.strip())
+    if reference_fields and (context.reference or context.reference_error):
+        fields = reference_fields[1]
+        return Plan(speech_act='question', selector=Selector(use_reference=True),
+            reads=[Read(kind=kind) for label, kind in [('位置','location'),('日期','dates'),('数量','quantity')] if label in fields])
     if name := prefix_query_name(text):
         if not actions(name) and not re.search(r"和|以及|顺便|\band\b", name, re.I):
             return Plan(speech_act="question", selector=Selector(name=name), reads=[Read(kind="quantity")])
@@ -160,7 +165,7 @@ def literal_plan(body):
 
 async def understand(owner, body, scope):
     context = checked(owner, body, scope)
-    if guard(body.text):
+    if guard(body.text) and not getattr(owner, 'flexible_dialogue', False):
         return Understood(original_text=body.text, plan=Plan(speech_act="negation"), understanding_calls=0)
     if plan := literal_plan(body):
         return Understood(original_text=body.text, plan=plan, understanding_calls=0, truncated=context.truncated)
@@ -248,7 +253,7 @@ async def _resolve(owner, body, scope):
         if result.reply and not result.facts: result.facts["f0"] = result.reply
         return result
     def fact(text): result.facts[f"f{len(result.facts)}"] = text
-    if guard(body.text):
+    if guard(body.text) and not getattr(owner, 'flexible_dialogue', False):
         return finish("库存变更需要核对草稿并由你确认，不能通过聊天绕过。", kind="needs_input", error_code="INVALID_CONVERSATION_INPUT")
     if (context.reference_error == "SUMMARY_OBJECT_SELECTION_REQUIRED" and plan.action
             and (plan.selector.use_reference or re.search(r"它|这一件|这一盒|\b(?:it|this one)\b", body.text, re.I))
@@ -271,7 +276,7 @@ async def _resolve(owner, body, scope):
     if plan.speech_act == "recall":
         return finish("最近讨论过："+"；".join(t.text for t in context.history[-3:])+"。这是历史讨论，不代表当前库存或执行结果。" if context.history else "当前没有可可靠回顾的历史，请选择原任务。")
     plan = normalize_move_destination(plan, body.text, context)
-    if (plan.speech_act in {"discuss", "request"} and purchase_only(body.text)
+    if (not getattr(owner, 'flexible_dialogue', False) and plan.speech_act in {"discuss", "request"} and purchase_only(body.text)
             or plan.action == "PLAN_ADD" and purchase_intention(body.text)):
         return finish("要把这次购买计划加入采购清单吗？目前没有生成草稿。", kind="needs_input",
                       error_code="PURCHASE_INTENT_CONFIRM_REQUIRED")

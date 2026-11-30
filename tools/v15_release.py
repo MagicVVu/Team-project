@@ -14,6 +14,10 @@ sys.path.insert(0, str(ROOT / 'agent'))
 from integration.source_manifest import manifest
 
 BACKEND_RUNTIME_PATHS = (
+    'alembic/versions/20261130_0016_assistant_work_plans.py',
+    'app/work_plan_models.py', 'app/routers/work_plans.py', 'app/services/work_plans.py',
+    'app/services/p2_flags.py', 'app/memory_schemas.py',
+    'app/execution_schemas.py',
     'alembic/versions/20261128_0014_household_reminders.py',
     'alembic/versions/20261128_0015_purchase_suggestions.py',
     'app/main.py', 'app/models.py', 'app/purchase_suggestion_models.py', 'app/dialogue_schemas.py',
@@ -27,14 +31,14 @@ BACKEND_RUNTIME_PATHS = (
 )
 
 
-def invoke(stage, report_dir=None, read_only_audit=False, release='V1.5'):
+def invoke(stage, report_dir=None, read_only_audit=False, release='V1.5', p2_households=''):
     report = ROOT / report_dir if report_dir else REPORT
     files = {'agent': {p: base64.b64encode((ROOT/'agent'/p).read_bytes()).decode()
                        for p in manifest()['files'] if not p.startswith('Dockerfile')},
              'backend': {p: base64.b64encode((ROOT/'backend/server'/p).read_bytes()).decode() for p in BACKEND_RUNTIME_PATHS}}
     units = {p.name: base64.b64encode(p.read_bytes()).decode() for p in (ROOT/'deploy/v15').glob('*.service')}
     units.update({p.name: base64.b64encode(p.read_bytes()).decode() for p in (ROOT/'deploy/v15').glob('*.timer')})
-    payload = {'files': files, 'units': units, 'release': release}
+    payload = {'files': files, 'units': units, 'release': release, 'p2_households': p2_households}
     source = 'PAYLOAD = ' + repr(payload) + '\nSTAGE = ' + repr(stage) + '\n'
     source += (ROOT/'tools/v15_release_remote.py').read_text(encoding='utf-8')
     proc = subprocess.run(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', 'magicvvu',
@@ -95,6 +99,7 @@ if __name__ == '__main__':
     parser.add_argument('stage', choices=['audit','prepare','deploy','verify','capture','rollback'])
     parser.add_argument('--report-dir')
     parser.add_argument('--read-only-audit', action='store_true')
-    parser.add_argument('--release', choices=['V1.5', 'V1.5-P1'], default='V1.5')
+    parser.add_argument('--release', choices=['V1.5', 'V1.5-P1', 'V1.5-P2'], default='V1.5')
+    parser.add_argument('--p2-households', default='')
     args = parser.parse_args()
-    invoke(args.stage, args.report_dir, args.read_only_audit, args.release)
+    invoke(args.stage, args.report_dir, args.read_only_audit, args.release, args.p2_households)

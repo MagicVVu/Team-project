@@ -35,6 +35,7 @@ class AssistantStore(
     var conversationId by mutableStateOf(""); private set
     var conversationRevision by mutableStateOf(0); private set
     var historyCursor by mutableStateOf(""); private set
+    var workPlan by mutableStateOf("{}"); private set
     val activeEntry get() = entries.firstOrNull { it.requestId == activeRequestId }
     fun hasConfirmation(item: AssistantEntry) = item.draftId.isNotBlank() && entries.any { it.draftId == item.draftId && it.commitBody.isNotBlank() }
     val visibleEntries get() = entries.filter { !it.fromPurchaseSuggestion && (it.conversationScopeId.isBlank() || it.conversationScopeId == conversationId) }
@@ -52,7 +53,7 @@ class AssistantStore(
         if (boundScope == cloud.scopeKey) return
         if (boundScope.isNotBlank()) prefs.edit().remove("$boundScope|active").commit()
         boundScope = cloud.scopeKey; entries = emptyList(); capabilities = "{}"; error = ""; unreadable = false; referenceLabel = ""; activeRequestId = ""
-        conversationId = ""; conversationRevision = 0; historyCursor = ""
+        conversationId = ""; conversationRevision = 0; historyCursor = ""; workPlan = "{}"
         if (boundScope.isBlank()) return
         try {
             entries = prefs.getString(boundScope, null)?.let { JSONArray(it).objects().map(AssistantEntry::fromJson) }.orEmpty()
@@ -72,7 +73,7 @@ class AssistantStore(
         // A later authenticated login may GET-recover the same scoped outbox, never auto-POST.
         if (boundScope.isNotBlank()) prefs.edit().remove("$boundScope|active").remove("$boundScope|session").commit()
         boundScope = ""; entries = emptyList(); capabilities = "{}"; activeRequestId = ""; referenceLabel = ""
-        conversationId = ""; conversationRevision = 0; historyCursor = ""
+        conversationId = ""; conversationRevision = 0; historyCursor = ""; workPlan = "{}"
     }
     private fun verifyScope(scope: String) {
         check(scope == cloud.scopeKey && scope == boundScope && !cloud.expired && cloud.signedIn) { "账号或家庭已切换，请重新选择当前家庭任务" }
@@ -107,7 +108,7 @@ class AssistantStore(
             busy = true; error = ""; phase = "正在核对服务能力"
             val api = clientFactory(a).useLanguage { cloud.assistantLocale }
             val isProcurement = procurement || purchaseEntries.any { it.requestId == id }
-            val caps = if (isProcurement) api.householdCapabilities(a.householdId) else api.capabilities()
+            val caps = if (isProcurement) api.householdCapabilities(a.householdId) else api.scopedCapabilities(a.householdId)
             verifyScope(scope); capabilities = caps.toString()
             block(scope, api)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -240,6 +241,7 @@ class AssistantStore(
                 val account = requireNotNull(cloud.account)
                 val body = JSONObject().put("household_id", account.householdId).put("request_id", id)
                     .put("conversation_id", conversationId).put("conversation_revision", conversationRevision).put("text", text)
+                if (JSONObject(capabilities).optBoolean("assistant_work_plans")) body.put("client_capabilities", JSONArray().put("work_plan_v1"))
                 if (JSONObject(capabilities).optString("assistant_language_protocol") == AssistantLanguage.PROTOCOL)
                     body.put("locale", cloud.assistantLocale)
                 activeEntry?.takeIf { it.taskId.isNotBlank() }?.let { body.put("task_id", it.taskId).put("revision", it.taskRevision) }
@@ -371,6 +373,7 @@ class AssistantStore(
     private suspend fun restoreConversation(scope: String, api: AgentClient, cursor: String? = null) {
         val home = requireNotNull(cloud.account).householdId
         val page = api.currentConversation(home, cursor); verifyScope(scope)
+        workPlan = page.optJSONObject("work_plan")?.toString() ?: "{}"
         require(page.getString("protocol_version") == "conversation-memory-1" && page.getString("household_id") == home)
         val remoteId = page.stringOrEmpty("conversation_id")
         if (remoteId.isBlank()) {
@@ -452,6 +455,7 @@ class AssistantStore(
         val latestRevision = response.getInt("current_conversation_revision")
         require(latestRevision >= response.getInt("conversation_revision"))
         conversationId = returnedId; conversationRevision = latestRevision
+        workPlan = response.optJSONObject("work_plan")?.toString() ?: "{}"
         // Save completion before any optional draft/stock GET can fail.
         update(scope, old.copy(conversationResolved = true, conversationReply = response.getString("reply"),
             conversationResponse = response.toString(), state = AssistantStatus.ANSWERED, conversationScopeId = returnedId,
@@ -524,6 +528,18 @@ class AssistantStore(
     suspend fun validateDraft(id: String) = session(id) { scope, api ->
         val old = entry(id)
         require(!hasConfirmation(old)) { "这份草稿已有确认记录，请先核实原回执" }
+        if (JSONObject(capabilities).optBoolean("assistant_inline_confirmation")) {
+            val request = JSONObject().put("task_revision", old.taskRevision).put("draft_revision", old.draftRevision).put("edits", draftEdits(old.edits))
+            val preview = api.preview(old.draftId, request)
+            verifyScope(scope)
+            val current = entry(id)
+            if (current.edits != old.edits || current.taskRevision != old.taskRevision || current.draftRevision != old.draftRevision) return@session
+            require(preview.getString("draft_id") == old.draftId && preview.getString("task_id") == old.taskId &&
+                preview.getInt("draft_revision") == old.draftRevision && preview.getInt("task_revision") == old.taskRevision &&
+                preview.getBoolean("prospective") && !preview.getBoolean("inventory_written")) { "预览已变化，请重新核对" }
+            acceptCheckedPreview(scope, id, preview)
+            return@session
+        }
         if (JSONObject(capabilities).optBoolean("chat_controls")) {
             phase = "正在核对修改后的草稿"
             val request = JSONObject().put("text", "校验草稿").put("task_revision", old.taskRevision)
@@ -756,6 +772,7 @@ class AssistantStore(
     suspend fun confirm(id: String) = session(id) { scope, api ->
         phase = "正在提交，请等待服务器回执"
         val old = entry(id)
+        if (JSONObject(capabilities).optBoolean("assistant_inline_confirmation")) require(old.checkedPreview.isNotBlank()) { "请等待完整预览核对完成" }
         val owner = DraftConfirmations.owner(entries, old)
         if (owner != null) { recoverEntry(scope, api, owner.requestId); return@session }
         require(old.state == AssistantStatus.PENDING && old.commitBody.isBlank() && old.cancelBody.isBlank()) { "请先核实原操作结果" }
@@ -783,6 +800,52 @@ class AssistantStore(
         }
         acceptReceipt(scope, id, receipt)
         refreshReceipt(scope, id)
+        refreshWorkPlan(scope, api)
+    }
+
+    private suspend fun refreshWorkPlan(scope: String, api: AgentClient) {
+        val plan = JSONObject(workPlan)
+        if (plan.stringOrEmpty("id").isNotBlank()) {
+            val value = api.workPlan(plan.getString("id"), requireNotNull(cloud.account).householdId)
+            verifyScope(scope); workPlan = value.toString()
+        }
+    }
+
+    suspend fun workPlanAction(action: String = "continue") = session { scope, api ->
+        val plan = JSONObject(workPlan)
+        require(plan.stringOrEmpty("id").isNotBlank()) { "请重新读取任务进度" }
+        val pendingKey = "$scope|work_control"
+        val stored = prefs.getString(pendingKey, null)?.let(::JSONObject)
+        val serverPending = plan.optJSONObject("pending_control")
+        val control = stored ?: JSONObject().put("plan_id", plan.getString("id")).put("action", action)
+            .put("step_id", plan.stringOrEmpty("current_step_id"))
+            .put("body", serverPending ?: JSONObject().put("household_id", requireNotNull(cloud.account).householdId)
+                .put("request_id", UUID.randomUUID().toString()).put("expected_revision", plan.getInt("revision")))
+        require(control.getString("plan_id") == plan.getString("id")) { "请先核实原任务组的请求" }
+        check(prefs.edit().putString(pendingKey, control.toString()).commit()) { "无法保存请求，已停止发送" }
+        val value = try { api.workControl(control.getString("plan_id"), control.getString("action"), control.getJSONObject("body"),
+            control.optString("step_id").takeIf { it.isNotBlank() }) }
+        catch (failure: CloudFailure) {
+            if (failure.errorCode in setOf("WORK_PLAN_REVISION_CONFLICT", "WORK_STEP_REQUIRES_REVIEW", "WORK_PLAN_ACTIVE_TASK_CONFLICT", "WORK_STEP_NOT_CURRENT", "WORK_PLAN_STOPPED", "CONVERSATION_SUPERSEDED")) {
+                check(prefs.edit().remove(pendingKey).commit())
+                refreshWorkPlan(scope, api)
+            }
+            throw failure
+        }
+        verifyScope(scope)
+        value.optJSONObject("response")?.let { response ->
+            val id = response.getString("request_id")
+            val home = requireNotNull(cloud.account).householdId
+            if (entries.none { it.requestId == id }) {
+                val body = JSONObject().put("household_id", home).put("request_id", id).put("text", response.getString("original_text"))
+                    .put("conversation_id", response.getString("conversation_id"))
+                save(scope, entries + AssistantEntry(id, JSONObject().put("text", response.getString("original_text")).toString(),
+                    conversationBody = body.toString(), transportMode = "memory", conversationScopeId = response.getString("conversation_id")))
+            }
+            acceptMemoryResponse(scope, api, id, response)
+        }
+        workPlan = value.getJSONObject("work_plan").toString()
+        check(prefs.edit().remove(pendingKey).commit())
     }
 
     suspend fun revalidatePlanning(id: String) = session(id) { scope, api ->

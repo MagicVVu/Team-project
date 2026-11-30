@@ -10,6 +10,16 @@ open class AgentClient(address: String, token: String) {
         return api.verifiedCapabilities()
     }
     open suspend fun householdCapabilities(householdId: String): JSONObject = api.householdCapabilities(householdId)
+    open suspend fun scopedCapabilities(householdId: String): JSONObject {
+        val value = capabilities()
+        return if (value.has("assistant_work_plans")) householdCapabilities(householdId) else value
+    }
+    open suspend fun workPlan(id: String, home: String) = api.request("GET", "/api/v1/agent/work-plans/${uuid(id)}?household_id=${uuid(home)}")
+    open suspend fun workControl(id: String, action: String, body: JSONObject, step: String? = null): JSONObject {
+        require(action in setOf("continue", "skip", "stop"))
+        val suffix = if (action == "skip") "steps/${uuid(requireNotNull(step))}/skip" else action
+        return api.request("POST", "/api/v1/agent/work-plans/${uuid(id)}/$suffix", body)
+    }
     open suspend fun purchaseDraft(householdId: String, body: JSONObject): JSONObject =
         api.request("POST", "/api/v1/households/${uuid(householdId)}/purchase-suggestions/drafts", body)
     open suspend fun conversation(body: JSONObject) = api.request("POST", "/api/v1/agent/conversation-messages", body)

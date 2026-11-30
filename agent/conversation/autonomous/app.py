@@ -1,4 +1,4 @@
-"""V1.5-P1 bilingual household butler with scoped specialist advice."""
+"""V1.5-P2 bilingual household butler with scoped specialist advice."""
 import os
 from fastapi import Depends
 from p0.schemas import Scope
@@ -16,10 +16,10 @@ from . import runner
 
 
 class Profile(P85Profile):
-    title = "Household V1.5-P1 multi-agent assistant"
-    version = "1.5.1"
+    title = "Household V1.5-P2 multi-agent assistant"
+    version = "1.5.2"
     health = {**P85Profile.health, 'assistant_language_protocol':'assistant-language-1','assistant_languages':['zh-CN','en'],
-        "release_version":"V1.5-P1", "version":"1.5.1", "maintenance_release":"V1.5-P1",
+        "release_version":"V1.5-P2", "version":"1.5.2", "maintenance_release":"V1.5-P2",
         "inventory_quantity_summary": True,
         "conversation_dialogue_protocol":PROTOCOL,
         "dialogue_max_model_calls":None, "dialogue_deadline_seconds":60,

@@ -1,0 +1,8 @@
+{
+  "images": [
+    "magicvvu/agent:v1.5-p2-72dca7cc9c78",
+    "magicvvu/agent:v1.5-p2-abe9be6bcf55"
+  ],
+  "runtime_files_compared": 123,
+  "runtime_sources_identical": true
+}

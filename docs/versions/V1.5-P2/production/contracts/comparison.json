@@ -1,0 +1,21 @@
+{
+  "ai": {
+    "exact": false,
+    "known_decimal_renderer_normalized": true,
+    "matches": false,
+    "business_contract_matches": true,
+    "optional_framework_validation_metadata_variation": true,
+    "remaining_paths": [
+      "/components/schemas/ValidationError/properties/input",
+      "/components/schemas/ValidationError/properties/ctx"
+    ]
+  },
+  "backend": {
+    "exact": false,
+    "known_decimal_renderer_normalized": true,
+    "matches": true,
+    "business_contract_matches": true,
+    "optional_framework_validation_metadata_variation": false,
+    "remaining_paths": []
+  }
+}

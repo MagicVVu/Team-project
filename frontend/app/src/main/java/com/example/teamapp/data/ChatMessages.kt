@@ -2,6 +2,11 @@ package com.example.teamapp.data
 
 object ChatMessages {
     fun reason(code: String, fallback: String = "请核对当前任务后继续", locale: String = "zh-CN"): String = if (locale == "en") english(code, fallback) else when (code) {
+        "WORK_PLAN_REVISION_CONFLICT" -> "任务进度已变化，已保留你的输入。请核对最新进度后继续。"
+        "WORK_STEP_REQUIRES_REVIEW", "WORK_PLAN_ACTIVE_TASK_CONFLICT", "WORK_STEP_NOT_CURRENT" -> "先核对当前项的预览或补充信息，再继续后续事项。"
+        "WORK_PLAN_OUTCOME_UNRESOLVED" -> "上次办理结果还待核实，请先恢复原进度；不会重复提交。"
+        "WORK_PLAN_STOPPED" -> "这组任务已停止。可以重新告诉我接下来想做什么。"
+        "WORK_PLANS_UNAVAILABLE", "WORK_PLAN_NOT_FOUND" -> "暂时无法读取这组任务，请核对当前账号和家庭。"
         "APP_KEY_INVALID" -> "团队 API 访问密钥无效，请同步最新 App，或联系服务器维护者。"
         "APP_KEY_NOT_CONFIGURED" -> "服务器尚未配置团队 API 访问密钥，请联系服务器维护者。"
         "STOCK_COUNT_MISMATCH" -> "盘点数量与当前库存不同，请先盘点修正、刷新，再由你重新确认盘点。"
@@ -35,6 +40,10 @@ object ChatMessages {
         else -> fallback
     }
     private fun english(code: String, fallback: String): String = when {
+        code == "WORK_PLAN_OUTCOME_UNRESOLVED" -> "Recover the previous progress first. No duplicate operation will be submitted."
+        code in setOf("WORK_STEP_REQUIRES_REVIEW", "WORK_PLAN_ACTIVE_TASK_CONFLICT", "WORK_STEP_NOT_CURRENT") -> "Review or complete the current item before continuing."
+        code == "WORK_PLAN_STOPPED" -> "This group is stopped. Tell me what you would like to do next."
+        code in setOf("WORK_PLANS_UNAVAILABLE", "WORK_PLAN_NOT_FOUND") -> "This group is unavailable. Check the current account and household."
         code in setOf("REFERENCE_REQUIRED", "INVALID_CANDIDATE", "CANDIDATES_CHANGED") -> "Choose an item from the current candidate list."
         code.contains("CONFLICT") || code.contains("CHANGED") -> "The task or inventory changed. Refresh and review the latest information."
         code.contains("EXPIRED") -> "The task or reference expired. Select the current item again."

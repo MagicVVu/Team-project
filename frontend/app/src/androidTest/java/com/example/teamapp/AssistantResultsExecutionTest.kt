@@ -188,6 +188,7 @@ class AssistantResultsExecutionTest {
 }
 
 internal class ResultAgent : AgentClient(BuildConfig.CLOUD_API_URL, "offline-only") {
+    var inlineConfirmation = false
     var quantity = 6; var revision = 1; var automatic = false; var expired = false
     var reviseNextTurn = false
     var loseBeforeCommit = false; var loseAfterCommit = false; var forgedReview = false; var forgedReceipt = false
@@ -196,7 +197,13 @@ internal class ResultAgent : AgentClient(BuildConfig.CLOUD_API_URL, "offline-onl
     private var receipt: JSONObject? = null
     private var conversationRevision = 0
     override suspend fun capabilities() = JSONObject().put("conversation_memory_protocol", "conversation-memory-1")
-        .put("actions", JSONObject().put("CONSUME", true).put("PLAN_ADD", true))
+        .put("actions", JSONObject().put("CONSUME", true).put("PLAN_ADD", true)).put("assistant_inline_confirmation", inlineConfirmation)
+    override suspend fun preview(id: String, body: JSONObject): JSONObject = JSONObject()
+        .put("task_id", TASK).put("draft_id", DRAFT).put("task_revision", revision).put("draft_revision", revision)
+        .put("prospective", true).put("inventory_written", false)
+        .put("command", command().apply { body.optJSONObject("edits")?.let { edits -> edits.keys().forEach { put(it, edits.get(it)) } } })
+        .put("before", JSONObject().put("quantity", "6").put("unit", "盒").put("location", "冰箱").put("version", 2))
+        .put("after", JSONObject().put("quantity", "4").put("unit", "盒").put("location", "冰箱"))
     private fun command() = JSONObject().put("action", if (automatic) "PLAN_ADD" else "CONSUME").put("name", "测试牛奶")
         .put("batch_id", BATCH).put("expected_version", 2).put("quantity", if (revision == 1) "2" else "3").put("unit", "盒")
     private fun taskPayload(): JSONObject {

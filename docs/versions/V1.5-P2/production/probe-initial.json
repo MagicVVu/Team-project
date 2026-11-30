@@ -1,0 +1,8 @@
+{
+  "passed": false,
+  "phase": "formal_preview",
+  "http_status": 409,
+  "reason_code": "PREVIEW_ACTION_UNAVAILABLE",
+  "scope": "dedicated_test_household",
+  "real_user_data_modified": false
+}

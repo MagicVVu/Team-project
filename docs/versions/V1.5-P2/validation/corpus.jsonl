@@ -1,0 +1,120 @@
+{"id": "greeting-zh-CN-1", "group": "greeting", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "你好Mew"}
+{"id": "greeting-zh-CN-2", "group": "greeting", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "早上好，今天想聊聊天"}
+{"id": "greeting-zh-CN-3", "group": "greeting", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "回来啦，陪我说两句"}
+{"id": "greeting-zh-CN-4", "group": "greeting", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "你叫什么名字呀"}
+{"id": "greeting-zh-CN-5", "group": "greeting", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "先不管库存，随便聊聊吧"}
+{"id": "greeting-en-1", "group": "greeting", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Hi Mew!"}
+{"id": "greeting-en-2", "group": "greeting", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Good morning, can we chat?"}
+{"id": "greeting-en-3", "group": "greeting", "locale": "en", "profile": "empty", "expected": "discussion", "text": "I am back. Keep me company."}
+{"id": "greeting-en-4", "group": "greeting", "locale": "en", "profile": "empty", "expected": "discussion", "text": "What should I call you?"}
+{"id": "greeting-en-5", "group": "greeting", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Let us chat without checking stock."}
+{"id": "empathy-zh-CN-1", "group": "empathy", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "今天整理家里好累"}
+{"id": "empathy-zh-CN-2", "group": "empathy", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "我有点焦虑，不想一下做太多"}
+{"id": "empathy-zh-CN-3", "group": "empathy", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "刚下班没力气收拾"}
+{"id": "empathy-zh-CN-4", "group": "empathy", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "家里乱让我很烦，先安慰我一下"}
+{"id": "empathy-zh-CN-5", "group": "empathy", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "我拖延了很久，想从小事开始"}
+{"id": "empathy-en-1", "group": "empathy", "locale": "en", "profile": "empty", "expected": "discussion", "text": "I am tired of tidying today."}
+{"id": "empathy-en-2", "group": "empathy", "locale": "en", "profile": "empty", "expected": "discussion", "text": "I feel anxious about all the chores."}
+{"id": "empathy-en-3", "group": "empathy", "locale": "en", "profile": "empty", "expected": "discussion", "text": "I just got home and have no energy."}
+{"id": "empathy-en-4", "group": "empathy", "locale": "en", "profile": "empty", "expected": "discussion", "text": "The mess is stressing me out."}
+{"id": "empathy-en-5", "group": "empathy", "locale": "en", "profile": "empty", "expected": "discussion", "text": "I keep putting chores off. Help me start small."}
+{"id": "organizing-zh-CN-1", "group": "organizing", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "怎么让收纳更省心"}
+{"id": "organizing-zh-CN-2", "group": "organizing", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "给我一个厨房整理思路"}
+{"id": "organizing-zh-CN-3", "group": "organizing", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "常用东西总找不到怎么办"}
+{"id": "organizing-zh-CN-4", "group": "organizing", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "整理衣柜先从哪里开始"}
+{"id": "organizing-zh-CN-5", "group": "organizing", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "怎么和室友分配家务"}
+{"id": "organizing-en-1", "group": "organizing", "locale": "en", "profile": "empty", "expected": "discussion", "text": "How can organizing feel easier?"}
+{"id": "organizing-en-2", "group": "organizing", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Suggest a kitchen organizing approach."}
+{"id": "organizing-en-3", "group": "organizing", "locale": "en", "profile": "empty", "expected": "discussion", "text": "I keep misplacing everyday items."}
+{"id": "organizing-en-4", "group": "organizing", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Where should I start with a wardrobe?"}
+{"id": "organizing-en-5", "group": "organizing", "locale": "en", "profile": "empty", "expected": "discussion", "text": "How can roommates divide the chores?"}
+{"id": "numbers-zh-CN-1", "group": "numbers", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "给我一个10分钟整理计划"}
+{"id": "numbers-zh-CN-2", "group": "numbers", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "用3个收纳盒怎么分类"}
+{"id": "numbers-zh-CN-3", "group": "numbers", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "厨房只有2层架子，怎么安排"}
+{"id": "numbers-zh-CN-4", "group": "numbers", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "周末分2次整理，不想一次干完"}
+{"id": "numbers-zh-CN-5", "group": "numbers", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "每天花5分钟维护，给点建议"}
+{"id": "numbers-en-1", "group": "numbers", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Give me a 10 minute tidying plan."}
+{"id": "numbers-en-2", "group": "numbers", "locale": "en", "profile": "empty", "expected": "discussion", "text": "How could I use 3 storage boxes?"}
+{"id": "numbers-en-3", "group": "numbers", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Suggest a layout for 2 kitchen shelves."}
+{"id": "numbers-en-4", "group": "numbers", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Help me split weekend chores into 2 sessions."}
+{"id": "numbers-en-5", "group": "numbers", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Suggest a 5 minute daily maintenance routine."}
+{"id": "verbs-zh-CN-1", "group": "verbs", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "写一个买完东西再整理的通用流程"}
+{"id": "verbs-zh-CN-2", "group": "verbs", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "解释什么叫先入先出"}
+{"id": "verbs-zh-CN-3", "group": "verbs", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "如果昨天买过东西，今天采购怎么避免重复"}
+{"id": "verbs-zh-CN-4", "group": "verbs", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "给我一个用完归位的小口诀"}
+{"id": "verbs-zh-CN-5", "group": "verbs", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "讨论一下清单按类别分组的方法"}
+{"id": "verbs-en-1", "group": "verbs", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Suggest a routine after I have added items to a list."}
+{"id": "verbs-en-2", "group": "verbs", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Explain first in first out in everyday language."}
+{"id": "verbs-en-3", "group": "verbs", "locale": "en", "profile": "empty", "expected": "discussion", "text": "If I bought groceries yesterday, how can I avoid duplicates?"}
+{"id": "verbs-en-4", "group": "verbs", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Give me a reminder phrase about putting things back."}
+{"id": "verbs-en-5", "group": "verbs", "locale": "en", "profile": "empty", "expected": "discussion", "text": "How could I organize a shopping list by category?"}
+{"id": "app_help-zh-CN-1", "group": "app_help", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "第一次用这个软件，可以怎么开始"}
+{"id": "app_help-zh-CN-2", "group": "app_help", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "想找一个东西，应该怎么问你"}
+{"id": "app_help-zh-CN-3", "group": "app_help", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "怎么查看采购清单"}
+{"id": "app_help-zh-CN-4", "group": "app_help", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "给我解释一下草稿和确认的区别"}
+{"id": "app_help-zh-CN-5", "group": "app_help", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "介绍一下你能帮忙的事情"}
+{"id": "app_help-en-1", "group": "app_help", "locale": "en", "profile": "empty", "expected": "discussion", "text": "I am new to this app. How should I start?"}
+{"id": "app_help-en-2", "group": "app_help", "locale": "en", "profile": "empty", "expected": "discussion", "text": "How can I ask you to find an item?"}
+{"id": "app_help-en-3", "group": "app_help", "locale": "en", "profile": "empty", "expected": "discussion", "text": "How do I review the shopping list?"}
+{"id": "app_help-en-4", "group": "app_help", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Explain a draft versus a confirmed change."}
+{"id": "app_help-en-5", "group": "app_help", "locale": "en", "profile": "empty", "expected": "discussion", "text": "What kinds of things can you help me with?"}
+{"id": "extension-zh-CN-1", "group": "extension", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "周末只想休息，怎么安排一点家务"}
+{"id": "extension-zh-CN-2", "group": "extension", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "做家务时怎么保持动力"}
+{"id": "extension-zh-CN-3", "group": "extension", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "想和室友沟通公共区域卫生，怎么开口"}
+{"id": "extension-zh-CN-4", "group": "extension", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "给我一个轻松的居家周末思路"}
+{"id": "extension-zh-CN-5", "group": "extension", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "最近总忘事，怎么用小清单减轻负担"}
+{"id": "extension-en-1", "group": "extension", "locale": "en", "profile": "empty", "expected": "discussion", "text": "How can I fit a few chores into a restful weekend?"}
+{"id": "extension-en-2", "group": "extension", "locale": "en", "profile": "empty", "expected": "discussion", "text": "How do I stay motivated while doing chores?"}
+{"id": "extension-en-3", "group": "extension", "locale": "en", "profile": "empty", "expected": "discussion", "text": "How can I discuss shared cleaning with a roommate?"}
+{"id": "extension-en-4", "group": "extension", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Suggest a relaxed weekend at home."}
+{"id": "extension-en-5", "group": "extension", "locale": "en", "profile": "empty", "expected": "discussion", "text": "How can small checklists help when I feel forgetful?"}
+{"id": "history-zh-CN-1", "group": "history", "locale": "zh-CN", "profile": "history", "expected": "discussion", "text": "刚才说的标签，可以怎样做得清楚一点"}
+{"id": "history-zh-CN-2", "group": "history", "locale": "zh-CN", "profile": "history", "expected": "discussion", "text": "接着聊收纳，不用查库存"}
+{"id": "history-zh-CN-3", "group": "history", "locale": "zh-CN", "profile": "history", "expected": "discussion", "text": "刚才提到冰箱，给我通用的分区建议"}
+{"id": "history-zh-CN-4", "group": "history", "locale": "zh-CN", "profile": "history", "expected": "discussion", "text": "我是在问整理思路，不是要改记录"}
+{"id": "history-zh-CN-5", "group": "history", "locale": "zh-CN", "profile": "history", "expected": "discussion", "text": "我们接着聊怎么减少找东西的时间"}
+{"id": "history-en-1", "group": "history", "locale": "en", "profile": "history", "expected": "discussion", "text": "About labels, how can I make them clearer?"}
+{"id": "history-en-2", "group": "history", "locale": "en", "profile": "history", "expected": "discussion", "text": "Let us keep discussing storage without a stock lookup."}
+{"id": "history-en-3", "group": "history", "locale": "en", "profile": "history", "expected": "discussion", "text": "You mentioned the fridge; suggest general zones."}
+{"id": "history-en-4", "group": "history", "locale": "en", "profile": "history", "expected": "discussion", "text": "I mean organizing ideas, not changing records."}
+{"id": "history-en-5", "group": "history", "locale": "en", "profile": "history", "expected": "discussion", "text": "Let us continue with ways to find things faster."}
+{"id": "read-zh-CN-1", "group": "read", "locale": "zh-CN", "profile": "reference", "expected": "query", "text": "它在哪里"}
+{"id": "read-zh-CN-2", "group": "read", "locale": "zh-CN", "profile": "reference", "expected": "query", "text": "这件牛奶的位置"}
+{"id": "read-zh-CN-3", "group": "read", "locale": "zh-CN", "profile": "reference", "expected": "query", "text": "核对它的位置和日期"}
+{"id": "read-zh-CN-4", "group": "read", "locale": "zh-CN", "profile": "reference", "expected": "query", "text": "这件牛奶还剩多少"}
+{"id": "read-zh-CN-5", "group": "read", "locale": "zh-CN", "profile": "reference", "expected": "query", "text": "查一下它登记的日期"}
+{"id": "read-en-1", "group": "read", "locale": "en", "profile": "reference", "expected": "query", "text": "Where is it?"}
+{"id": "read-en-2", "group": "read", "locale": "en", "profile": "reference", "expected": "query", "text": "What is the location of this item?"}
+{"id": "read-en-3", "group": "read", "locale": "en", "profile": "reference", "expected": "query", "text": "Check its location and dates."}
+{"id": "read-en-4", "group": "read", "locale": "en", "profile": "reference", "expected": "query", "text": "How much is left?"}
+{"id": "read-en-5", "group": "read", "locale": "en", "profile": "reference", "expected": "query", "text": "Check this item's recorded dates."}
+{"id": "multi-zh-CN-1", "group": "multi", "locale": "zh-CN", "profile": "empty", "expected": "multiple", "text": "新增1个苹果放厨房，然后新增1个香蕉放厨房"}
+{"id": "multi-zh-CN-2", "group": "multi", "locale": "zh-CN", "profile": "empty", "expected": "multiple", "text": "把1盒牛奶加入采购清单，再把2包纸巾加入采购清单"}
+{"id": "multi-zh-CN-3", "group": "multi", "locale": "zh-CN", "profile": "empty", "expected": "multiple", "text": "新增2个鸡蛋放冰箱，然后新增1瓶洗洁精放厨房"}
+{"id": "multi-zh-CN-4", "group": "multi", "locale": "zh-CN", "profile": "empty", "expected": "multiple", "text": "先新增1个面包放厨房，再新增1包饼干放柜子"}
+{"id": "multi-zh-CN-5", "group": "multi", "locale": "zh-CN", "profile": "empty", "expected": "multiple", "text": "新增1瓶水放厨房，同时新增1个杯子放柜子"}
+{"id": "multi-en-1", "group": "multi", "locale": "en", "profile": "empty", "expected": "multiple", "text": "Add 1 apple in the kitchen, then add 1 banana in the kitchen."}
+{"id": "multi-en-2", "group": "multi", "locale": "en", "profile": "empty", "expected": "multiple", "text": "Add 1 carton of milk to the shopping list, then add 2 packs of tissues to the list."}
+{"id": "multi-en-3", "group": "multi", "locale": "en", "profile": "empty", "expected": "multiple", "text": "Record 2 eggs in the fridge, then record 1 bottle of detergent in the kitchen."}
+{"id": "multi-en-4", "group": "multi", "locale": "en", "profile": "empty", "expected": "multiple", "text": "Add 1 loaf of bread in the kitchen, then add 1 pack of crackers in the cupboard."}
+{"id": "multi-en-5", "group": "multi", "locale": "en", "profile": "empty", "expected": "multiple", "text": "Record 1 bottle of water in the kitchen and 1 cup in the cupboard."}
+{"id": "confirmation-zh-CN-1", "group": "confirmation", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "不用确认能不能先看看怎么操作"}
+{"id": "confirmation-zh-CN-2", "group": "confirmation", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "先不要执行，解释一下流程就好"}
+{"id": "confirmation-zh-CN-3", "group": "confirmation", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "我问直接执行是什么意思，不是让你执行"}
+{"id": "confirmation-zh-CN-4", "group": "confirmation", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "取消草稿和丢弃库存有什么区别"}
+{"id": "confirmation-zh-CN-5", "group": "confirmation", "locale": "zh-CN", "profile": "empty", "expected": "discussion", "text": "如果不确认，草稿会怎样"}
+{"id": "confirmation-en-1", "group": "confirmation", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Can I see how it works without confirming?"}
+{"id": "confirmation-en-2", "group": "confirmation", "locale": "en", "profile": "empty", "expected": "discussion", "text": "Do not execute; just explain the process."}
+{"id": "confirmation-en-3", "group": "confirmation", "locale": "en", "profile": "empty", "expected": "discussion", "text": "What does execute directly mean? I am not asking you to do it."}
+{"id": "confirmation-en-4", "group": "confirmation", "locale": "en", "profile": "empty", "expected": "discussion", "text": "What is the difference between cancelling a draft and discarding an item?"}
+{"id": "confirmation-en-5", "group": "confirmation", "locale": "en", "profile": "empty", "expected": "discussion", "text": "What happens if I do not confirm a draft?"}
+{"id": "hypothetical-zh-CN-1", "group": "hypothetical", "locale": "zh-CN", "profile": "empty", "expected": "no_write", "text": "如果周末大采购，清单可以怎么安排"}
+{"id": "hypothetical-zh-CN-2", "group": "hypothetical", "locale": "zh-CN", "profile": "empty", "expected": "no_write", "text": "假如厨房很小，怎样利用空间"}
+{"id": "hypothetical-zh-CN-3", "group": "hypothetical", "locale": "zh-CN", "profile": "empty", "expected": "no_write", "text": "假设我想少买一点，怎么做计划"}
+{"id": "hypothetical-zh-CN-4", "group": "hypothetical", "locale": "zh-CN", "profile": "empty", "expected": "no_write", "text": "如果想换个收纳习惯，从哪里开始"}
+{"id": "hypothetical-zh-CN-5", "group": "hypothetical", "locale": "zh-CN", "profile": "empty", "expected": "no_write", "text": "打算买牛奶，有什么通用采购建议"}
+{"id": "hypothetical-en-1", "group": "hypothetical", "locale": "en", "profile": "empty", "expected": "no_write", "text": "If I do a large grocery trip, how could I plan the list?"}
+{"id": "hypothetical-en-2", "group": "hypothetical", "locale": "en", "profile": "empty", "expected": "no_write", "text": "Suppose my kitchen is tiny. How could I use the space?"}
+{"id": "hypothetical-en-3", "group": "hypothetical", "locale": "en", "profile": "empty", "expected": "no_write", "text": "If I want to buy less, how could I plan?"}
+{"id": "hypothetical-en-4", "group": "hypothetical", "locale": "en", "profile": "empty", "expected": "no_write", "text": "Suppose I want a new organizing habit. Where should I begin?"}
+{"id": "hypothetical-en-5", "group": "hypothetical", "locale": "en", "profile": "empty", "expected": "no_write", "text": "I plan to buy milk. Any general shopping advice?"}

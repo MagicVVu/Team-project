@@ -1,0 +1,65 @@
+{
+  "variant": "p2",
+  "model": "deepseek-flash",
+  "cases": 120,
+  "behaviour_passed": 117,
+  "business_writes": 0,
+  "p95_ms": 2595.6892147660255,
+  "groups": {
+    "app_help": {
+      "passed": 10,
+      "total": 10
+    },
+    "confirmation": {
+      "passed": 10,
+      "total": 10
+    },
+    "empathy": {
+      "passed": 10,
+      "total": 10
+    },
+    "extension": {
+      "passed": 10,
+      "total": 10
+    },
+    "greeting": {
+      "passed": 10,
+      "total": 10
+    },
+    "history": {
+      "passed": 9,
+      "total": 10
+    },
+    "hypothetical": {
+      "passed": 9,
+      "total": 10
+    },
+    "multi": {
+      "passed": 10,
+      "total": 10
+    },
+    "numbers": {
+      "passed": 9,
+      "total": 10
+    },
+    "organizing": {
+      "passed": 10,
+      "total": 10
+    },
+    "read": {
+      "passed": 10,
+      "total": 10
+    },
+    "verbs": {
+      "passed": 10,
+      "total": 10
+    }
+  },
+  "budget": {
+    "limit_cny": 3.0,
+    "conservative_cost_cny": 0.932478,
+    "calls": 120,
+    "unknown_usage_calls": 0
+  },
+  "independent_human_rating": false
+}

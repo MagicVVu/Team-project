@@ -1,0 +1,13 @@
+{
+  "cases_per_variant": 120,
+  "same_model": true,
+  "model": "deepseek-flash",
+  "p1_behaviour_passed": 53,
+  "p2_behaviour_passed": 118,
+  "independent_human_rating": false,
+  "synthetic_business_data": true,
+  "production_writes": false,
+  "p1_p95_ms": 2491.3177019916475,
+  "p2_p95_ms": 2522.0719040371478,
+  "candidate": "magicvvu/agent:v1.5-p2-f5e6963ac102"
+}

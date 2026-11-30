@@ -18,11 +18,11 @@ BASE = Path('/srv/magicvvu/magicvvu-starter/deploy')
 CONFIG = BASE/'compose.yaml'
 NAMES = {s:'magicvvu-starter-'+s+'-1' for s in ('agent','backend','db')}
 RELEASE = PAYLOAD.get('release', 'V1.5')
-API_VERSION = {'V1.5': '1.5.0', 'V1.5-P1': '1.5.1'}[RELEASE]
+API_VERSION = {'V1.5': '1.5.0', 'V1.5-P1': '1.5.1', 'V1.5-P2': '1.5.2'}[RELEASE]
 FILES = {s:{p:base64.b64decode(v) for p,v in paths.items()} for s,paths in PAYLOAD['files'].items()}
 HASHES = {s:{p:hashlib.sha256(v).hexdigest() for p,v in paths.items()} for s,paths in FILES.items()}
 SIG = hashlib.sha256(json.dumps(HASHES,sort_keys=True).encode()).hexdigest()[:12]
-SAVE = ROOT/'.releases'/(RELEASE.lower().replace('.', '')+'-20261128-'+SIG)
+SAVE = ROOT/'.releases'/(RELEASE.lower().replace('.', '')+('-20261130-' if RELEASE=='V1.5-P2' else '-20261128-')+SIG)
 TAGS = {s:'magicvvu/'+s+':'+RELEASE.lower()+'-'+SIG for s in FILES}
 
 
@@ -73,7 +73,9 @@ def revision():
 
 def counts(database='"$POSTGRES_DB"'):
     tables=('users','households','inventory_items','shopping_list_items','ai_tasks','ai_conversation_turns')
-    return {t:int(sql('SELECT count(*) FROM '+t+';',database)) for t in tables}
+    if RELEASE == 'V1.5-P2':
+        tables += ('assistant_work_plans','assistant_work_steps','assistant_work_operations')
+    return {t:int(sql('SELECT count(*) FROM '+t+';',database)) if sql("SELECT to_regclass('public."+t+"');",database) else 0 for t in tables}
 
 
 def sources():
@@ -94,7 +96,13 @@ def audit():
 
 def prepare():
     if (SAVE/'prepared.json').exists():
-        return json.loads((SAVE/'prepared.json').read_text())
+        prepared = json.loads((SAVE/'prepared.json').read_text())
+        unchanged = CONFIG.read_bytes() == (SAVE/'compose.before.yaml').read_bytes() and all(
+            inspect(service)['Id'] == json.loads((SAVE/(service+'.before.json')).read_text())['Id'] for service in FILES)
+        if unchanged or (SAVE/'deployed.json').exists():
+            return prepared
+        private('superseded-preflight.json', prepared)
+        private('superseded-compose.before.yaml', (SAVE/'compose.before.yaml').read_bytes())
     private('compose.before.yaml',CONFIG.read_bytes())
     for service in ('agent','backend'):
         private(service+'.before.json',inspect(service))
@@ -163,10 +171,10 @@ def verify():
     backend=fetch('backend','/api/v1/health')
     assert agent['maintenance_release']==RELEASE and backend['maintenance_release']==RELEASE
     assert backend['version']==API_VERSION
-    if RELEASE == 'V1.5-P1':
+    if RELEASE in {'V1.5-P1', 'V1.5-P2'}:
         assert agent['release_version']==RELEASE and agent['version']==API_VERSION
     assert fetch('backend','/api/v1/ready')['status']=='ready'
-    assert revision()=='20261128_0015'
+    assert revision()==('20261130_0016' if RELEASE=='V1.5-P2' else '20261128_0015')
     assert projection('db')['id']==json.loads((SAVE/'db.before.json').read_text())['id']
     migration_check=json.loads((SAVE/'migration-check.json').read_text())
     assert migration_check['business_counts_preserved'],'Migration altered existing business row counts'
@@ -179,7 +187,7 @@ def verify():
         old_env=dict(value.split('=',1) for value in original['Config']['Env'])
         new_env=dict(value.split('=',1) for value in current['Config']['Env'])
         changes={key for key in old_env.keys()|new_env.keys() if old_env.get(key)!=new_env.get(key)}
-        assert changes <= {'V15_ADVICE_ENABLED','V15_REMINDERS_ENABLED','V15_PROCUREMENT_ENABLED','V15_JEV_NODES'},'Unrelated runtime environment changed'
+        assert changes <= {'V15_ADVICE_ENABLED','V15_REMINDERS_ENABLED','V15_PROCUREMENT_ENABLED','V15_JEV_NODES','P2_DIALOGUE_ENABLED','P2_WORK_PLANS_ENABLED','P2_INLINE_CONFIRMATION_ENABLED','P2_HOUSEHOLD_ALLOWLIST'},'Unrelated runtime environment changed'
     cap=json.loads(run(['docker','exec',NAMES['backend'],'python','-B','-c',
         'import json;from app.routers.draft_execution import capabilities;print(json.dumps(capabilities(identity=None)))']))
     assert cap['maintenance_release']==RELEASE and cap['v15_advice'] and cap['v15_reminders']
@@ -197,6 +205,7 @@ def verify():
 
 def rollback():
     allowed={(SAVE/'compose.before.yaml').read_bytes()}
+    if (SAVE/'compose.compat.yaml').exists(): allowed.add((SAVE/'compose.compat.yaml').read_bytes())
     if (SAVE/'compose.candidate.yaml').exists(): allowed.add((SAVE/'compose.candidate.yaml').read_bytes())
     assert CONFIG.read_bytes() in allowed,'Concurrent Compose change prevents automatic rollback'
     for name in PAYLOAD['units']:
@@ -223,7 +232,7 @@ def capture():
 
 def deploy():
     prepared=json.loads((SAVE/'prepared.json').read_text())
-    assert prepared['schema_before'] in {'20261122_0013', '20261128_0015'},'Unexpected live migration version'
+    assert prepared['schema_before'] in {'20261122_0013', '20261128_0015', '20261130_0016'},'Unexpected live migration version'
     assert CONFIG.read_bytes()==(SAVE/'compose.before.yaml').read_bytes(),'Concurrent Compose modification'
     for s in ('agent','backend'):
         assert inspect(s)['Id']==json.loads((SAVE/(s+'.before.json')).read_text())['Id'],'Concurrent container replacement'
@@ -242,6 +251,8 @@ def deploy():
             if service=='backend':
                 environment['V15_REMINDERS_ENABLED']='true'
                 environment['V15_PROCUREMENT_ENABLED']='true'
+                if RELEASE == 'V1.5-P2':
+                    environment.update(P2_DIALOGUE_ENABLED='true', P2_WORK_PLANS_ENABLED='true', P2_INLINE_CONFIRMATION_ENABLED='true', P2_HOUSEHOLD_ALLOWLIST=PAYLOAD.get('p2_households',''))
             else:
                 environment['V15_JEV_NODES']=''
         private('compose.candidate.yaml',yaml.safe_dump(config,allow_unicode=True,sort_keys=False).encode())
@@ -266,12 +277,31 @@ def deploy():
                 if target.is_file(): private('workspace-before/'+service+'/'+path,target.read_bytes())
                 target.write_bytes(raw)
                 os.chown(target,ROOT.stat().st_uid,ROOT.stat().st_gid)
-        run(compose(['up','-d','--no-deps','--no-build','--pull','never','agent','backend']),timeout=180)
+        if RELEASE == 'V1.5-P2':
+            import copy
+            compat = copy.deepcopy(config)
+            compat['services']['backend']['environment'].update(P2_DIALOGUE_ENABLED='false', P2_WORK_PLANS_ENABLED='false', P2_INLINE_CONFIRMATION_ENABLED='false')
+            private('compose.compat.yaml',yaml.safe_dump(compat,allow_unicode=True,sort_keys=False).encode())
+            CONFIG.write_bytes((SAVE/'compose.compat.yaml').read_bytes())
+            run(compose(['up','-d','--no-deps','--no-build','--pull','never','backend']),timeout=180)
+            for _ in range(60):
+                if projection('backend')['health']=='healthy': break
+                time.sleep(1)
+            assert projection('backend')['health']=='healthy'
+            run(compose(['up','-d','--no-deps','--no-build','--pull','never','agent']),timeout=180)
+            healthy()
+            CONFIG.write_bytes((SAVE/'compose.candidate.yaml').read_bytes())
+            run(compose(['up','-d','--no-deps','--no-build','--pull','never','backend']),timeout=180)
+        else:
+            run(compose(['up','-d','--no-deps','--no-build','--pull','never','agent','backend']),timeout=180)
         result=verify()
         # Refresh official reference observations in the persistent runtime cache.
-        refresh=subprocess.run(compose(['exec','-T','agent','python','-m','conversation.v15.knowledge']),capture_output=True,timeout=130)
-        private('knowledge-refresh.log',refresh.stdout+refresh.stderr)
-        result['knowledge_refresh_all_sources']=refresh.returncode==0
+        if RELEASE != 'V1.5-P2':
+            refresh=subprocess.run(compose(['exec','-T','agent','python','-m','conversation.v15.knowledge']),capture_output=True,timeout=130)
+            private('knowledge-refresh.log',refresh.stdout+refresh.stderr)
+            result['knowledge_refresh_all_sources']=refresh.returncode==0
+        else:
+            result['knowledge_cache_preserved']=True
         for name,encoded in PAYLOAD['units'].items():
             target=Path('/etc/systemd/system')/name
             if target.is_file(): private('units-before/'+name,target.read_bytes())

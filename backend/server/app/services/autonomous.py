@@ -43,6 +43,9 @@ class Resolution(dialogue.Resolution):
 
 
 class Result(BaseModel):
+    metrics: dict[str, int] = Field(default_factory=dict)
+    work_plan_proposal: dict | None = None
+    work_plan_intent: Literal['skip', 'stop'] | None = None
     locale: Literal['zh-CN','en'] = 'zh-CN'
     model_config = ConfigDict(extra="forbid")
     protocol_version: str
@@ -135,6 +138,10 @@ def frame_for(result):
         kind="needs_input", reply=result.reply, evidence=[], filled_fields=result.filled_fields, field_sources={}, preserve_active=True)
     frame.update(reply=result.reply, original_text=result.original_text, filled_fields=result.filled_fields,
                  model_calls=result.model_calls, error_code=result.error_code)
+    if result.work_plan_proposal:
+        frame['work_plan_proposal'] = result.work_plan_proposal
+    if result.work_plan_intent:
+        frame['work_plan_intent'] = result.work_plan_intent
     return frame
 
 
@@ -168,6 +175,13 @@ async def run(db, identity, body, turn_id, nonce, saved, *, recovering=False):
     start = time.monotonic()
     state = copy.deepcopy(saved_state(saved) or {})
     original = dict(saved["payload"])
+    from app.services import p2_flags, work_plans
+    if p2_flags.enabled('dialogue', body.household_id):
+        original['flexible_dialogue'] = True
+    if p2_flags.enabled('work_plans', body.household_id) and 'work_plan_v1' in body.client_capabilities:
+        original['work_plans_enabled'] = True
+        active_plan = work_plans.latest(db, identity, body.household_id, body.conversation_id)
+        original['work_plan_active'] = bool(active_plan and active_plan['status'] not in {'completed', 'cancelled'})
     if v15_flags.enabled("advice", body.household_id):
         original["v15_advice_enabled"] = True
     else:
@@ -276,6 +290,7 @@ async def run(db, identity, body, turn_id, nonce, saved, *, recovering=False):
             error_code=code,model_calls=result.model_calls,field_sources={},filled_fields=result.filled_fields,
             evidence=[],preserve_active=True)
     frame["dialogue"] = dict(protocol_version=PROTOCOL,
+        metrics=result.metrics,
         calls={"decision":result.model_calls,"response":0,"total":result.model_calls},
         recovery_model_calls=0 if recovering else None, fallback_used=result.fallback_used or recovering,
         field_sources=frame.get("field_sources",{}),stop_reason=result.stop_reason,status=result.status,

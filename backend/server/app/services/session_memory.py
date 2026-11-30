@@ -94,6 +94,7 @@ def session_rows(db, identity, home, session_id, *, completed=False, limit=None)
 
 
 def page(db, identity, home, cursor=None, limit=20):
+    from app.services.work_plans import latest as work_plan
     execution.membership(db, identity.user.id, home)
     latest = head(db, identity, home)
     info = meta(latest)
@@ -131,10 +132,10 @@ def page(db, identity, home, cursor=None, limit=20):
             evidence.append({"kind": "v15_advice", "result": {"v15_advice": advice}})
         messages.append(dict(request_id=row.request_id, original_text=row.original_text, created_at=row.created_at,
             phase=row.phase, locale=saved.get('locale','zh-CN'),reply=saved.get("reply", ""), task_id=str(row.task_id) if row.task_id else None,
-            historical_status=(saved.get("task") or {}).get("status"), evidence=evidence))
+            historical_status=(saved.get("task") or {}).get("status"), evidence=evidence, work_plan=saved.get("work_plan")))
     active = live_task(db, identity, home, info.get("active_task_id")) if in_window(latest) else None
     return dict(conversation_id=info["conversation_id"], conversation_revision=info["revision"],
-                household_id=home, messages=messages, next_cursor=rows[-1].id if more else None, active_task=active)
+                household_id=home, work_plan=work_plan(db, identity, home, info["conversation_id"]), messages=messages, next_cursor=rows[-1].id if more else None, active_task=active)
 
 
 def reset(db, identity, body, original_text=""):
@@ -275,6 +276,8 @@ def final_response(db, identity, turn, response):
     latest = head(db, identity, turn.household_id)
     value["current_conversation_revision"] = meta(latest)["revision"]
     value["active_task"] = live_task(db, identity, turn.household_id, meta(latest).get("active_task_id")) if in_window(latest) else None
+    from app.services.work_plans import latest as work_plan
+    value['work_plan'] = work_plan(db, identity, turn.household_id, meta(latest).get('conversation_id'))
     return value
 
 
@@ -515,6 +518,11 @@ def complete(db, identity, turn_id, nonce, understood, saved, task=None):
         evidence=understood.get("evidence", []), model_calls=understood["model_calls"],
         truncated=understood.get("truncated", False) or (understood.get("memory") or {}).get("truncated", False),
         error_code=understood.get("error_code"), inventory_written=False)
+    from app.services.work_plans import attach
+    response['work_plan'] = attach(db, identity, turn, understood, info, task)
+    if understood.get('work_plan_intent'):
+        response['reply'] = understood['reply']
+    current.task_id = UUID(info['active_task_id']) if info.get('active_task_id') else None
     turn.response_json = response
     if understood.get("dialogue"):
         response["dialogue"] = understood["dialogue"]

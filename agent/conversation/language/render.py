@@ -146,7 +146,7 @@ def localize_frame(frame,body):
         if plan.memory_id and getattr(body,'archive',None):history=[e.text for e in body.archive.episodes if e.memory_id==plan.memory_id]
         lines.append('Earlier discussion: '+ ' / '.join(history)+'. This is history, not current inventory or an execution receipt.' if history else 'Reliable history for this topic is unavailable.')
     elif plan and plan.speech_act in {'social','discuss','negation','hypothesis'}:
-        from ..p85.prose import household_prose
+        from ..flexible import prose as household_prose
         proposed=plan.social_reply
         if plan.speech_act=='negation':lines.append('Understood. Nothing will be executed through chat. Any existing draft still needs your confirmation.')
         elif plan.speech_act=='hypothesis' and any(e.get('kind')=='hypothetical_calculation' for e in frame.evidence) and len(domain.get('facts',[]))==1:

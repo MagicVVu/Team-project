@@ -99,12 +99,13 @@ class ExecutionPreview(BaseModel):
     task_id: UUID
     draft_revision: int
     task_revision: int
-    command: Annotated[OpenCommand | DiscardCommand, Field(discriminator="action")]
-    before: StockResponse
-    after: StockResponse
-    event_type: Literal["Opened", "Discarded"]
-    event_quantity: Decimal | None
-    quantity_source: Literal["current_batch", "user_input"] | None
+    command: dict[str, JsonValue]
+    before: dict[str, JsonValue] | None
+    after: dict[str, JsonValue] | None
+    event_type: Literal["Opened", "Discarded", "StockAdded", "StockMoved", "PlanAdded", "Consumed"]
+    event_quantity: Decimal | None = None
+    quantity_source: Literal["current_batch", "user_input"] | None = None
+    created_count: int | None = None
     expires_at: str
     prospective: Literal[True] = True
     inventory_written: Literal[False] = False

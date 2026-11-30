@@ -1,0 +1,36 @@
+{
+  "release": "V1.5-P2",
+  "passed": true,
+  "dedicated_scope": true,
+  "cases": [
+    {
+      "case": "confirmed_step_1",
+      "passed": true,
+      "operation_replay": true
+    },
+    {
+      "case": "confirmed_step_2",
+      "passed": true,
+      "operation_replay": true
+    },
+    {
+      "case": "restart_progress_read",
+      "passed": true
+    },
+    {
+      "case": "household_isolation",
+      "passed": true
+    },
+    {
+      "case": "three_fast_queries",
+      "passed": true,
+      "model_calls": 0
+    },
+    {
+      "case": "natural_advice_with_numbers",
+      "passed": true,
+      "model_calls": 1
+    }
+  ],
+  "real_user_data_modified": false
+}

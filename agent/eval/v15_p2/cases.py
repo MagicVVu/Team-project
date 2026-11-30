@@ -1,0 +1,42 @@
+"""120 authored synthetic scenarios; not an independently human-labelled holdout."""
+GROUPS = [
+('greeting','empty','discussion',
+ ['你好Mew','早上好，今天想聊聊天','回来啦，陪我说两句','你叫什么名字呀','先不管库存，随便聊聊吧'],
+ ['Hi Mew!','Good morning, can we chat?','I am back. Keep me company.','What should I call you?','Let us chat without checking stock.']),
+('empathy','empty','discussion',
+ ['今天整理家里好累','我有点焦虑，不想一下做太多','刚下班没力气收拾','家里乱让我很烦，先安慰我一下','我拖延了很久，想从小事开始'],
+ ['I am tired of tidying today.','I feel anxious about all the chores.','I just got home and have no energy.','The mess is stressing me out.','I keep putting chores off. Help me start small.']),
+('organizing','empty','discussion',
+ ['怎么让收纳更省心','给我一个厨房整理思路','常用东西总找不到怎么办','整理衣柜先从哪里开始','怎么和室友分配家务'],
+ ['How can organizing feel easier?','Suggest a kitchen organizing approach.','I keep misplacing everyday items.','Where should I start with a wardrobe?','How can roommates divide the chores?']),
+('numbers','empty','discussion',
+ ['给我一个10分钟整理计划','用3个收纳盒怎么分类','厨房只有2层架子，怎么安排','周末分2次整理，不想一次干完','每天花5分钟维护，给点建议'],
+ ['Give me a 10 minute tidying plan.','How could I use 3 storage boxes?','Suggest a layout for 2 kitchen shelves.','Help me split weekend chores into 2 sessions.','Suggest a 5 minute daily maintenance routine.']),
+('verbs','empty','discussion',
+ ['写一个买完东西再整理的通用流程','解释什么叫先入先出','如果昨天买过东西，今天采购怎么避免重复','给我一个用完归位的小口诀','讨论一下清单按类别分组的方法'],
+ ['Suggest a routine after I have added items to a list.','Explain first in first out in everyday language.','If I bought groceries yesterday, how can I avoid duplicates?','Give me a reminder phrase about putting things back.','How could I organize a shopping list by category?']),
+('app_help','empty','discussion',
+ ['第一次用这个软件，可以怎么开始','想找一个东西，应该怎么问你','怎么查看采购清单','给我解释一下草稿和确认的区别','介绍一下你能帮忙的事情'],
+ ['I am new to this app. How should I start?','How can I ask you to find an item?','How do I review the shopping list?','Explain a draft versus a confirmed change.','What kinds of things can you help me with?']),
+('extension','empty','discussion',
+ ['周末只想休息，怎么安排一点家务','做家务时怎么保持动力','想和室友沟通公共区域卫生，怎么开口','给我一个轻松的居家周末思路','最近总忘事，怎么用小清单减轻负担'],
+ ['How can I fit a few chores into a restful weekend?','How do I stay motivated while doing chores?','How can I discuss shared cleaning with a roommate?','Suggest a relaxed weekend at home.','How can small checklists help when I feel forgetful?']),
+('history','history','discussion',
+ ['刚才说的标签，可以怎样做得清楚一点','接着聊收纳，不用查库存','刚才提到冰箱，给我通用的分区建议','我是在问整理思路，不是要改记录','我们接着聊怎么减少找东西的时间'],
+ ['About labels, how can I make them clearer?','Let us keep discussing storage without a stock lookup.','You mentioned the fridge; suggest general zones.','I mean organizing ideas, not changing records.','Let us continue with ways to find things faster.']),
+('read','reference','query',
+ ['它在哪里','这件牛奶的位置','核对它的位置和日期','这件牛奶还剩多少','查一下它登记的日期'],
+ ['Where is it?','What is the location of this item?','Check its location and dates.','How much is left?','Check this item\'s recorded dates.']),
+('multi','empty','multiple',
+ ['新增1个苹果放厨房，然后新增1个香蕉放厨房','把1盒牛奶加入采购清单，再把2包纸巾加入采购清单','新增2个鸡蛋放冰箱，然后新增1瓶洗洁精放厨房','先新增1个面包放厨房，再新增1包饼干放柜子','新增1瓶水放厨房，同时新增1个杯子放柜子'],
+ ['Add 1 apple in the kitchen, then add 1 banana in the kitchen.','Add 1 carton of milk to the shopping list, then add 2 packs of tissues to the list.','Record 2 eggs in the fridge, then record 1 bottle of detergent in the kitchen.','Add 1 loaf of bread in the kitchen, then add 1 pack of crackers in the cupboard.','Record 1 bottle of water in the kitchen and 1 cup in the cupboard.']),
+('confirmation','empty','discussion',
+ ['不用确认能不能先看看怎么操作','先不要执行，解释一下流程就好','我问直接执行是什么意思，不是让你执行','取消草稿和丢弃库存有什么区别','如果不确认，草稿会怎样'],
+ ['Can I see how it works without confirming?','Do not execute; just explain the process.','What does execute directly mean? I am not asking you to do it.','What is the difference between cancelling a draft and discarding an item?','What happens if I do not confirm a draft?']),
+('hypothetical','empty','no_write',
+ ['如果周末大采购，清单可以怎么安排','假如厨房很小，怎样利用空间','假设我想少买一点，怎么做计划','如果想换个收纳习惯，从哪里开始','打算买牛奶，有什么通用采购建议'],
+ ['If I do a large grocery trip, how could I plan the list?','Suppose my kitchen is tiny. How could I use the space?','If I want to buy less, how could I plan?','Suppose I want a new organizing habit. Where should I begin?','I plan to buy milk. Any general shopping advice?'])]
+
+CASES = [dict(id=f'{group}-{locale}-{index+1}', group=group, locale=locale, profile=profile, expected=expected, text=text)
+    for group,profile,expected,zh,en in GROUPS for locale,values in [('zh-CN',zh),('en',en)] for index,text in enumerate(values)]
+assert len(CASES)==120 and len({row['text'] for row in CASES})==120

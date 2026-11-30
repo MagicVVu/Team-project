@@ -1,0 +1,23 @@
+{
+  "release": "V1.5-P2",
+  "apks": {
+    "debug": {
+      "path": "frontend/app/build/outputs/apk/debug/app-debug.apk",
+      "sha256": "cd993bb68335f46881218cb680cd335643cf69e08f809aa13ce91939b8922d63",
+      "bytes": 68233972,
+      "version_name": "1.5.2",
+      "version_code": 12
+    },
+    "androidTest/debug": {
+      "path": "frontend/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk",
+      "sha256": "47ced8b11ad7cbbeada38822863da249bb71eddbd0159accbf17e3ebd38b408c",
+      "bytes": 1730688,
+      "version_name": "",
+      "version_code": 0
+    }
+  },
+  "compiled_junit_passed": 78,
+  "instrumentation_compiled": true,
+  "device_tests_executed": false,
+  "reason": "No connected device; build success does not replace device acceptance."
+}

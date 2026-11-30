@@ -1,0 +1,22 @@
+{
+  "release": "V1.5-P2",
+  "version": "1.5.2",
+  "database_connected": false,
+  "files": {
+    "comparison.json": "487ffc1bb765c3d07c2f4d8ce445c3a08714d06bcd87357b95ff0cf20e7db067",
+    "decision.schema.json": "6d2db23f4d65a61d3b0dd78342e98b340e8991aa574cf5c696ba7d34ae24146f",
+    "execution-preview.schema.json": "6f528d1e0f03e06fafdb717c3c8601b0b9451c35ce55235227b0e862d0b12097",
+    "local-ai-openapi.json": "af8e0c6f0ee8c2600c79e1d758be6d11d48eb456e3be7edbbe32454f863083f1",
+    "local-backend-openapi.json": "9199bec476537b061158ddec507dd3c25e03fc1d5c534a0c8437260c32163214",
+    "message.schema.json": "95f464542ff3286f3f86c2e11096973c7ec4a41abc3905afa784fd227974ddab",
+    "page.schema.json": "370d254f5a89fa4760177e21fc09800670be3ac6b51b2197457fb538d5a8c100",
+    "production-ai-openapi.json": "d39d6b9f46c6042a3406c5d0685803825d310d9fac6665c9e2d5caa8022dd0bc",
+    "production-backend-openapi.json": "e403cace658673fa1fdbfc8256f603b5edd2418061786c998ec109e0b10b3774",
+    "recovery.schema.json": "e565b3aa3ade9fcbb1073f85621d871d4b817e73ba4b6b4e0e6adafd87a616fe",
+    "response.schema.json": "67bc0cd0b71e8e147416dc2e385cdbfc4e8fb17f32f004740be5f42d83169706",
+    "run-request.schema.json": "7f149db6be83328067e225fa2dc37777c585934ab687add6571182f4e1b990e0",
+    "run-response.schema.json": "f1275c729feee3f646c44d73dfacf15e1cad7d57f65ff21dc25433d9791191b1",
+    "source-manifest.json": "330288f75acfbf76890c70b6850571c7bae97989b90f9233b33805a934e9ccc1",
+    "work-control.schema.json": "15712e7194dddc0803443c62521040c2f2a47b08cf8bac6848253179c28f4ebc"
+  }
+}

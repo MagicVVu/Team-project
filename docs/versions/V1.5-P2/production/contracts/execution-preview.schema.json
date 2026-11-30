@@ -1,0 +1,145 @@
+{
+  "$defs": {
+    "JsonValue": {}
+  },
+  "properties": {
+    "draft_id": {
+      "format": "uuid",
+      "title": "Draft Id",
+      "type": "string"
+    },
+    "task_id": {
+      "format": "uuid",
+      "title": "Task Id",
+      "type": "string"
+    },
+    "draft_revision": {
+      "title": "Draft Revision",
+      "type": "integer"
+    },
+    "task_revision": {
+      "title": "Task Revision",
+      "type": "integer"
+    },
+    "command": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Command",
+      "type": "object"
+    },
+    "before": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Before"
+    },
+    "after": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "After"
+    },
+    "event_type": {
+      "enum": [
+        "Opened",
+        "Discarded",
+        "StockAdded",
+        "StockMoved",
+        "PlanAdded",
+        "Consumed"
+      ],
+      "title": "Event Type",
+      "type": "string"
+    },
+    "event_quantity": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Event Quantity"
+    },
+    "quantity_source": {
+      "anyOf": [
+        {
+          "enum": [
+            "current_batch",
+            "user_input"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Quantity Source"
+    },
+    "created_count": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Created Count"
+    },
+    "expires_at": {
+      "title": "Expires At",
+      "type": "string"
+    },
+    "prospective": {
+      "const": true,
+      "default": true,
+      "title": "Prospective",
+      "type": "boolean"
+    },
+    "inventory_written": {
+      "const": false,
+      "default": false,
+      "title": "Inventory Written",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "draft_id",
+    "task_id",
+    "draft_revision",
+    "task_revision",
+    "command",
+    "before",
+    "after",
+    "event_type",
+    "expires_at"
+  ],
+  "title": "ExecutionPreview",
+  "type": "object"
+}

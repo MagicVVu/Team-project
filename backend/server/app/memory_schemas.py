@@ -18,6 +18,7 @@ class Reset(Input):
 
 
 class Message(Input):
+    client_capabilities: list[str] = Field(default_factory=list, max_length=8, exclude_if=lambda value: not value)
     conversation_id: UUID
     conversation_revision: int = Field(ge=0, strict=True)
     text: str = Field(min_length=1, max_length=1000, pattern=r"\S")
@@ -37,6 +38,7 @@ class CurrentTask(BaseModel):
 
 
 class Turn(BaseModel):
+    work_plan: dict[str, Any] | None = None
     locale: Literal['zh-CN','en'] = 'zh-CN'
     request_id: str
     original_text: str
@@ -84,6 +86,7 @@ class AutonomousCalls(BaseModel):
 
 
 class AutonomousMetadata(BaseModel):
+    metrics: dict[str, int] = Field(default_factory=dict)
     model_config = ConfigDict(extra="forbid")
     protocol_version: Literal["inventory-autonomous-1"]
     calls: AutonomousCalls
@@ -100,6 +103,7 @@ class AutonomousMetadata(BaseModel):
 
 
 class Response(BaseModel):
+    work_plan: dict[str, Any] | None = None
     locale: Literal['zh-CN','en'] = 'zh-CN'
     protocol_version: Literal["conversation-memory-1"] = "conversation-memory-1"
     conversation_id: UUID
@@ -129,6 +133,7 @@ class Response(BaseModel):
 
 
 class Page(BaseModel):
+    work_plan: dict[str, Any] | None = None
     protocol_version: Literal["conversation-memory-1"] = "conversation-memory-1"
     conversation_id: UUID | None
     conversation_revision: int

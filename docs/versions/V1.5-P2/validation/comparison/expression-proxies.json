@@ -1,0 +1,22 @@
+{
+  "p1": {
+    "discussion_cases": 90,
+    "fallbacks": 37,
+    "incomplete": 18,
+    "mean_reply_characters": 110.8,
+    "question_ending": 19,
+    "format_repairs": 0,
+    "empty_completion_repairs": 0,
+    "human_rating": false
+  },
+  "p2": {
+    "discussion_cases": 90,
+    "fallbacks": 0,
+    "incomplete": 1,
+    "mean_reply_characters": 205.1,
+    "question_ending": 32,
+    "format_repairs": 5,
+    "empty_completion_repairs": 1,
+    "human_rating": false
+  }
+}

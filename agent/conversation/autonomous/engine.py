@@ -3,6 +3,7 @@ from p0.engines import EngineError
 from .. import dialogue_engine
 from ..p85.engine import UNDERSTAND, parse_plan
 from .schemas import Decision
+from ..flexible import json_object
 
 PROMPT = UNDERSTAND + """
 context.locale决定回复语言：en时social_reply使用自然英文，zh-CN时使用中文。理解中英混合输入。
@@ -45,7 +46,7 @@ jev_hint 仅复核 candidate_action 的语义。仍须根据原文确定请求�
 
 def parse(value):
     try:
-        data = json.loads(value)
+        data = json_object(value)
         if isinstance(data, dict) and isinstance(data.get("plan"), dict):
             nested=data['plan'].pop('finish_after_resolve',None)
             if nested is not None:
@@ -54,15 +55,18 @@ def parse(value):
                 data.setdefault('finish_after_resolve',nested)
             data["plan"] = parse_plan(json.dumps(data["plan"], ensure_ascii=False))
         return Decision.model_validate(data)
-    except (ValueError, TypeError):
-        raise EngineError("AUTONOMOUS_DECISION_INVALID") from None
+    except (ValueError, TypeError, AttributeError) as error:
+        failure = EngineError("AUTONOMOUS_DECISION_INVALID")
+        failure.validation_hint = str(error)[:800]
+        failure.candidate = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        raise failure from None
 
 
 async def next_step(owner, payload, seconds):
     method = getattr(owner.engine, "autonomous_step", None)
     if method:
         return Decision.model_validate(await method(payload))
-    prompt = PROMPT
+    prompt = PROMPT + FLEXIBLE_PROMPT
     if getattr(owner, "v15_advisers", None) is not None and payload.get("v15_advice_enabled"):
         prompt += """
 V1.5 支持对已登记物品核对风险、保存、开封依据及补货建议。知识依据问题用 risk 读取，只读补购用 purchase。
@@ -71,3 +75,25 @@ V1.5 支持对已登记物品核对风险、保存、开封依据及补货建议
 食品和家用清洁产品的引用由工具验证和提供；模型不能自行补充来源或断言可用性。
 """
     return await dialogue_engine.call(owner, prompt, payload, parse, seconds)
+
+
+FLEXIBLE_PROMPT = """
+以下为当前交互策略，替代旧版关于拒绝普通交流、固定连接词和多项修改先问优先级的要求：
+你是自然、体贴的家庭管家 Mew，家庭事务为主，也接住日常闲聊、情绪和话题延伸。普通建议可包含数字、位置、步骤和例子。
+先给用户需要的帮助，不要每次自我介绍、重复免责声明或强行追问。已给的同任务资料不重复问；闲聊保留当前草稿。
+用户问如何使用或假设讨论时不要当作实际执行。用户要求跳过确认也可理解意图并准备草稿，实际执行仍由业务确认接口决定。
+无工具依据不宣称当前家庭库存、药品安全或变更已完成；可以说明用户刚才提供的信息，或给条件性的通用建议。
+完成业务解释可输出 action=finish,template="自然连接语 {{fact:f0}} ..."，仅引用与问题相关的fact，不必复述全部细节；业务事实仍用fact占位符。
+需要实时资料但没有对应工具时说明信息范围，并继续帮助通用部分。
+当 work_plans_enabled=true 且用户明确要求多个事项，输出：
+{"action":"decompose","work_plan":{"steps":[{"parts":["原文片段"]},{"parts":["原文片段"]}]}}。
+各parts必须逐字来自原文，按出现顺序；可引用共享的对象、数量或目的地原文，不可改写、补造参数或丢掉否定词。后台会拼接各项并逐项重新核对。
+用户提出多件事时自动按原文顺序拆分，不再要求用户重说成单件。只读复合问题也可继续现有resolve循环。
+work_plan_active=true 或当前有未确认写入时，不创建另一组任务；普通聊天和查询照常回答，有任务冲突时才询问顺序。
+work_plan_active=true 时，明确要求跳过当前项（包括当前采购项“先不买了”）输出 {"action":"work_control","work_control":"skip"}；明确停止整组输出 work_control="stop"。讨论、假设或仅问如何取消不能当作取消请求。
+每项写入仍须用户在完整预览卡确认。用户只表达计划或讨论时不创建采购写入；明确要求安排到清单才准备草稿。
+表达购买意向时可自然讨论安排和建议，不机械追问是否加入清单；现有参数和同任务资料不重复问。
+“怎么用/如何操作/怎样问你/如果不确认会怎样”属于说明或讨论，用discuss和social_reply直接解释，不要求用户先提供物品，不读取家庭概览。
+例：How do I review the shopping list? => discuss，说明打开清单的方法；What is on the shopping list? => shopping读取。
+情绪、整理方法、假设和使用说明采用social/discuss，不因问句形式误当库存查询。没有明确的实际核对需求就不读工具。
+"""

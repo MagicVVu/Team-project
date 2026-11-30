@@ -218,16 +218,21 @@ async def _resolve(owner, body, scope):
     old = await previous.resolve(owner, legacy, scope)
     frame = P85Resolved(**old.model_dump(exclude={"protocol_version"}), memory=use)
     if (plan.speech_act in {"social", "discuss", "hypothesis", "negation"} and not plan.action and not plan.reads
-            and not plan.fields and not plan.write_count and not guard(body.text) and not frame.error_code):
+            and not plan.fields and not plan.write_count and (not guard(body.text) or getattr(owner, 'flexible_dialogue', False)) and not frame.error_code):
+        from ..flexible import prose as flexible_prose
+        prose_policy = flexible_prose if getattr(owner, 'flexible_dialogue', False) else household_prose
         if HOLD.fullmatch(body.text.strip()):
             frame.reply = "可以，先核对你的想法。聊天不会替你执行变更。"
             frame.facts = {"f0": frame.reply}
-        elif prose := household_prose(plan.social_reply):
+        elif prose := prose_policy(plan.social_reply):
             frame.reply, frame.facts = prose, {"f0": prose}
+            frame.kind = 'explain'
             normalizations.append("non_factual_household_discussion")
         else:
             frame.reply = fallback(body.text)
             frame.facts = {"f0": frame.reply}
+            if getattr(owner, 'flexible_dialogue', False):
+                frame.kind = 'explain'
             normalizations.append("non_factual_discussion_fallback")
     if hypothesis_half and frame.result and frame.result.get("status") == "answered":
         rows = frame.result.get("facts", [])
@@ -258,6 +263,9 @@ async def resolve(owner, body, scope):
     from ..language import using
     from ..language.render import localize_frame
     with using(body.context.locale):
+        if body.flexible_dialogue:
+            owner = copy.copy(owner)
+            owner.flexible_dialogue = True
         frame=await _resolve(owner,body,scope)
         localize_frame(frame,body)
         frame.memory_delta=delta(body,frame)

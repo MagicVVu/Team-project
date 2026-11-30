@@ -11,15 +11,32 @@ class RunRequest(P85Request):
     remaining_seconds: float = Field(default=58, gt=0, le=58)
 
 
+class WorkStep(Model):
+    parts: list[str] = Field(min_length=1, max_length=8)
+
+
+class WorkProposal(Model):
+    steps: list[WorkStep] = Field(min_length=2, max_length=50)
+
+
 class Decision(Model):
-    action: Literal["resolve", "finish", "ask"]
+    action: Literal["resolve", "finish", "ask", "decompose", "work_control"]
     plan: P85Plan | None = None
     expression: Expression | None = None
     clarification: Literal["intent", "object", "quantity", "unit", "date", "location", "priority"] | None = None
     finish_after_resolve: bool = False
+    work_plan: WorkProposal | None = None
+    template: str | None = Field(default=None, max_length=4000)
+    work_control: Literal['skip', 'stop'] | None = None
 
     @model_validator(mode="after")
     def shape(self):
+        if (self.action == 'work_control') != (self.work_control is not None):
+            raise ValueError('Only work_control accepts a control intent')
+        if (self.action == 'decompose') != (self.work_plan is not None):
+            raise ValueError('Only decompose accepts a work plan')
+        if self.template is not None and self.action != 'finish':
+            raise ValueError('Only finish accepts a template')
         if (self.action == "resolve") != (self.plan is not None):
             raise ValueError("Only resolve accepts plan")
         if (self.action == "ask") != (self.clarification is not None):
@@ -33,7 +50,7 @@ class Decision(Model):
 
 class Step(Model):
     step: int = Field(ge=1)
-    action: Literal["resolve", "finish", "ask", "model_error", "jev"]
+    action: Literal["resolve", "finish", "ask", "decompose", "work_control", "model_error", "jev"]
     model_call: bool
     plan_sha256: str | None = None
     error_code: str | None = None
@@ -41,6 +58,7 @@ class Step(Model):
 
 
 class RunResponse(Model):
+    metrics: dict[str, int] = Field(default_factory=dict)
     locale: Literal["zh-CN", "en"] = "zh-CN"
     protocol_version: Literal["inventory-autonomous-1"] = PROTOCOL
     request_id: str
@@ -60,6 +78,8 @@ class RunResponse(Model):
     tool_reads: int = Field(ge=0, strict=True)
     elapsed_ms: float = Field(ge=0)
     fallback_used: bool = False
+    work_plan_proposal: WorkProposal | None = None
+    work_plan_intent: Literal['skip', 'stop'] | None = None
     error_code: str | None = None
     trace: list[Step] = Field(default_factory=list)
     inventory_writes: Literal[False] = False

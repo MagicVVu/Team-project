@@ -34,7 +34,16 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
     var submitting by remember(cloud.scopeKey) { mutableStateOf(false) }
     var localError by remember { mutableStateOf("") }
     var confirmId by rememberSaveable { mutableStateOf<String?>(null) }
+    var submittingConfirmation by remember { mutableStateOf(false) }
     LaunchedEffect(cloud.scopeKey) { assistant.bind(); assistant.launch { connectAndRecover() } }
+    LaunchedEffect(assistant.workPlan, assistant.busy) {
+        val plan = JSONObject(assistant.workPlan)
+        val current = plan.optJSONArray("steps")?.objects()?.firstOrNull { it.optString("id") == plan.optString("current_step_id") }
+        if (!assistant.busy && assistant.error.isBlank() && plan.optString("status") == "active" &&
+            current?.optString("status") == "queued" && plan.optJSONObject("pending_control") == null) {
+            assistant.launch { workPlanAction() }
+        }
+    }
     fun send(text: String) {
         if (text.isBlank() || assistant.busy || submitting || cloud.expired) return
         val active = assistant.activeEntry?.takeIf { !assistant.conversationEnabled && it.state == AssistantStatus.CLARIFICATION }
@@ -103,6 +112,7 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
                     }
                 }
                 if (hasContext) item(key = "ai-context") { AssistantChatContext(cloud) }
+                if (JSONObject(assistant.workPlan).has("id")) item(key = "work-plan") { WorkPlanCard(assistant) }
                 if (assistant.historyCursor.isNotBlank()) item {
                     TextButton(onClick = { assistant.launch { loadEarlierConversation() } }, enabled = !assistant.busy) {
                         Text(strings.tr("加载更早对话", "Load earlier messages"))
@@ -117,8 +127,15 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
                     })
                 }
                 items(assistant.visibleEntries, key = { it.requestId }) { entry ->
-                    AssistantTaskCard(entry, cloud, assistant.busy || cloud.expired, navigate = navigate,
-                        confirm = { assistant.launch { validateDraft(entry.requestId); if (assistant.error.isBlank()) confirmId = entry.requestId } })
+                    AssistantTaskCard(entry, cloud, assistant.busy || submittingConfirmation || cloud.expired, navigate = navigate, assistantStore = assistant,
+                        confirm = {
+                            if (!submittingConfirmation) {
+                                if (JSONObject(assistant.capabilities).optBoolean("assistant_inline_confirmation")) {
+                                    submittingConfirmation = true
+                                    assistant.launch { try { confirm(entry.requestId) } finally { submittingConfirmation = false } }
+                                } else assistant.launch { validateDraft(entry.requestId); if (assistant.error.isBlank()) confirmId = entry.requestId }
+                            }
+                        })
                 }
             }
             if (assistant.busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(strings.system(assistant.phase), style = MaterialTheme.typography.bodySmall) }
@@ -189,9 +206,9 @@ private val fieldLabels = mapOf("name" to "物品名称", "quantity" to "数量"
 
 @Composable
 internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disabled: Boolean, confirm: () -> Unit,
-    navigate: ((String) -> Unit)? = null) {
+    navigate: ((String) -> Unit)? = null, assistantStore: AssistantStore = cloud.assistant) {
     val strings = rememberUiStrings()
-    val assistant = cloud.assistant
+    val assistant = assistantStore
     val id = entry.requestId
     val historical = entry.historical || (entry.taskId.isNotBlank() && assistant.entries.lastOrNull { it.taskId == entry.taskId && !it.historical }?.requestId != id)
     var details by rememberSaveable(id) { mutableStateOf(false) }
@@ -202,6 +219,14 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
     var eventTarget by rememberSaveable { mutableStateOf<String?>(null) }
     var purchaseTarget by rememberSaveable(cloud.scopeKey) { mutableStateOf<String?>(null) }
     val structuredResults = entry.structuredResults
+    val inlineConfirm = JSONObject(assistant.capabilities).optBoolean("assistant_inline_confirmation")
+    LaunchedEffect(id, entry.taskRevision, entry.draftRevision, entry.edits, assistant.busy) {
+        if (inlineConfirm && !historical && entry.state == AssistantStatus.PENDING && entry.checkedPreview.isBlank() &&
+            !assistant.hasConfirmation(entry) && !assistant.busy && assistant.error.isBlank()) {
+            kotlinx.coroutines.delay(300)
+            assistant.launch { validateDraft(id) }
+        }
+    }
     Column(Modifier.fillMaxWidth().testTag("ai-task-$id"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AssistantMessageBubble(JSONObject(entry.requestBody).getString("text"), fromUser = true)
         val reply = entry.reply
@@ -259,6 +284,11 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
             if (!historical && entry.draftId.isNotBlank()) {
                 val command = entry.command
                 Text("${strings.label(actionLabel(entry.action))}：${command.stringOrEmpty("name")}", fontWeight = FontWeight.SemiBold)
+                if (entry.action in setOf("ADD", "PLAN_ADD")) Text("${entry.edits["quantity"] ?: command.stringOrEmpty("quantity")} ${strings.unit(entry.edits["unit"] ?: command.stringOrEmpty("unit"))}")
+                if (entry.action == "ADD" && entry.checkedPreview.isNotBlank()) {
+                    val count = JSONObject(entry.checkedPreview).optInt("created_count", 0)
+                    if (count > 0) Text(strings.tr("确认后新增 $count 件独立物品。", "Confirmation will create $count individual item(s)."), style = MaterialTheme.typography.bodySmall)
+                }
                 val before = entry.preview.optJSONObject("before")
                 val after = entry.preview.optJSONObject("after")
                 if (before != null || after != null) Text(strings.get(R.string.ui__not_an_execution_result, if (entry.checkedPreview.isNotBlank()) strings.tr("已校验的预览", "Validated preview") else strings.tr("生成时的预览", "Original preview")) +
@@ -292,9 +322,12 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
                             modifier = Modifier.fillMaxWidth().testTag("ai-edit-$field-$id"))
                     }
                     Row {
-                        Button(onClick = confirm, enabled = !disabled && JSONObject(assistant.capabilities).optJSONObject("actions")?.optBoolean(entry.action) == true,
-                            modifier = Modifier.testTag("ai-confirm-$id")) { Text(strings.get(R.string.ui_review_and_confirm)) }
+                        Button(onClick = confirm, enabled = !disabled && (!inlineConfirm || entry.checkedPreview.isNotBlank()) && JSONObject(assistant.capabilities).optJSONObject("actions")?.optBoolean(entry.action) == true,
+                            modifier = Modifier.testTag("ai-confirm-$id")) { Text(if (inlineConfirm) strings.tr("确认此项", "Confirm this item") else strings.get(R.string.ui_review_and_confirm)) }
                         TextButton(onClick = { assistant.launch { cancel(id) } }, enabled = !disabled, modifier = Modifier.testTag("ai-cancel-$id")) { Text(strings.get(R.string.ui_cancel_draft)) }
+                    }
+                    if (inlineConfirm && entry.checkedPreview.isBlank()) TextButton(onClick = { assistant.launch { validateDraft(id) } }, enabled = !disabled) {
+                        Text(strings.tr("重新核对完整预览", "Check the full preview"))
                     }
                 } else if (entry.state == AssistantStatus.UNSUPPORTED && entry.commitBody.isBlank()) {
                     Text(strings.get(R.string.ui_draft_quantity____location, command.stringOrEmpty("quantity"), strings.unit(command.stringOrEmpty("unit"), command.stringOrEmpty("quantity")), command.stringOrEmpty("location").ifBlank { command.stringOrEmpty("to_location") }))
