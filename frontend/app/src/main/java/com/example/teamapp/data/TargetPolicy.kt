@@ -19,8 +19,8 @@ object TargetPolicy {
         }
         return normalized
     }
-    fun health(expectedIsolated: Boolean, service: String, version: String, isolated: Boolean) {
-        require(service == "magicvvu-backend" && version == "0.9.0") { "后端版本尚不支持本候选执行协议，写入已停用" }
+    fun health(expectedIsolated: Boolean, service: String, isolated: Boolean) {
+        require(service == "magicvvu-backend") { "服务器身份校验失败，请核对服务地址" }
         require(isolated == expectedIsolated) { if (expectedIsolated) "显式隔离测试只能连接已验证的隔离服务" else "当前构建配置为共享云端，请勿连接隔离测试服务" }
     }
     fun capabilities(protocol: String, owner: String) {
