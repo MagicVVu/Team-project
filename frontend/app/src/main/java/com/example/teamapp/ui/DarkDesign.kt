@@ -209,17 +209,17 @@ internal fun ModeNotice(text: String) {
     }
 }
 
-/** Native item illustrations avoid missing emoji glyphs on MuMu's Android font. */
 @Composable
 private fun DarkStockIcon(item: StockItem, modifier: Modifier) {
-    if (item.image.isNotBlank()) {
-        StockItemImage(item, modifier) { DarkStockIcon(item.copy(image = ""), Modifier.fillMaxSize()) }
-        return
-    }
+    StockItemImage(item, modifier) { artwork -> DarkFallbackIcon(item, artwork) }
+}
+
+@Composable
+private fun DarkFallbackIcon(item: StockItem, modifier: Modifier) {
     val kind = when {
         item.name.contains("奶") || item.name.contains("饮") -> "milk"
         item.name.contains("面包") -> "bread"
-        item.category == "日用品" -> "soap"
+        item.name.endsWith("瓶") -> "soap"
         item.name.contains("蛋") -> "egg"
         item.name.contains("苹果") -> "apple"
         else -> "box"

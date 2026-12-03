@@ -175,6 +175,9 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
     var purchasing by remember { mutableStateOf<CloudShoppingItem?>(null) }
     var removing by remember { mutableStateOf<CloudShoppingItem?>(null) }
     val entries = cloud.shopping.filter { it.purchased == history }
+    val lowStock = if (history) emptyList() else store.items.filter {
+        it.activeBatch && InventoryContract.category(it.category) != "medicine" && it.status(store.reminderDays).low
+    }
     ShoppingPaperList(paperItems = if (history) 0 else maxOf(1, entries.size) + 2) {
         item(key = "shopping-toolbar") {
             Column(Modifier.padding(bottom = if (history) 12.dp else 20.dp)) {
@@ -183,8 +186,7 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
                     FilterChip(history, { history = true }, label = { Text(strings.get(R.string.ui_purchase_history)) })
                     TextButton(onClick = { adding = true }, enabled = !cloud.busy && !cloud.expired) { Text(strings.get(R.string.ui_add_purchase)) }
                 }
-                Text(strings.get(R.string.ui_shared_shopping_list___item_s, entries.size), fontWeight = FontWeight.Bold)
-                Text(strings.get(R.string.ui_each_purchase_creates_a_separate_inventory), style = MaterialTheme.typography.bodySmall)
+                if (history) Text(strings.itemCount(entries.size), style = MaterialTheme.typography.bodySmall)
                 if (!history && (cloud.v15.flags.procurement || cloud.assistant.purchaseEntries.isNotEmpty()))
                     TextButton(onClick = { action("", "采购建议") }, modifier = Modifier.testTag("v15-open-purchase-suggestions")) {
                         Text(strings.tr("查看采购建议", "Review purchase suggestions"))
@@ -210,11 +212,6 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
                         Text(entry.name, style = MaterialTheme.typography.titleMedium)
                     }
                     Text("${entry.quantity.display()} ${entry.unit}")
-                    Text(when {
-                        entry.sourceProductId.isNotBlank() -> strings.tr("来源：已确认的商品采购建议", "Source: confirmed product recommendation")
-                        entry.sourceId.isBlank() -> strings.tr("来源：尚未关联库存记录", "Source: no linked stock record")
-                        else -> strings.tr("关联批次：", "Linked batch: ") + entry.sourceId
-                    }, style = MaterialTheme.typography.bodySmall)
                     Text(if (entry.purchased) strings.get(R.string.ui_recorded_the_purchase, if (entry.purchasedBy == cloud.account?.userId) strings.get(R.string.ui_me_actor) else strings.get(R.string.ui_household_member)) else strings.get(R.string.ui_added_by, if (entry.addedBy == cloud.account?.userId) strings.get(R.string.ui_me_actor) else strings.get(R.string.ui_household_member)), style = MaterialTheme.typography.bodySmall)
                     if (!entry.purchased) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(enabled = !cloud.busy && !cloud.expired, onClick = { purchasing = entry }) { Text(strings.get(R.string.ui_receive)) }
@@ -228,13 +225,13 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
         }
         if (!history) {
             item(key = "shopping-paper-foot") { ShoppingPaperEnd() }
-            item {
-                Column(Modifier.padding(vertical = 12.dp)) {
-                    Text(strings.tr("按最低库存差值补货", "Restock from minimum-stock shortfall"), fontWeight = FontWeight.Bold)
-                    Text(strings.tr("这是登记阈值差值，不是本次 AI 计算建议；确认时请核对已有待购。", "These are registered threshold differences, not AI calculations. Review pending purchases before confirming."), style = MaterialTheme.typography.bodySmall)
+            if (lowStock.isNotEmpty()) {
+                item(key = "shopping-low-stock-heading") {
+                    Text(strings.tr("低库存补货", "Low-stock restock"), Modifier.padding(vertical = 12.dp),
+                        fontWeight = FontWeight.Bold)
                 }
             }
-            items(store.items.filter { it.activeBatch && InventoryContract.category(it.category) != "medicine" && it.status(store.reminderDays).low }, key = { "recommend-${it.id}" }) { item ->
+            items(lowStock, key = { "recommend-${it.id}" }) { item ->
                 OutlinedButton(onClick = { action(item.id, "加入采购清单") }, enabled = !cloud.busy) {
                     Text(strings.get(R.string.ui___suggested_restock, item.name, (item.minimum - item.quantity).display(), item.unit))
                 }
@@ -266,22 +263,26 @@ private fun CloudShoppingEditor(store: InventoryStore, item: CloudShoppingItem?,
         store.cloud.v15.flags.procurement
     AlertDialog(onDismissRequest = { if (!store.cloud.busy) close() }, title = { Text(if (item == null) strings.get(R.string.ui_add_purchase) else strings.get(R.string.ui_edit_purchase)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (item == null) ContractChoice(strings.tr("采购来源", "Purchase source"),
-                listOf(Triple("", "新物品暂无关联", "New item, no batch link")) + store.items.filter { it.activeBatch }.map { Triple(it.id, "${it.name} · ${it.location} · ${it.id.take(8)}", "${it.name} · ${it.location} · ${it.id.take(8)}") }, sourceId) { selected ->
-                sourceId = selected
-                store.items.firstOrNull { it.id == selected }?.let { linked -> name = linked.name; unit = linked.unit }
+            if (item == null) {
+                val options = stockSelectionOptions(store.items.filter { it.activeBatch }, strings)
+                ContractChoice(strings.tr("采购来源", "Purchase source"),
+                    listOf(Triple("", "新物品", "New item")) + options.map { (id, label) -> Triple(id, label, label) },
+                    sourceId) { selected ->
+                    sourceId = selected
+                    store.items.firstOrNull { it.id == selected }?.let { linked -> name = linked.name; unit = linked.unit }
+                }
             } else if (canLink) {
                 val candidates = store.items.filter { batch ->
                     batch.lifecycleStatus in setOf("ACTIVE", "FINISHED") && batch.name == name.trim() &&
                         InventoryContract.unit(batch.unit) == InventoryContract.unit(unit)
                 }
                 ContractChoice(strings.tr("核对待购来源", "Review the purchase source"),
-                    listOf(Triple("", "暂不关联", "Keep unlinked")) + candidates.map {
-                        Triple(it.id, "${it.name} · ${it.location} · ${it.id.take(8)}", "${it.name} · ${it.location} · ${it.id.take(8)}")
+                    listOf(Triple("", "暂不关联", "Keep unlinked")) + stockSelectionOptions(candidates, strings).map { (id, label) ->
+                        Triple(id, label, label)
                     }, sourceId) { sourceId = it }
                 if (candidates.isEmpty()) Text(strings.tr("未找到名称和单位一致的库存记录。", "No same-name stock record with a matching unit was found."),
                     style = MaterialTheme.typography.bodySmall)
-            } else Text(strings.tr("保留当前采购来源关联。", "Keep the current purchase source."), style = MaterialTheme.typography.bodySmall)
+            }
             Field(strings.get(R.string.ui_item_name_2), name, { name = it }); Field(strings.get(R.string.ui_planned_quantity), quantity, { quantity = it }, numeric = true); Field(strings.get(R.string.ui_unit), unit, { unit = it }); MotionErrorText(error)
         } }, dismissButton = { TextButton(onClick = close, enabled = !store.cloud.busy) { Text(strings.get(R.string.ui_cancel)) } },
         confirmButton = { TextButton(enabled = !store.cloud.busy, onClick = {

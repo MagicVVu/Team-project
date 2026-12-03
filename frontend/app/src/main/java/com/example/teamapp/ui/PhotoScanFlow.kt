@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.teamapp.R
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.i18n.rememberUiStrings
 import kotlinx.coroutines.CancellationException
@@ -310,7 +311,7 @@ private fun PhotoReviewEditor(store: InventoryStore, result: PhotoRecognitionRes
             if (result.originalUri.isNotBlank() && !result.cutout) Text(strings.tr("已保留原照片", "Original photo preserved"), fontSize = 11.sp, color = scheme.onSurfaceVariant)
             OutlinedTextField(name, { name = it; error = "" }, label = { Text(strings.tr("物品名称", "Item name")) }, singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("photo-name"), enabled = !saving, textStyle = MaterialTheme.typography.titleLarge)
-            Field(strings.tr("规格（如500g/盒）", "Specification (e.g. 500g/box)"), specification, { specification = it }, enabled = !saving)
+            Field(strings.get(R.string.ui_optional_specification), specification, { specification = it }, enabled = !saving)
             Surface(shape = RoundedCornerShape(18.dp), color = scheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -320,7 +321,7 @@ private fun PhotoReviewEditor(store: InventoryStore, result: PhotoRecognitionRes
 
                     }
                     PhotoReviewChoice(strings.tr("分类", "Category"), listOf("食品", "日用品", "药品", "其他"), category, translateOptions = true, enabled = !saving) { category = it }
-                    PhotoReviewChoice(strings.tr("存放位置", "Location"), store.locations, location, enabled = !saving) { location = it }
+                    StorageLocationChoice(store, location, enabled = !saving) { location = it }
                     TextButton(onClick = onDate, enabled = !saving, modifier = Modifier.fillMaxWidth().testTag("photo-expiry")) {
                         Text(if(expiry.isBlank()) strings.tr("有效期未填写 · 补拍 / 填写日期 ›", "No expiry date · Photograph / enter date ›") else strings.tr("有效期  ", "Expiry  ") + expiry + "  ›",
                             color = if(expiry.isBlank()) scheme.tertiary else scheme.onSurface, fontSize = 13.sp)
@@ -364,14 +365,14 @@ private fun PhotoReviewEditor(store: InventoryStore, result: PhotoRecognitionRes
                         amount == null -> strings.tr("请核对数量，需要有效正数", "Review the quantity; enter a positive number")
                         !InventoryContract.validReceipt(quantity, unit) -> strings.tr("件数须为1–10000的整数", "Use 1–10,000 whole items")
                         specification.length > 200 -> strings.tr("规格最多200字", "Specification: up to 200 characters")
-                        location.isBlank() -> strings.tr("请选择存放位置", "Choose a location")
+                        location.isBlank() -> strings.tr("请选择或输入存放位置", "Select or enter a location")
                         min == null -> strings.tr("请核对最低库存", "Review minimum stock")
                         expiry.isNotBlank() && runCatching { LocalDate.parse(expiry) }.isFailure -> strings.tr("请核对有效期", "Review the expiry date")
                         else -> ""
                     }
                     if(error.isEmpty()) {
                         val item = StockItem(id = id, name = name.trim(), quantity = amount!!.toDouble(), unit = InventoryContract.unit(unit)!!,
-                            category = category, location = location, minimum = min!!.toDouble(), expiry = expiry, image = result.displayUri, quantityExact = quantity.trim(), specification = specification.trim(),
+                            category = category, location = location.trim(), minimum = min!!.toDouble(), expiry = expiry, image = result.displayUri, quantityExact = quantity.trim(), specification = specification.trim(),
                             purchasedAt = LocalDate.now().toString())
                         if (store.cloud.signedIn) {
                             saving = true; error = ""

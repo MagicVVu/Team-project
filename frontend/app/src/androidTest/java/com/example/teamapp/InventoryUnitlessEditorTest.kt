@@ -60,4 +60,22 @@ class InventoryUnitlessEditorTest {
         Assert.assertEquals(1, store.items.size)
         Assert.assertEquals("500克", store.items.single().specification)
     }
+
+    @Test fun optionalSpecificationAndCustomLocationAreSaved() {
+        val store = InventoryStore(context)
+        show(store, draft = VoiceDraft("牙刷", "1", "件", "冰箱"))
+        compose.onNodeWithText("规格（选填，如 500g/盒）").assertExists()
+        compose.onNode(hasText("存放位置", substring = true) and hasClickAction()).performScrollTo().performClick()
+        compose.onNodeWithText("阳台").assertIsDisplayed()
+        compose.onNodeWithText("自定义位置").performClick()
+        compose.onNodeWithText("使用此位置").assertIsNotEnabled()
+        compose.onNodeWithTag("custom-storage-location").performTextInput("  书房抽屉  ")
+        compose.onNodeWithText("使用此位置").performClick()
+        compose.onNode(hasText("书房抽屉", substring = true) and hasClickAction()).assertExists()
+        compose.onNodeWithTag("inventory-editor-confirm").performScrollTo().performClick()
+        compose.waitUntil(5_000) { store.items.isNotEmpty() }
+        val saved = InventoryStore(context).items.single()
+        Assert.assertEquals("书房抽屉", saved.location)
+        Assert.assertEquals("", saved.specification)
+    }
 }

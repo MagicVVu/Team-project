@@ -139,7 +139,11 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
                 }
             }
             if (assistant.busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(strings.system(assistant.phase), style = MaterialTheme.typography.bodySmall) }
-            if (assistant.error.isNotBlank() || localError.isNotBlank()) Text(strings.system(localError.ifBlank { assistant.error }), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            if (assistant.error.isNotBlank() || localError.isNotBlank()) {
+                val message = ChatMessages.displayText(strings.system(localError.ifBlank { assistant.error }))
+                Text(message.ifBlank { strings.get(R.string.ui_review_the_current_task_before_continuing) },
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
         }
         AssistantComposer(input, onValueChange = {
             if (it.text != input.text) draftRevision++
@@ -175,7 +179,7 @@ private fun AssistantChatContext(cloud: CloudStore) {
     val assistant = cloud.assistant
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         assistant.activeEntry?.let { Text(strings.get(R.string.ui_current_task, JSONObject(it.requestBody).optString("text").take(50)), style = MaterialTheme.typography.labelMedium) }
-        assistant.activeEntry?.takeIf { it.draftId.isNotBlank() }?.let { active ->
+        assistant.activeEntry?.takeIf { it.draftId.isNotBlank() && it.state != AssistantStatus.ANSWERED }?.let { active ->
             Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().testTag("ai-active-draft")) {
                 Column(Modifier.padding(12.dp)) {
                     Text(strings.tr("当前草稿 · ", "Current draft · ") + strings.label(active.state.label), fontWeight = FontWeight.SemiBold)
@@ -187,13 +191,15 @@ private fun AssistantChatContext(cloud: CloudStore) {
             }
         }
         if (assistant.referenceLabel.isNotBlank()) {
-            Text(strings.system(assistant.referenceLabel), style = MaterialTheme.typography.bodySmall)
+            ChatMessages.displayText(strings.system(assistant.referenceLabel)).takeIf(String::isNotBlank)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall)
+            }
             val active = assistant.activeEntry
             val batchId = active?.command?.stringOrEmpty("batch_id").orEmpty().ifBlank {
                 active?.conversationBody?.takeIf { it.isNotBlank() }?.let { JSONObject(it).stringOrEmpty("batch_id") }.orEmpty()
             }.ifBlank { active?.result?.optJSONArray("facts")?.objects()?.singleOrNull()?.stringOrEmpty("id").orEmpty() }
             cloud.items.firstOrNull { it.id == batchId }?.let { batch ->
-                Text(strings.tr("当前对象（本机缓存）：", "Current batch (cached): ") + "${batch.name} · ${batch.location} · ${batch.id.take(8)} · v${batch.version}", style = MaterialTheme.typography.labelSmall)
+                Text(strings.tr("当前物品：", "Current item: ") + batch.locationAndDates(strings), style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -211,7 +217,6 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
     val assistant = assistantStore
     val id = entry.requestId
     val historical = entry.historical || (entry.taskId.isNotBlank() && assistant.entries.lastOrNull { it.taskId == entry.taskId && !it.historical }?.requestId != id)
-    var details by rememberSaveable(id) { mutableStateOf(false) }
     var answers by rememberSaveable(id, entry.taskRevision) { mutableStateOf("") }
     var selectedField by rememberSaveable(id, entry.taskRevision) { mutableStateOf("") }
     var factsTarget by rememberSaveable(cloud.scopeKey) { mutableStateOf<String?>(null) }
@@ -229,7 +234,7 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
     }
     Column(Modifier.fillMaxWidth().testTag("ai-task-$id"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AssistantMessageBubble(JSONObject(entry.requestBody).getString("text"), fromUser = true)
-        val reply = entry.reply
+        val reply = ChatMessages.displayText(entry.reply)
         if (reply.isNotBlank() && structuredResults.none { it.optJSONObject("inventory_summary") != null }) {
             val caption = if (entry.state in setOf(AssistantStatus.COMMITTED, AssistantStatus.CANCELLED))
                 strings.get(R.string.ui_ai_reply_when_generated__history) else null
@@ -240,7 +245,8 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
                 Text(strings.label(entry.state.label), color = if (entry.state == AssistantStatus.COMMITTED) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("ai-state-$id"))
             }
-            if (details && entry.dialogueNotice.isNotBlank()) Text(ConversationFeedback.dialogue(entry.conversationResponse, strings.language),
+            val dialogueNotice = ConversationFeedback.dialogue(entry.conversationResponse, strings.language)
+            if (dialogueNotice.isNotBlank()) Text(dialogueNotice,
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("ai-dialogue-$id"))
             structuredResults.forEach { result ->
                 AgentResultCards(result, facts = { batch, section -> factsTarget = batch; factsSection = section }, events = { eventTarget = it },
@@ -253,13 +259,17 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
             val recoveryNotice = if (entry.recoveryNotice.isBlank()) "" else JSONObject(entry.conversationRecovery).let {
                 ConversationFeedback.recovery(it.stringOrEmpty("phase"), it.stringOrEmpty("recovery_hint"), strings.language)
             }
-            listOf(entry.notice, recoveryNotice).filter { it.isNotBlank() }.distinct().forEach {
-                Text(strings.system(it), style = MaterialTheme.typography.bodySmall)
+            listOf(entry.notice, recoveryNotice).map { ChatMessages.displayText(strings.system(it)) }.filter(String::isNotBlank).distinct().forEach {
+                Text(it, style = MaterialTheme.typography.bodySmall)
             }
             if (entry.state == AssistantStatus.CANCELLED && entry.referenceClearBody.isNotBlank() && !entry.referenceCleared) {
                 TextButton(onClick = { assistant.launch { cancel(id) } }, enabled = !disabled) { Text(strings.tr("核实会话解绑", "Recover conversation reset")) }
             }
-            if (entry.errorCode.isNotBlank() && !entry.notice.contains(entry.errorCode)) Text(ChatMessages.reason(entry.errorCode, entry.notice.ifBlank { strings.get(R.string.ui_review_the_current_task_before_continuing) }, strings.language), style = MaterialTheme.typography.bodySmall)
+            if (entry.errorCode.isNotBlank() && !entry.notice.contains(entry.errorCode)) {
+                val fallback = ChatMessages.displayText(entry.notice)
+                    .ifBlank { strings.get(R.string.ui_review_the_current_task_before_continuing) }
+                Text(ChatMessages.reason(entry.errorCode, fallback, strings.language), style = MaterialTheme.typography.bodySmall)
+            }
             if (!historical && entry.state == AssistantStatus.CLARIFICATION) {
                 Text(if (entry.clarificationExpired) strings.tr("候选已过期，请恢复任务或重新查询。", "Candidates expired. Recover the task or query again.")
                     else strings.tr("请从本次候选中选择；旧消息里的选择不再生效。", "Choose from the current candidates; older selections are inactive."), style = MaterialTheme.typography.bodySmall)
@@ -269,10 +279,7 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
                 if ("batch_id" in entry.allowedFields) entry.candidates.forEachIndexed { index, c ->
                     OutlinedButton(onClick = { assistant.launch { clarify(id, mapOf("batch_id" to c.batchId())) } }, enabled = !disabled && !entry.clarificationExpired,
                         modifier = Modifier.fillMaxWidth().testTag("ai-candidate-$id-$index")) {
-                        Column {
                         Text(strings.get(R.string.ui_______purchased___expires, index + 1, c.stringOrEmpty("name"), c.stringOrEmpty("quantity"), strings.unit(c.stringOrEmpty("unit"), c.stringOrEmpty("quantity")), c.stringOrEmpty("location").ifBlank { c.stringOrEmpty("storage_location") }, c.stringOrEmpty("purchased_at").ifBlank { strings.get(R.string.ui_unknown) }, c.stringOrEmpty("label_expiry").ifBlank { strings.get(R.string.ui_unknown) }))
-                        Text("v${c.stringOrEmpty("version")} · ${c.batchId().take(8)}", style = MaterialTheme.typography.labelSmall)
-                        }
                     }
                 }
                 entry.allowedFields.filter { it != "batch_id" && it in fieldLabels }.forEach { field ->
@@ -299,8 +306,7 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
                 if (entry.action == "DISCARD") Text(if (command.optString("discard_mode") == "all") strings.get(R.string.ui_discard_all___quantity_comes_from) else strings.get(R.string.ui_discard_an_amount_you_specify__this))
                 val target = cloud.items.firstOrNull { it.id == command.stringOrEmpty("batch_id") }
                 if (entry.action in listOf("MOVE", "CONSUME", "OPEN", "DISCARD") && entry.state in setOf(AssistantStatus.PENDING, AssistantStatus.CONFLICT)) {
-                    Text(strings.get(R.string.ui_batch___original_version, command.stringOrEmpty("batch_id").take(8), command.optInt("expected_version")), style = MaterialTheme.typography.bodySmall)
-                    if (target != null) Text(strings.get(R.string.ui_cached_____server_checks_on_submission, target.quantity.display(), strings.unit(target.unit), target.location))
+                    if (target != null) Text(target.locationAndDates(strings))
                     else Text(strings.get(R.string.ui_this_batch_is_not_synced__refresh))
                     if (entry.action == "MOVE") Text(strings.get(R.string.ui_from, target?.location ?: strings.tr("待核对", "Needs verification"), entry.edits["to_location"] ?: command.stringOrEmpty("to_location")))
                     if (entry.action == "CONSUME") {
@@ -312,8 +318,13 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
                     }
                 }
                 if (entry.action in setOf("OPEN", "DISCARD")) {
-                    before?.let { Text(strings.tr("原开封 / 生命周期：", "Before opened / lifecycle: ") + "${it.stringOrEmpty("opened_at")} · ${it.stringOrEmpty("status")}", style = MaterialTheme.typography.bodySmall) }
-                    after?.let { Text(strings.tr("预计开封 / 生命周期：", "Expected opened / lifecycle: ") + "${it.stringOrEmpty("opened_at")} · ${it.stringOrEmpty("status")}", style = MaterialTheme.typography.bodySmall) }
+                    listOf(strings.tr("操作前", "Before") to before, strings.tr("确认后", "After confirmation") to after).forEach { (label, facts) ->
+                        if (facts != null) {
+                            val opened = facts.stringOrEmpty("opened_at").ifBlank { strings.get(R.string.ui_not_set) }
+                            Text("$label · " + strings.tr("开封日期 $opened", "Opened on $opened") + " · " +
+                                strings.stockLifecycle(facts.stringOrEmpty("status")), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                 }
                 if (entry.state == AssistantStatus.PENDING && !assistant.hasConfirmation(entry)) {
                     entry.editableFields.forEach { field ->
@@ -343,7 +354,6 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
                 val result = receipt.getJSONObject("result")
                 val resource = result.optJSONObject("inventory_item") ?: result.optJSONObject("shopping_item")
                 resource?.let { Text("${it.stringOrEmpty("name")} · ${it.stringOrEmpty("quantity")} ${strings.unit(it.stringOrEmpty("unit"), it.stringOrEmpty("quantity"))} ${it.stringOrEmpty("storage_location")}") }
-                Text(strings.get(R.string.ui_receipt, receipt.getString("operation_id"), receipt.getString("committed_at")), style = MaterialTheme.typography.labelSmall)
             }
             if (!historical && entry.state == AssistantStatus.CONFLICT) Text(strings.get(R.string.ui_inventory_or_draft_versions_changed__refresh))
             if (!historical && assistant.hasConfirmation(entry) && entry.commitBody.isBlank()) {
@@ -356,10 +366,6 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
                 if (entry.state == AssistantStatus.UNKNOWN && entry.clarificationBody.isNotBlank()) TextButton(onClick = { assistant.launch { retryClarification(id) } }, enabled = !disabled) { Text(strings.get(R.string.ui_recover_clarification)) }
                 if (entry.state == AssistantStatus.UNKNOWN && entry.cancelBody.isNotBlank()) TextButton(onClick = { assistant.launch { cancel(id) } }, enabled = !disabled) { Text(strings.get(R.string.ui_recover_cancellation)) }
             }
-            if (entry.taskId.isNotBlank() || entry.errorCode.isNotBlank()) {
-                TextButton(onClick = { details = !details }) { Text(if (details) strings.get(R.string.ui_hide_record_details) else strings.get(R.string.ui_record_details)) }
-                if (details) Text(strings.get(R.string.ui_task_revision___draft_revision, entry.taskId, entry.taskRevision, entry.draftRevision, entry.errorCode), style = MaterialTheme.typography.labelSmall)
-            }
         }
     }
     factsTarget?.let { target ->
@@ -371,7 +377,9 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
                     if (selected == null) {
                         Text(strings.tr("选择要核对的真实批次", "Select the actual batch to review"), Modifier.padding(18.dp))
                         Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp)) {
-                            cloud.items.forEach { item -> OutlinedButton(onClick = { factsTarget = item.id }, modifier = Modifier.fillMaxWidth()) { Text("${item.name} · ${item.location} · ${item.id.take(8)}") } }
+                            stockSelectionOptions(cloud.items, strings).forEach { (itemId, label) ->
+                                OutlinedButton(onClick = { factsTarget = itemId }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+                            }
                         }
                     } else PlanningFactsPanel(cloud, selected, factsSection)
                 }

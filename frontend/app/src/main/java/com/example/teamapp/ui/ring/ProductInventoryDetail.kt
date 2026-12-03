@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -25,9 +26,14 @@ internal fun ProductInventoryDetail(product: CloudProduct, cloudMode: Boolean = 
     LazyColumn(Modifier.fillMaxSize().testTag("product-inventory-detail"),
         contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text(product.name, style = MaterialTheme.typography.headlineSmall)
-            if (product.specification.isNotBlank()) Text(product.specification)
-            Text(s.label(product.category), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                RingItemIllustration(summary, Modifier.size(44.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(product.name, style = MaterialTheme.typography.headlineSmall)
+                    if (product.specification.isNotBlank()) Text(product.specification)
+                    Text(s.label(product.category), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             Text(summary.stockCountText, style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.primary)
             Text(if (s.english) "Each row is one item. Open, edit or use each item separately." else "每行代表一件物品，可分别编辑、开封或消耗。",

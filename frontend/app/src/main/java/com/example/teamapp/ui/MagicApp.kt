@@ -322,7 +322,6 @@ private fun Attention(store: InventoryStore, open: (StockItem) -> Unit) {
     val strings = rememberUiStrings()
     val rows = store.items.filter { val s = it.status(store.reminderDays); (s.low && store.notifications[0]) || (s.soon && store.notifications[1]) || (s.expired && store.notifications[2]) }.sortedBy { it.status(store.reminderDays).priority }
     LazyColumn(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text(strings.get(R.string.ui_in_app_alerts___these_switches_do), style = MaterialTheme.typography.bodySmall) }
         if (rows.isEmpty()) item { Empty(strings.get(R.string.ui_no_alerts_need_attention), strings.get(R.string.ui_manage_alert_types_in_me)) }
         items(rows, key = { it.id }) { item -> Column(Modifier.animateItem()) { StockRow(item, store.reminderDays) { open(item) }; Text(reasons(item, store.reminderDays, strings = strings), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp)) } }
     }

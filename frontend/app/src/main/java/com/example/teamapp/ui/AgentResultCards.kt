@@ -34,7 +34,7 @@ internal fun AgentResultCards(result: JSONObject, facts: (String, String) -> Uni
         "current_zero" -> s.tr("登记库存为零", "Recorded stock is zero")
         "no_recorded_consumption" -> s.tr("缺少已记录消费", "No recorded consumption")
         "needs_review", "insufficient_data", "unknown" -> s.tr("资料不足，需核对", "Insufficient data; review required")
-        else -> missing(value)
+        else -> missing("")
     }
     fun sectionFor(fields: List<String>): String {
         val names = fields.joinToString(" ").lowercase()
@@ -101,7 +101,6 @@ internal fun AgentResultCards(result: JSONObject, facts: (String, String) -> Uni
                 Text(s.tr("存放位置：", "Location: ") + missing(row.stringOrEmpty("location").ifBlank { row.stringOrEmpty("storage_location") }))
                 Text(s.tr("标示到期日：", "Label expiry: ") + missing(row.stringOrEmpty("label_expiry")))
                 Text(s.tr("开封日期：", "Opened: ") + missing(row.stringOrEmpty("opened_at")))
-                Text(s.tr("批次：", "Batch: ") + row.stringOrEmpty("id") + " · v" + row.stringOrEmpty("version"), style = MaterialTheme.typography.labelSmall)
             }
         }
         rows("product_planning").forEach { row ->
@@ -121,16 +120,10 @@ internal fun AgentResultCards(result: JSONObject, facts: (String, String) -> Uni
                 reasons(row)
                 product.optJSONArray("batches")?.objects()?.forEach { batch ->
                     HorizontalDivider()
-                    val batchState = when (batch.stringOrEmpty("status")) {
-                        "ACTIVE" -> s.tr("库存中", "Active stock")
-                        "FINISHED" -> s.tr("已用完", "Finished")
-                        "DISCARDED" -> s.tr("已丢弃", "Discarded")
-                        else -> missing(batch.stringOrEmpty("status"))
-                    }
+                    val batchState = s.stockLifecycle(batch.stringOrEmpty("status"))
                     Text("${missing(batch.stringOrEmpty("quantity"))} ${s.unit(batch.stringOrEmpty("unit"), batch.stringOrEmpty("quantity"))} · ${missing(batch.stringOrEmpty("location"))} · $batchState")
                     Text(s.tr("标示到期日：", "Label expiry: ") + missing(batch.stringOrEmpty("label_expiry")) +
                         if (batch.optBoolean("expired")) s.tr("（已过标示日期）", " (past label date)") else "")
-                    Text(s.tr("批次：", "Batch: ") + batch.stringOrEmpty("batch_id") + " · v" + batch.stringOrEmpty("version"), style = MaterialTheme.typography.labelSmall)
                     TextButton(onClick = { facts(batch.stringOrEmpty("batch_id"), "coverage") }) { Text(s.tr("核对这批资料", "Review batch facts")) }
                 }
             }
@@ -191,7 +184,13 @@ internal fun AgentResultCards(result: JSONObject, facts: (String, String) -> Uni
             TextButton(onClick = { facts("", "preferences") }) { Text(s.tr("核对补货偏好", "Review restock preferences")) }
         } }
         rows("risks").forEach { row -> AlignmentCard(s.tr("风险资料 · ", "Risk facts · ") + row.stringOrEmpty("name")) {
-            Text(if (row.optString("level") == "unknown") s.tr("未知，不能判断为安全", "Unknown; not a safety assurance") else row.stringOrEmpty("level"))
+            Text(when (row.optString("level")) {
+                "red" -> s.tr("需优先处理", "Needs priority attention")
+                "orange" -> s.tr("需核对条件", "Check storage or opening conditions")
+                "yellow" -> s.tr("日期临近", "Recorded date approaching")
+                "green" -> s.tr("当前记录未触发提醒", "No alert from the recorded information")
+                else -> s.tr("未知，不能判断为安全", "Unknown; not a safety assurance")
+            })
             Text(if (row.optBoolean("attention")) s.tr("需要关注", "Needs attention") else s.tr("未触发当前规则的关注标记，不表示安全", "No attention flag under current rules; this does not establish safety"))
             Text(if (!s.english) row.stringOrEmpty("recommended_action") else if (row.optBoolean("excluded")) "This item is no longer active; it is excluded from current-stock attention checks." else when(row.optString("level")) {
                 "red" -> "Stop using it and check the package label. Follow applicable instructions; ask a pharmacist about medicines."
@@ -202,9 +201,15 @@ internal fun AgentResultCards(result: JSONObject, facts: (String, String) -> Uni
             }); reasons(row)
             row.optJSONArray("evidence")?.objects()?.forEach { evidence ->
                 Text(if (s.english) alignmentReason(evidence.stringOrEmpty("reason_code"), true) else evidence.stringOrEmpty("explanation"), style = MaterialTheme.typography.bodySmall)
-                evidence.optJSONObject("source")?.let { Text(it.stringOrEmpty("ref"), style = MaterialTheme.typography.labelSmall) }
+                evidence.optJSONObject("source")?.stringOrEmpty("title")?.takeIf(String::isNotBlank)?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall)
+                }
             }
-            row.optJSONArray("missing_information")?.let { Text(s.tr("缺少资料：", "Missing facts: ") + it.toString(), style = MaterialTheme.typography.bodySmall) }
+            val missingFacts = row.optJSONArray("missing_information")?.let { entries ->
+                (0 until entries.length()).mapNotNull { entries.opt(it) as? String }
+            }.orEmpty().map { alignmentReason(it, s.english) }.filter(String::isNotBlank).distinct()
+            if (missingFacts.isNotEmpty()) Text(s.tr("缺少资料：", "Missing facts: ") +
+                missingFacts.joinToString(s.tr("、", ", ")), style = MaterialTheme.typography.bodySmall)
             Text(if (row.optBoolean("source_human_reviewed")) s.tr("来源已人工审核；结论仍受事实与规则限制", "Sources reviewed; conclusions remain limited by facts and rules") else s.tr("当前缺少已审核来源，不能给出专业安全结论", "Reviewed sources are unavailable; no professional safety conclusion"), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { facts(row.stringOrEmpty("batch_id"), "risk_facts") }) { Text(s.tr("补充这批的标签与储存资料", "Review this batch's label & storage")) }
         } }

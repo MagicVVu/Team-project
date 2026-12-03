@@ -14,25 +14,25 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import com.example.teamapp.data.StockItem
 import com.example.teamapp.ui.DesignGlyph
 import com.example.teamapp.ui.StockItemImage
-import androidx.compose.foundation.layout.fillMaxSize
+
+@Composable
+internal fun RingItemIllustration(item: StockItem, modifier: Modifier) {
+    StockItemImage(item, modifier) { artwork -> RingFallbackIllustration(item, artwork) }
+}
 
 /** Code-drawn illustrations share the existing app's cream, sage and peach palette. */
 @Composable
-internal fun RingItemIllustration(item: StockItem, modifier: Modifier) {
-    if (item.image.isNotBlank()) {
-        StockItemImage(item, modifier) { RingItemIllustration(item.copy(image = ""), Modifier.fillMaxSize()) }
-        return
-    }
+private fun RingFallbackIllustration(item: StockItem, modifier: Modifier) {
     val ink = Color(0xFF667F51)
     val kind = when {
         item.name.contains("奶") -> "milk"
         item.name.contains("面包") -> "bread"
-        item.name.contains("苹果") || item.name.contains("番茄") -> "apple"
+        item.name.contains("苹果") -> "apple"
         item.name.contains("香蕉") -> "banana"
         item.name.contains("蛋") -> "egg"
         item.name.contains("纸") -> "paper"
         item.name.contains("电池") -> "battery"
-        item.category == "日用品" -> "bottle"
+        item.name.endsWith("瓶") -> "bottle"
         else -> "box"
     }
     if (kind in listOf("milk", "bread", "apple", "box")) {

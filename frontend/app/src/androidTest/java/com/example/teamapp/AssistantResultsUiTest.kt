@@ -59,6 +59,29 @@ class AssistantResultsUiTest {
         compose.onNodeWithTag("ai-confirm-stop-reason").assertDoesNotExist()
     }
 
+    @Test fun replyAndFactsHideBackendIdentifiersAndAnsweredLabel() {
+        val f = ResultsFixture()
+        val batch = "c8379d6a-fd52-42bf-b622-dc8e50295642"
+        val task = "60018918-b5af-414f-851a-aed352fa1243"
+        val entry = AssistantEntry("visibility", JSONObject().put("text", "牛肉有哪些快过期了").toString(),
+            task = JSONObject().put("task_id", task).put("revision", 19).put("result", JSONObject().put("facts", JSONArray()
+                .put(JSONObject().put("id", batch).put("version", 83).put("name", "牛肉")
+                    .put("quantity", "1").put("unit", "件").put("location", "冰箱").put("label_expiry", "2026-11-10")))).toString(),
+            state = AssistantStatus.ANSWERED,
+            conversationReply = "已回答\n牛肉（批次 $batch）：标示到期日 2026-11-10。\ntask_id: $task")
+        compose.setContent { AppLanguageProvider("zh-CN") { TeamAppTheme(darkTheme = false) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                AssistantTaskCard(entry, f.cloud, false, {})
+            }
+        } } }
+        compose.onNodeWithText("牛肉：标示到期日 2026-11-10。").assertExists()
+        compose.onNodeWithText("存放位置：冰箱").assertExists()
+        compose.onAllNodesWithText("已回答", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText(batch, substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText(task, substring = true).assertCountEquals(0)
+        compose.onNodeWithTag("ai-state-visibility").assertDoesNotExist()
+    }
+
     @Test fun productUnknownsAndMissingPendingSourcesRemainUnknown() {
         var selected = ""
         compose.setContent { AppLanguageProvider("zh-CN") { TeamAppTheme(darkTheme = false) { Surface {

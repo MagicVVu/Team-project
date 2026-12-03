@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.teamapp.R
+import com.example.teamapp.data.StockItem
 import com.example.teamapp.ui.i18n.UiStrings
 import com.example.teamapp.ui.i18n.rememberUiStrings
 
@@ -30,6 +32,32 @@ internal fun ContractChoice(label: String, options: List<Triple<String, String, 
         change(options[labels.indexOf(selected)].first)
     }
 }
+
+internal fun StockItem.locationAndDates(strings: UiStrings): String = buildList {
+    add(name)
+    if (specification.isNotBlank()) add(specification)
+    if (location.isNotBlank()) add(location)
+    if (expiry.isNotBlank()) add(strings.get(R.string.ui_expires, expiry))
+    if (purchasedAt.isNotBlank()) add(strings.tr("入库 $purchasedAt", "Stocked $purchasedAt"))
+}.joinToString(" · ")
+
+internal fun stockSelectionOptions(items: List<StockItem>, strings: UiStrings): List<Pair<String, String>> {
+    val labels = items.map { it.locationAndDates(strings) }
+    val counts = labels.groupingBy { it }.eachCount()
+    return items.mapIndexed { index, item ->
+        val label = labels[index]
+        item.id to if (counts.getValue(label) > 1) "${index + 1}. $label" else label
+    }
+}
+
+internal fun UiStrings.stockLifecycle(status: String): String = when (status) {
+    "ACTIVE" -> tr("库存中", "In stock")
+    "FINISHED" -> tr("已用完", "Used up")
+    "DISCARDED" -> tr("已丢弃", "Discarded")
+    else -> tr("状态待核对", "Status unavailable")
+}
+
+private val opaqueReasonCode = Regex("[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+")
 
 internal fun alignmentReason(code: String, english: Boolean): String {
     val planning = mapOf(
@@ -68,7 +96,12 @@ internal fun alignmentReason(code: String, english: Boolean): String {
         "label_expiry" to ("包装标示日期" to "Package label date"),
         "storage_condition" to ("实际保存条件" to "Actual storage conditions"),
         "label_storage_condition" to ("包装标示保存条件" to "Package storage instructions"),
+        "applicable_reviewed_rule" to ("适用的核对规则" to "Applicable reviewed rule"),
+        "category" to ("物品类别" to "Item category"),
+        "is_opened" to ("开封状态" to "Opening status"),
         "opened_at" to ("开封日期" to "Opening date"),
+        "NO_APPLICABLE_RULE" to ("缺少适合该物品的核对规则" to "No reviewed rule applies to this item"),
+        "INFORMATION_INCOMPLETE" to ("缺少判断所需的资料" to "Information needed to assess this item is missing"),
         "PRODUCT_UNIT_CONFLICT" to ("批次单位不能可靠换算，总量未知" to "Batch units conflict; total quantity is unknown"),
         "PRODUCT_EXPIRY_UNKNOWN" to ("部分批次缺少到期日期" to "Some batch expiry dates are unknown"),
         "PRODUCT_EXPIRED_BATCH_PRESENT" to ("包含已过标示日期的批次" to "Some batches are past their label dates"),
@@ -97,7 +130,10 @@ internal fun alignmentReason(code: String, english: Boolean): String {
         "CONSUMPTION_COVERAGE_INCOMPLETE" to ("消费记录的观察范围尚不完整" to "Consumption observation coverage is incomplete")
     )
     planning[code]?.let { return if (english) it.second else it.first }
-    if (!english) return com.example.teamapp.data.ChatMessages.reason(code, code)
+    val fallback = if (opaqueReasonCode.matches(code)) {
+        if (english) "Review the related item information" else "请核对相关物品资料"
+    } else code
+    if (!english) return com.example.teamapp.data.ChatMessages.reason(code, fallback)
     return when(code) {
         "STOCK_COUNT_MISMATCH" -> "The count differs from current stock. Correct stock, refresh, then explicitly verify again."
         "PLANNING_FACTS_VERSION_CONFLICT", "INVENTORY_VERSION_CONFLICT" -> "This record changed. Read the latest version and review your entries before saving again."
@@ -107,6 +143,6 @@ internal fun alignmentReason(code: String, english: Boolean): String {
         "OPENED_STATE_CONFLICT" -> "This batch is already opened. Its recorded opening cannot be denied."
         "HOUSEHOLD_TIMEZONE_MISMATCH" -> "The household timezone changed. Refresh dates before submitting."
         "OPERATION_ID_CONFLICT" -> "The original operation has different content. Keep the original request and verify its result."
-        else -> code
+        else -> fallback
     }
 }

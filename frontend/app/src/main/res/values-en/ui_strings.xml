@@ -22,6 +22,7 @@
     <string name="ui_unit____e_g__box__bag__bottle">Unit * (e.g. box, bag, bottle)</string>
     <string name="ui_category">Category</string>
     <string name="ui_location">Location *</string>
+    <string name="ui_optional_specification">Specification (optional, e.g. 500g/box)</string>
     <string name="ui_minimum_stock__optional__default_0">Minimum stock (optional, default 0)</string>
     <string name="ui_expiry_date__optional__yyyy_mm_dd">Expiry date (optional, YYYY-MM-DD)</string>
     <string name="ui_saving">Saving…</string>
