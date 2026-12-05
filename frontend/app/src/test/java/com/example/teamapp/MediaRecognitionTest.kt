@@ -69,8 +69,12 @@ class MediaRecognitionTest {
         val draft=PhotoDraftParser.parse(listOf(PhotoTextLine("Oat Milk",30),PhotoTextLine("MFG 2026-12-01",10)))
         assertEquals("Oat Milk",draft.name);assertEquals("",draft.expiry)
     }
-    @Test fun newReleaseAndPreviousCompatibleVersionsPassHealthGate() {
-        listOf("1.5.0","1.5.1","1.5.2","1.5.3").forEach {TargetPolicy.health(false,"magicvvu-backend",it,false)}
-        assertTrue(runCatching{TargetPolicy.health(false,"magicvvu-backend","2.0.0",false)}.isFailure)
+    @Test fun releaseNumberDoesNotReplaceExecutionProtocolCompatibility() {
+        listOf("0.9.0","1.5.0","1.5.1","1.5.2","1.5.3","2.0.0-rc.1", "").forEach {
+            TargetPolicy.health(false,"magicvvu-backend",it,false)
+        }
+        TargetPolicy.capabilities("draft-execution-1","business_backend")
+        assertTrue(runCatching{TargetPolicy.health(false,"other-backend","1.5.3",false)}.isFailure)
+        assertTrue(runCatching{TargetPolicy.capabilities("unsupported","business_backend")}.isFailure)
     }
 }

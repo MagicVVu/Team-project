@@ -31,11 +31,20 @@ class IndividualInventoryTest {
         assertTrue(InventoryContract.validReceipt("1.5", "kg"))
         assertFalse(InventoryContract.validReceipt("0", "份"))
     }
-    @Test fun productNamesRequireExactOrTwoConsecutiveSharedCharacters() {
+    @Test fun guestProductsRequireACompleteNameMatchOrContainment() {
         assertTrue(namesShareProduct("苹果", "红苹果"))
         assertTrue(namesShareProduct("A", "a"))
         assertFalse(namesShareProduct("苹果", "芒果"))
         assertFalse(namesShareProduct("苹果", "苹红果"))
+        assertFalse(namesShareProduct("儿童牛奶", "儿童酸奶"))
+        assertFalse(namesShareProduct("儿童牛奶", "儿童牙刷"))
+    }
+
+    @Test fun localGroupingPreservesCategoryAndUnitEvenForIdenticalNames() {
+        val milk = StockItem(name = "牛奶", quantity = 1.0, unit = "盒")
+        val groups = localInventoryProducts(listOf(milk,
+            milk.copy(category = "日用品"), milk.copy(unit = "瓶")))
+        assertEquals(3, groups.size)
     }
     @Test fun requestedVoiceExamplesRetainTheirObjectNamesAndCounts() {
         val apple = parseVoice("我买了10个苹果放在冰箱里").single()

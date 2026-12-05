@@ -15,7 +15,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.teamapp.R
 import com.example.teamapp.data.*
-import com.example.teamapp.ui.Choice
+import com.example.teamapp.ui.StorageLocationChoice
 import com.example.teamapp.ui.i18n.rememberUiStrings
 
 /** Edits the selected preview record only. No parent item save or location persistence. */
@@ -39,7 +39,7 @@ internal fun InventoryRecordEditor(store: InventoryStore, item: StockItem, recor
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(s.get(R.string.ui_preview_piece_title, item.name, number), style = MaterialTheme.typography.titleMedium)
                         Box(Modifier.testTag("inventory-preview-record-location")) {
-                            Choice(s.get(R.string.ui_location), store.locations, location) { location = it }
+                            StorageLocationChoice(store, location) { location = it }
                         }
                         OutlinedButton(onClick = { focus.clearFocus(); dateField = "expiry" }, modifier = Modifier.fillMaxWidth().testTag("inventory-preview-record-expiry")) {
                             Text(s.get(R.string.ui_preview_expiry, expiry ?: s.get(R.string.ui_not_set)))

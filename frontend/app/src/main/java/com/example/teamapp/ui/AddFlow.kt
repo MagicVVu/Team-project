@@ -116,11 +116,11 @@ internal fun Editor(
         if (initial?.individualRecord != true) {
             Field(if (store.cloud.signedIn) strings.tr("入库件数（最多10000件）", "Items to add (up to 10,000)") else strings.get(R.string.ui_quantity), quantity, { quantity = it }, errors["quantity"], numeric = true, enabled = !submitting)
         }
-        Field(strings.tr("规格（可选，如500g/盒）", "Specification (optional, e.g. 500g/box)"), specification, { specification = it }, errors["specification"], enabled = !submitting)
+        Field(strings.get(R.string.ui_optional_specification), specification, { specification = it }, errors["specification"], enabled = !submitting)
         if (showGuidance && store.cloud.signedIn) Text(strings.tr("每件物品单独保存；重量或容量作为一份的规格。", "Each object has its own record. Weight or volume describes one portion."), style = MaterialTheme.typography.bodySmall)
         Text(strings.get(R.string.ui_category), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("食品", "日用品", "药品", "其他").forEach { c -> FilterChip(selected = category == c, onClick = { category = c }, enabled = !submitting, label = { Text(if (c == "药品") strings.tr("药品", "Medicine") else strings.label(c)) }) } }
-        Choice(strings.get(R.string.ui_location), store.locations, location, enabled = !submitting) { location = it }
+        StorageLocationChoice(store, location, enabled = !submitting) { location = it }
         MotionErrorText(errors["location"])
         Field(strings.get(R.string.ui_minimum_stock__optional__default_0), minimum, { minimum = it }, errors["minimum"], numeric = true, enabled = !submitting)
         Field(strings.get(R.string.ui_expiry_date__optional__yyyy_mm_dd), expiry, { expiry = it }, errors["expiry"], enabled = !submitting)
@@ -134,12 +134,12 @@ internal fun Editor(
                 if (q == null) put("quantity", if (initial == null) "请输入有效正数" else "数量不能为负数")
                 else if (initial == null && !InventoryContract.validReceipt(quantity, unit)) put("quantity", strings.tr("件数须为1–10000的整数；重量、容量请填写规格", "Use 1–10,000 whole items; put weight or volume in the specification"))
                 if (specification.length > 200) put("specification", strings.tr("规格最多200字", "Specification: up to 200 characters"))
-                if (location.isBlank()) put("location", "请选择存放位置")
+                if (location.isBlank()) put("location", strings.tr("请选择或输入存放位置", "Select or enter a location"))
                 if (m == null) put("minimum", "最低库存必须是有效非负数")
                 if (expiry.isNotBlank() && runCatching { LocalDate.parse(expiry) }.isFailure) put("expiry", "请填写有效日期，如 2026-10-20")
             }
             if (errors.isEmpty()) {
-                val item = StockItem(itemId, name.trim(), q!!, InventoryContract.unit(unit)!!, category, location, m!!, expiry, initial?.image ?: image,
+                val item = StockItem(itemId, name.trim(), q!!, InventoryContract.unit(unit)!!, category, location.trim(), m!!, expiry, initial?.image ?: image,
                     purchasedAt = initial?.purchasedAt ?: LocalDate.now().toString(), version = initial?.version ?: 1,
                     openedAt = initial?.openedAt.orEmpty(), lifecycleStatus = initial?.lifecycleStatus ?: "ACTIVE", quantityExact = if (initial?.individualRecord == true) "" else quantity.trim(),
                     specification = specification.trim(), individualRecord = initial?.individualRecord ?: false)
@@ -181,7 +181,8 @@ internal fun Field(label: String, value: String, change: (String) -> Unit, error
 }
 
 @Composable
-internal fun Choice(label: String, options: List<String>, selected: String, translateOptions: Boolean = false, enabled: Boolean = true, change: (String) -> Unit) {
+internal fun Choice(label: String, options: List<String>, selected: String, translateOptions: Boolean = false,
+    enabled: Boolean = true, extraOption: Pair<String, () -> Unit>? = null, change: (String) -> Unit) {
     val strings = rememberUiStrings()
     var expanded by remember { mutableStateOf(false) }
     val arrowRotation by animateFloatAsState(if (expanded) 180f else 0f,
@@ -193,7 +194,42 @@ internal fun Choice(label: String, options: List<String>, selected: String, tran
         }
         DropdownMenu(expanded && enabled, { expanded = false }) {
             options.forEach { option -> DropdownMenuItem(text = { Text(if (translateOptions) strings.label(option) else option) }, onClick = { change(option); expanded = false }) }
+            extraOption?.let { (title, select) ->
+                DropdownMenuItem(text = { Text(title) }, onClick = { expanded = false; select() })
+            }
         }
+    }
+}
+
+@Composable
+internal fun StorageLocationChoice(store: InventoryStore, selected: String, enabled: Boolean = true, change: (String) -> Unit) {
+    val strings = rememberUiStrings()
+    val inventory = store.items
+    val options = remember(store.locations, inventory) {
+        (store.locations + inventory.map { it.location }).map(String::trim).filter(String::isNotEmpty).distinct()
+    }
+    var entering by rememberSaveable { mutableStateOf(false) }
+    val custom = strings.tr("自定义位置", "Custom location")
+    Choice(strings.get(R.string.ui_location), options, selected, enabled = enabled,
+        extraOption = custom to { entering = true }, change = change)
+    if (entering) {
+        var text by rememberSaveable { mutableStateOf(selected.takeUnless { it in options }.orEmpty()) }
+        val location = text.trim()
+        val tooLong = location.codePointCount(0, location.length) > 100
+        AlertDialog(onDismissRequest = { entering = false }, title = { Text(custom) },
+            text = {
+                OutlinedTextField(text, { text = it }, label = { Text(strings.tr("位置名称", "Location name")) },
+                    singleLine = true, isError = tooLong, modifier = Modifier.fillMaxWidth().testTag("custom-storage-location"),
+                    supportingText = if (tooLong) {
+                        { Text(strings.tr("位置最多 100 字", "Use up to 100 characters")) }
+                    } else null)
+            },
+            confirmButton = {
+                TextButton(onClick = { change(location); entering = false }, enabled = enabled && location.isNotEmpty() && !tooLong) {
+                    Text(strings.tr("使用此位置", "Use this location"))
+                }
+            },
+            dismissButton = { TextButton(onClick = { entering = false }) { Text(strings.get(R.string.ui_cancel)) } })
     }
 }
 

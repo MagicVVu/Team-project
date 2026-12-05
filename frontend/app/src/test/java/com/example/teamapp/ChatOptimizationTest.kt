@@ -24,6 +24,13 @@ class ChatOptimizationTest {
         assertEquals("库存已刷新", ChatMessages.notice("库存已刷新"))
         assertFalse(com.example.teamapp.ui.alignmentReason("NEW_PRIVATE_REASON", false).contains("NEW_PRIVATE_REASON"))
         assertFalse(com.example.teamapp.ui.alignmentReason("NEW_PRIVATE_REASON", true).contains("NEW_PRIVATE_REASON"))
+        for (english in listOf(false, true)) {
+            for (code in listOf("UNKNOWN", "NEW_PRIVATE_REASON:retry", "new_private_reason")) {
+                assertFalse(com.example.teamapp.ui.alignmentReason(code, english).contains(code))
+            }
+            val explanation = "Check the fridge temperature"
+            assertEquals(explanation, com.example.teamapp.ui.alignmentReason(explanation, english))
+        }
     }
     @Test fun optionalDatesCanBeClearedWithoutInventingOtherFields() {
         val values = mapOf("purchased_at" to "", "label_expiry" to " ", "opened_at" to "", "quantity" to "3")
@@ -46,6 +53,17 @@ class ChatOptimizationTest {
         assertTrue(text.contains("待核实")); assertTrue(text.contains("不会自动")); assertFalse(text.contains("已执行"))
         assertTrue(ChatMessages.reason("REFERENCE_EXPIRED").contains("重新"))
         assertTrue(ChatMessages.reason("PLANNING_CONTEXT_UNAVAILABLE").contains("无法"))
+    }
+    @Test fun displayReplyHidesTechnicalFieldsAndRetainsInventoryFacts() {
+        val reference = "c8379d6a-fd52-42bf-b622-dc8e50295642"
+        assertEquals(
+            "牛肉：标示到期日 2026-11-10。",
+            ChatMessages.displayText("已回答\n牛肉（批次 $reference）：标示到期日 2026-11-10。\nbatch_id: $reference")
+        )
+        assertEquals(
+            "Beef expires on 2026-11-10.\nTwo items in stock.",
+            ChatMessages.displayText("**Answered**\nBeef (Batch ID: $reference) expires on 2026-11-10.\nexpected_version: 3\nTwo items in stock.")
+        )
     }
     @Test fun newlySupportedEditsStillProtectTargets() {
         AgentExecutionPolicy.validate("OPEN", mapOf("opened_at" to "昨天"), listOf("opened_at"))

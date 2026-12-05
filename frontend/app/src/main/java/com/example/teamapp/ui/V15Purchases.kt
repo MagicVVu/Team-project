@@ -164,14 +164,14 @@ private fun PurchaseDraftCard(
 ) {
     val s = rememberUiStrings()
     val assistant = cloud.assistant
-    val name = entry.command.stringOrEmpty("name").ifBlank { entry.reply }
+    val name = entry.command.stringOrEmpty("name").ifBlank { ChatMessages.displayText(entry.reply) }
     val original = entry.command.stringOrEmpty("quantity")
     val amount = entry.edits["quantity"] ?: original
     val unit = entry.command.stringOrEmpty("unit")
     val committable = !disabled && allowed && !assistant.hasConfirmation(entry) &&
         entry.state == AssistantStatus.PENDING && entry.action == "PLAN_ADD"
     AlignmentCard(name.ifBlank { s.tr("采购草稿", "Purchase draft") }) {
-        Text(s.label(entry.state.label), modifier = Modifier.testTag("v15-draft-state-${entry.requestId}"))
+        if (entry.state != AssistantStatus.ANSWERED) Text(s.label(entry.state.label), modifier = Modifier.testTag("v15-draft-state-${entry.requestId}"))
         if (entry.state == AssistantStatus.PENDING) {
             Text(s.tr("原建议 $original ${s.unit(unit, original)}", "Original suggestion $original ${s.unit(unit, original)}"))
             if ("quantity" in entry.editableFields) OutlinedTextField(

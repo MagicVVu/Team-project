@@ -44,7 +44,9 @@ import com.example.teamapp.R
 import com.example.teamapp.data.InventoryStore
 import com.example.teamapp.data.StockItem
 import com.example.teamapp.data.CloudProduct
-import com.example.teamapp.data.localInventoryProducts
+import com.example.teamapp.data.localMinimum
+import com.example.teamapp.data.localPurchaseSource
+import com.example.teamapp.ui.tr
 import com.example.teamapp.ui.AppMotion
 import com.example.teamapp.ui.AssistantMascotWidth
 import com.example.teamapp.ui.Detail
@@ -66,6 +68,7 @@ internal fun RingInventoryPage(
     onAdd: () -> Unit,
     notify: (String) -> Unit,
     active: Boolean = true,
+    actionPanelVisible: Boolean = false,
     onDetailVisibilityChanged: (Boolean) -> Unit = {},
     arrival: RingArrival? = null,
     onArrivalFinished: (RingArrival) -> Unit = {}
@@ -84,14 +87,18 @@ internal fun RingInventoryPage(
     var hostBounds by remember { mutableStateOf(Rect.Zero) }
     var pendingAction by remember { mutableStateOf<String?>(null) }
     var actionBatch by remember { mutableStateOf<StockItem?>(null) }
-    val products = if (store.cloud.signedIn) store.cloud.products else localInventoryProducts(store.items)
-    val ringItems = products.filter { it.count > 0 }.map { it.ringItem(strings.english) }
+    val cloudMode = store.cloud.signedIn
+    val products = if (cloudMode) store.cloud.products else store.localProducts
+    val ringItems = products.filter { it.count > 0 }.map { product ->
+        val projection = product.ringItem(strings.english)
+        if (cloudMode) projection else projection.copy(minimum = product.localMinimum, unit = product.baseUnit)
+    }
     val product = products.firstOrNull { "product:${it.id}" == detailId }
     val expansion = remember { Animatable(0f) }
     val ringFocus = remember { Animatable(0f) }
     val groups = remember { List(4) { Animatable(0f) } }
     val currentAction by rememberUpdatedState(onItemAction)
-    val item = ringItems.firstOrNull { it.id == detailId }
+    val item = ringItems.firstOrNull { it.id == detailId } ?: product?.ringItem(strings.english)
     val showing = phase != InventoryDetailPhase.Idle && active && item != null
     val visibilityCallback by rememberUpdatedState(onDetailVisibilityChanged)
     DisposableEffect(showing) {
@@ -124,6 +131,7 @@ internal fun RingInventoryPage(
             detailId = null
             sectorOrigin = null
             pendingAction = null
+            actionBatch = null
             phase = InventoryDetailPhase.Idle
             return@LaunchedEffect
         }
@@ -163,7 +171,7 @@ internal fun RingInventoryPage(
         }
     }
 
-    BackHandler(showing) { close() }
+    BackHandler(showing && !actionPanelVisible) { close() }
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().testTag("ring-inventory-page")
         .onGloballyPositioned { hostBounds = it.boundsInRoot() }
         .semantics { stateDescription = phase.name }) {
@@ -272,10 +280,33 @@ internal fun RingInventoryPage(
                         }
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().motionInput(phase == InventoryDetailPhase.Expanded)) {
-                        if (product != null) ProductInventoryDetail(product, cloudMode = store.cloud.signedIn,
-                            knowledgeAvailable = store.cloud.v15.flags.advice) { batch, action ->
-                            actionBatch = batch
-                            close(action)
+                        if (product != null) {
+                            val purchases = store.purchases
+                            val source = if (cloudMode) null else product.localPurchaseSource(purchases)
+                            val onList = source != null && purchases.any { it.itemId == source.id }
+                            ProductInventoryDetail(product, cloudMode = cloudMode,
+                                knowledgeAvailable = store.cloud.v15.flags.advice,
+                                purchasePlanned = onList,
+                                actionPanelVisible = actionPanelVisible,
+                                onPlanPurchase = source?.let { target ->
+                                    {
+                                        actionBatch = target
+                                        close(if (onList) "调整采购数量" else "加入采购清单")
+                                    }
+                                },
+                                onOpenItem = if (cloudMode) null else { batch ->
+                                    runCatching { store.openLocalItem(batch.id) }
+                                        .onFailure { notify(it.message ?: strings.tr("开封保存失败", "Could not save opening date")) }
+                                }
+                            ) { batch, action ->
+                                if (action == "消耗库存" || action == "批次操作") {
+                                    focus.clearFocus()
+                                    currentAction(batch, action)
+                                } else {
+                                    actionBatch = batch
+                                    close(action)
+                                }
+                            }
                         } else Detail(store, item, { close(it) }, notify, { close() },
                             reveal = { index ->
                                 Modifier.graphicsLayer {

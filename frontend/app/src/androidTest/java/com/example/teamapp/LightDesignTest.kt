@@ -5,6 +5,8 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -13,9 +15,13 @@ import com.example.teamapp.data.InventoryStore
 import com.example.teamapp.data.StockItem
 import com.example.teamapp.ui.MagicApp
 import com.example.teamapp.ui.Home
+import com.example.teamapp.ui.ring.StockQuantityFlip
+import com.example.teamapp.ui.ring.StockQuantityPlate
+import com.example.teamapp.ui.ring.rememberStockQuantityFlip
 import com.example.teamapp.ui.theme.TeamAppTheme
 import org.junit.*
 import org.junit.runner.RunWith
+import java.time.LocalDate
 
 /** Test fixtures use a separate preferences file and never clear the user's inventory. */
 @RunWith(AndroidJUnit4::class)
@@ -138,15 +144,98 @@ class LightDesignTest {
         compose.onNodeWithText("购买入库").performScrollTo().performClick()
         compose.onNodeWithText("确认入库").performClick()
         compose.onNodeWithText("请输入有效正数").assertExists()
+        compose.onNodeWithTag("purchase-received-stamp").assertDoesNotExist()
         compose.runOnIdle { Assert.assertEquals(1.0, store.items.single().quantity, 0.0) }
         compose.onNodeWithText("实际购入数量（盒）").performTextInput("1")
-        compose.onNodeWithText("确认入库").performClick()
+        val stamp = compose.onNodeWithTag("purchase-received-stamp")
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithText("确认入库").performClick()
+            for (frame in 1..20) {
+                if (stamp.isDisplayed()) break
+                compose.mainClock.advanceTimeBy(48)
+            }
+            compose.mainClock.advanceTimeBy(210)
+            stamp.assertContentDescriptionEquals("已入库").assertIsDisplayed()
+            compose.onNodeWithText("购买入库").assertDoesNotExist()
+            screenshot("shopping-stamp-light")
+            compose.mainClock.advanceTimeBy(720)
+            stamp.assertDoesNotExist()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
         compose.runOnIdle {
             Assert.assertEquals(listOf(1.0, 1.0), store.items.filter { it.name == milk.name }.map(StockItem::quantity))
             Assert.assertTrue(store.purchases.isEmpty())
         }
         compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("ring-position").assertTextEquals("1 / 1")
+    }
+
+    @Test fun guestCategoryKeepsBothItemsWithASharedPrefix() {
+        store.clear()
+        store.saveItem(StockItem(name = "儿童牛奶", quantity = 1.0, unit = "盒"))
+        store.saveItem(StockItem(name = "儿童牙刷", quantity = 1.0, unit = "支", category = "日用品"))
+        launch()
+        compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("ring-position").assertTextEquals("1 / 2")
+        compose.onNodeWithTag("ring-category-日用品").performClick()
+        compose.onNodeWithTag("ring-info-name", useUnmergedTree = true).assertTextEquals("儿童牙刷")
+        compose.onNodeWithTag("ring-position").assertTextEquals("1 / 1")
+        screenshot("guest-category-fixed")
+    }
+
+    @Test fun guestRulesAndProductDetailsRestorePurchaseAndOpening() {
+        store.rules(3, mapOf(milk.id to 0.0))
+        launch()
+        compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("库存规则").performScrollTo().performClick()
+        compose.onNodeWithText("测试纯牛奶最低库存（盒）").performTextReplacement("3")
+        compose.onNodeWithText("保存规则").performClick()
+        compose.onNodeWithText("清单", useUnmergedTree = true).performClick()
+        val paper = compose.onNodeWithTag("shopping-paper-list")
+        val recommendation = hasText("建议至少补充 2 盒", substring = true)
+        paper.performScrollToNode(recommendation)
+        compose.onNode(recommendation).assertIsDisplayed()
+        screenshot("guest-restock-fixed")
+
+        compose.runOnIdle { store.changeQuantity(milk.id, 1.0) }
+        val newShortfall = hasText("建议至少补充 1 盒", substring = true)
+        paper.performScrollToNode(newShortfall)
+        compose.onAllNodes(newShortfall).assertCountEquals(1)
+        val second = store.items.last()
+
+        compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("ring-selected-info").performClick()
+        val detail = compose.onNodeWithTag("product-inventory-detail")
+        val openSecond = hasTestTag("open-item-${second.id}")
+        detail.performScrollToNode(openSecond)
+        compose.onNode(openSecond).performClick()
+        compose.onNode(openSecond).assertDoesNotExist()
+        compose.runOnIdle {
+            val reopened = InventoryStore(context).items
+            Assert.assertEquals(2, reopened.size)
+            Assert.assertTrue(reopened.first { it.id == milk.id }.openedAt.isBlank())
+            Assert.assertEquals(java.time.LocalDate.now().toString(), reopened.first { it.id == second.id }.openedAt)
+        }
+        val plan = hasTestTag("product-purchase-plan")
+        detail.performScrollToNode(plan)
+        compose.onNode(plan).assertTextEquals("加入清单").performClick()
+        compose.onNodeWithText("当前库存 2 盒").assertExists()
+        compose.onNodeWithText("确认保存").performClick()
+        compose.runOnIdle { Assert.assertEquals(1.0, store.purchases.single().quantity, 0.0) }
+        compose.onNodeWithTag("ring-selected-info").performClick()
+        compose.onNode(plan).assertTextEquals("已在清单 · 调整")
+        screenshot("guest-detail-fixed")
+        compose.onNode(plan).performClick()
+        compose.onNodeWithText("确认保存").performClick()
+        compose.runOnIdle { Assert.assertEquals(1, store.purchases.size) }
+
+        compose.runOnIdle { store.changeQuantity(milk.id, 1.0) }
+        compose.onNodeWithText("清单", useUnmergedTree = true).performClick()
+        val stocked = hasText("目前没有低于最低库存的物品。")
+        paper.performScrollToNode(stocked)
+        compose.onNode(stocked).assertIsDisplayed()
     }
 
     @Test fun shoppingPaperKeepsNewEntriesReachableAcrossThemes() {
@@ -159,10 +248,12 @@ class LightDesignTest {
         compose.setContent { TeamAppTheme(darkTheme = dark.value) { MagicApp(store) } }
         compose.onNodeWithText("清单", useUnmergedTree = true).performClick()
         compose.onNodeWithText("待采购").assertIsDisplayed()
+        compose.onNodeWithTag("shopping-heading-underline").assertIsDisplayed()
         compose.onNodeWithText("6 项").assertIsDisplayed()
         screenshot("shopping-paper-light-6")
         compose.runOnIdle { dark.value = true }
         compose.onNodeWithText("6 项").assertIsDisplayed()
+        compose.onNodeWithTag("shopping-heading-underline").assertIsDisplayed()
         screenshot("shopping-paper-dark-6")
 
         compose.runOnIdle {
@@ -182,6 +273,97 @@ class LightDesignTest {
         compose.onNodeWithTag("shopping-paper-list").performScrollToIndex(0)
         compose.onNodeWithText("29 项").assertIsDisplayed()
         screenshot("shopping-paper-dark-long")
+    }
+
+    @Test fun stockDetailAccentsFollowConfirmedGuestActionsAcrossThemes() {
+        store.changeQuantity(milk.id, 2.0)
+        store.openLocalItem(milk.id, LocalDate.now().minusDays(3))
+        val ids = store.items.map { it.id }
+        val dark = mutableStateOf(false)
+        compose.setContent { TeamAppTheme(darkTheme = dark.value) { MagicApp(store) } }
+        compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("ring-selected-info").performClick()
+        val quantity = compose.onNodeWithTag("product-detail-quantity")
+        val detail = compose.onNodeWithTag("product-inventory-detail")
+        val consume = hasTestTag("consume-item-${ids.last()}")
+        val confirm = compose.onNodeWithText("确认保存")
+        fun openConsume(action: SemanticsMatcher) {
+            detail.performScrollToNode(action)
+            compose.onNode(action).performClick()
+            compose.waitUntil(4_000) { confirm.isDisplayed() }
+        }
+        quantity.assertTextEquals("3 盒")
+        compose.onNodeWithText("该补货了").assertDoesNotExist()
+
+        openConsume(consume)
+        compose.onNodeWithText("本次只消耗所选的这一件物品。").assertExists()
+        compose.onNode(hasText("关闭") and !hasTestTag("inventory-detail-close")).performClick()
+        compose.waitUntil(4_000) { !confirm.isDisplayed() }
+        detail.performScrollToIndex(0)
+        quantity.assertTextEquals("3 盒")
+        compose.onNodeWithText("该补货了").assertDoesNotExist()
+
+        openConsume(consume)
+        confirm.performClick()
+        compose.waitUntil(4_000) { !confirm.isDisplayed() }
+        quantity.assertTextEquals("2 盒").assertIsDisplayed()
+        compose.onNodeWithText("该补货了").assertIsDisplayed()
+        screenshot("inventory-quantity-light")
+        val aged = hasText("已开封 3 天")
+        detail.performScrollToNode(aged)
+        compose.onNode(aged).assertIsDisplayed()
+        val open = hasTestTag("open-item-${ids[1]}")
+        detail.performScrollToNode(open)
+        compose.onNode(open).performClick()
+        val today = hasText("今日开封")
+        detail.performScrollToNode(today)
+        compose.onNode(today).assertIsDisplayed()
+        compose.runOnIdle { Assert.assertEquals(2, store.localProducts.single().count) }
+        screenshot("inventory-opening-light")
+
+        compose.runOnIdle { dark.value = true }
+        compose.onNode(today).assertIsDisplayed()
+        screenshot("inventory-opening-dark")
+        detail.performScrollToIndex(0)
+        quantity.assertTextEquals("2 盒").assertIsDisplayed()
+        screenshot("inventory-quantity-dark")
+
+        ids.take(2).forEachIndexed { index, id ->
+            val remainingAction = hasTestTag("consume-item-$id")
+            openConsume(remainingAction)
+            confirm.performClick()
+            compose.waitUntil(4_000) { !confirm.isDisplayed() }
+            quantity.assertTextEquals("${1 - index} 盒")
+        }
+        compose.onNodeWithText("当前没有在库物品。").assertIsDisplayed()
+    }
+
+    @Test fun stockQuantityPlateTurnsOnlyWhenQuantityChanges() {
+        val quantity = mutableStateOf("3")
+        lateinit var flip: StockQuantityFlip
+        compose.setContent {
+            TeamAppTheme(darkTheme = false) {
+                flip = rememberStockQuantityFlip(quantity.value)
+                StockQuantityPlate(flip, "盒", Modifier.testTag("test-quantity-plate"))
+            }
+        }
+        val plate = compose.onNodeWithTag("test-quantity-plate")
+        plate.assertTextEquals("3 盒")
+        compose.runOnIdle { Assert.assertEquals(1f, flip.progress.value, 0f) }
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { quantity.value = "2" }
+            compose.mainClock.advanceTimeBy(120)
+            compose.runOnIdle {
+                Assert.assertEquals("3" to "2", flip.faces)
+                Assert.assertTrue(flip.progress.value > 0f && flip.progress.value < 1f)
+            }
+            compose.mainClock.advanceTimeBy(350)
+            compose.runOnIdle { Assert.assertEquals(1f, flip.progress.value, 0f) }
+            plate.assertTextEquals("2 盒")
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     @Test fun cancelAddKeepsInventoryUntouched() {

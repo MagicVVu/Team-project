@@ -34,11 +34,17 @@ open class CloudApi(val address: String, private val token: String = "") {
         }
     }
     private val targetKey get() = address + ":" + MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    private suspend fun verifyTargetHealth() {
+        val health = request("GET", "/api/v1/health")
+        // Release versions are independent of the execution protocol checked below.
+        TargetPolicy.health(BuildConfig.CLOUD_EXPECT_ISOLATED, health.optString("service"), health.getBoolean("isolated_test"))
+    }
+
     open suspend fun verifiedCapabilities(): JSONObject = discovery.withLock {
         val now = System.nanoTime() / 1_000_000
         targetChecks.get(targetKey, now)?.let { return@withLock JSONObject(it) }
-        val health = request("GET", "/api/v1/health")
-        TargetPolicy.health(BuildConfig.CLOUD_EXPECT_ISOLATED, health.optString("service"), health.optString("version"), health.getBoolean("isolated_test"))
+        verifyTargetHealth()
         val caps = request("GET", "/api/v1/agent/execution-capabilities")
         TargetPolicy.capabilities(caps.optString("protocol_version"), caps.optString("owner"))
         targetChecks.put(targetKey, System.nanoTime() / 1_000_000, caps.toString())
@@ -57,11 +63,8 @@ open class CloudApi(val address: String, private val token: String = "") {
         validateAddress(address)
         require(!token.contains('\r') && !token.contains('\n'))
         if (method !in setOf("GET", "HEAD")) {
-            if (!path.startsWith("/api/v1/auth/")) verifiedCapabilities()
-            else {
-                val health = request("GET", "/api/v1/health")
-                TargetPolicy.health(BuildConfig.CLOUD_EXPECT_ISOLATED, health.optString("service"), health.optString("version"), health.getBoolean("isolated_test"))
-            }
+            if (path.startsWith("/api/v1/auth/")) verifyTargetHealth()
+            else verifiedCapabilities()
         }
         val connection = URI(address.trim().trimEnd('/') + path).toURL().openConnection() as HttpURLConnection
         try {

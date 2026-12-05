@@ -22,6 +22,7 @@
     <string name="ui_unit____e_g__box__bag__bottle">Unit * (e.g. box, bag, bottle)</string>
     <string name="ui_category">Category</string>
     <string name="ui_location">Location *</string>
+    <string name="ui_optional_specification">Specification (optional, e.g. 500g/box)</string>
     <string name="ui_minimum_stock__optional__default_0">Minimum stock (optional, default 0)</string>
     <string name="ui_expiry_date__optional__yyyy_mm_dd">Expiry date (optional, YYYY-MM-DD)</string>
     <string name="ui_saving">Saving…</string>
@@ -518,6 +519,13 @@
     <string name="ui_batch_terminal">Batch ended</string>
     <string name="ui_preview_receive">Add</string>
     <string name="ui_preview_current">Current stock (preview)</string>
+    <string name="ui_detail_one_item">item</string>
+    <string name="ui_detail_items">items</string>
+    <string name="ui_detail_time_to_restock">Time to restock</string>
+    <string name="ui_opening_sticker_opened">Opened</string>
+    <string name="ui_opening_sticker_today">Opened today</string>
+    <string name="ui_opening_sticker_one_day">Opened 1 day ago</string>
+    <string name="ui_opening_sticker_days">Opened %1$d days ago</string>
     <string name="ui_preview_server_stock">Saved on server: %1$s %2$s</string>
     <string name="ui_preview_saved_stock">Saved on device: %1$s %2$s</string>
     <string name="ui_preview_session_note">Individual receipts, edits, opening and use are session previews. They are not saved or synced.</string>

@@ -1,0 +1,1515 @@
+# Phosphor regular glyph IDs and hexadecimal code points from the supplied icon pack.
+# Columns are ID, code point, Simplified Chinese name, optional aliases and optional inventory suffixes.
+# Multiple aliases or suffixes are separated by |. Inventory suffixes also match as complete names.
+acorn	EB9A	橡子	橡果|橡实|acorns
+address-book	E6F8	通讯录	地址簿|联系人簿
+address-book-tabs	EE4E	分页通讯录
+air-traffic-control	ECD8	空中交通管制塔
+airplane	E002	飞机	飞行器|aeroplane
+airplane-in-flight	E4FE	飞行中的飞机
+airplane-landing	E502	降落的飞机
+airplane-takeoff	E504	起飞的飞机
+airplane-taxiing	E500	滑行的飞机
+airplane-tilt	E5D6	倾斜飞机
+airplay	E004	隔空播放
+alarm	E006	闹钟	闹铃|alarm clock|alarm clocks
+alien	E8A6	外星人
+align-bottom	E506	底部对齐
+align-bottom-simple	EB0C	简式底部对齐
+align-center-horizontal	E50A	水平居中对齐
+align-center-horizontal-simple	EB0E	简式水平居中对齐
+align-center-vertical	E50C	垂直居中对齐
+align-center-vertical-simple	EB10	简式垂直居中对齐
+align-left	E50E	左侧对齐
+align-left-simple	EAEE	简式左侧对齐
+align-right	E510	右侧对齐
+align-right-simple	EB12	简式右侧对齐
+align-top	E512	顶部对齐
+align-top-simple	EB14	简式顶部对齐
+amazon-logo	E96C	亚马逊标志
+ambulance	E572	救护车
+anchor	E514	船锚
+anchor-simple	E5D8	简式船锚
+android-logo	E008	安卓标志
+angle	E7BC	角度
+angular-logo	EB80	Angular标志
+aperture	E00A	光圈
+app-store-logo	E974	App Store标志
+app-window	E5DA	应用窗口
+apple-logo	E516	苹果公司标志	Apple标志|苹果商标|苹果Logo|Apple company logo
+apple-podcasts-logo	EB96	苹果播客标志
+approximate-equals	EDAA	约等于
+archive	E00C	归档盒	档案盒|档案箱
+armchair	E012	扶手椅	armchairs|扶手沙发椅
+arrow-arc-left	E014	向左弧形箭头
+arrow-arc-right	E016	向右弧形箭头
+arrow-bend-double-up-left	E03A	双线向左上弯曲箭头
+arrow-bend-double-up-right	E03C	双线向右上弯曲箭头
+arrow-bend-down-left	E018	先向下再向左弯曲箭头
+arrow-bend-down-right	E01A	先向下再向右弯曲箭头
+arrow-bend-left-down	E01C	先向左再向下弯曲箭头
+arrow-bend-left-up	E01E	先向左再向上弯曲箭头
+arrow-bend-right-down	E020	先向右再向下弯曲箭头
+arrow-bend-right-up	E022	先向右再向上弯曲箭头
+arrow-bend-up-left	E024	先向上再向左弯曲箭头
+arrow-bend-up-right	E026	先向上再向右弯曲箭头
+arrow-circle-down	E028	圆形向下箭头
+arrow-circle-down-left	E02A	圆形向左下箭头
+arrow-circle-down-right	E02C	圆形向右下箭头
+arrow-circle-left	E05A	圆形向左箭头
+arrow-circle-right	E02E	圆形向右箭头
+arrow-circle-up	E030	圆形向上箭头
+arrow-circle-up-left	E032	圆形向左上箭头
+arrow-circle-up-right	E034	圆形向右上箭头
+arrow-clockwise	E036	顺时针箭头
+arrow-counter-clockwise	E038	逆时针箭头
+arrow-down	E03E	向下箭头
+arrow-down-left	E040	向左下箭头
+arrow-down-right	E042	向右下箭头
+arrow-elbow-down-left	E044	先向下再向左直角箭头
+arrow-elbow-down-right	E046	先向下再向右直角箭头
+arrow-elbow-left	E048	向左折线箭头
+arrow-elbow-left-down	E04A	先向左再向下直角箭头
+arrow-elbow-left-up	E04C	先向左再向上直角箭头
+arrow-elbow-right	E04E	向右折线箭头
+arrow-elbow-right-down	E050	先向右再向下直角箭头
+arrow-elbow-right-up	E052	先向右再向上直角箭头
+arrow-elbow-up-left	E054	先向上再向左直角箭头
+arrow-elbow-up-right	E056	先向上再向右直角箭头
+arrow-fat-down	E518	向下粗箭头
+arrow-fat-left	E51A	向左粗箭头
+arrow-fat-line-down	E51C	向下单线粗箭头
+arrow-fat-line-left	E51E	向左单线粗箭头
+arrow-fat-line-right	E520	向右单线粗箭头
+arrow-fat-line-up	E522	向上单线粗箭头
+arrow-fat-lines-down	E524	向下双线粗箭头
+arrow-fat-lines-left	E526	向左双线粗箭头
+arrow-fat-lines-right	E528	向右双线粗箭头
+arrow-fat-lines-up	E52A	向上双线粗箭头
+arrow-fat-right	E52C	向右粗箭头
+arrow-fat-up	E52E	向上粗箭头
+arrow-left	E058	向左箭头
+arrow-line-down	E05C	向下带线箭头
+arrow-line-down-left	E05E	向左下带线箭头
+arrow-line-down-right	E060	向右下带线箭头
+arrow-line-left	E062	向左带线箭头
+arrow-line-right	E064	向右带线箭头
+arrow-line-up	E066	向上带线箭头
+arrow-line-up-left	E068	向左上带线箭头
+arrow-line-up-right	E06A	向右上带线箭头
+arrow-right	E06C	向右箭头
+arrow-square-down	E06E	方框向下箭头
+arrow-square-down-left	E070	方框向左下箭头
+arrow-square-down-right	E072	方框向右下箭头
+arrow-square-in	E5DC	箭头进入方框
+arrow-square-left	E074	方框向左箭头
+arrow-square-out	E5DE	箭头离开方框
+arrow-square-right	E076	方框向右箭头
+arrow-square-up	E078	方框向上箭头
+arrow-square-up-left	E07A	方框向左上箭头
+arrow-square-up-right	E07C	方框向右上箭头
+arrow-u-down-left	E07E	先向下再向左掉头箭头
+arrow-u-down-right	E080	先向下再向右掉头箭头
+arrow-u-left-down	E082	先向左再向下掉头箭头
+arrow-u-left-up	E084	先向左再向上掉头箭头
+arrow-u-right-down	E086	先向右再向下掉头箭头
+arrow-u-right-up	E088	先向右再向上掉头箭头
+arrow-u-up-left	E08A	先向上再向左掉头箭头
+arrow-u-up-right	E08C	先向上再向右掉头箭头
+arrow-up	E08E	向上箭头
+arrow-up-left	E090	向左上箭头
+arrow-up-right	E092	向右上箭头
+arrows-clockwise	E094	顺时针循环箭头
+arrows-counter-clockwise	E096	逆时针循环箭头
+arrows-down-up	E098	上下交换箭头
+arrows-horizontal	EB06	水平双向箭头
+arrows-in	E09A	向内对角箭头
+arrows-in-cardinal	E09C	四向内收箭头
+arrows-in-line-horizontal	E530	水平内收带线箭头
+arrows-in-line-vertical	E532	垂直内收带线箭头
+arrows-in-simple	E09E	简式向内箭头
+arrows-left-right	E0A0	左右交换箭头
+arrows-merge	ED3E	合并箭头
+arrows-out	E0A2	向外对角箭头
+arrows-out-cardinal	E0A4	四向外扩箭头
+arrows-out-line-horizontal	E534	水平外扩带线箭头
+arrows-out-line-vertical	E536	垂直外扩带线箭头
+arrows-out-simple	E0A6	简式向外箭头
+arrows-split	ED3C	分岔箭头
+arrows-vertical	EB04	垂直双向箭头
+article	E0A8	文章
+article-medium	E5E0	Medium文章
+article-ny-times	E5E2	纽约时报文章
+asclepius	EE34	阿斯克勒庇俄斯之杖	caduceus|医学蛇杖|蛇杖
+asterisk	E0AA	星号
+asterisk-simple	E832	简式星号
+at	E0AC	艾特符号
+atom	E5E4	原子
+avocado	EE04	牛油果	酪梨	牛油果|鳄梨|avocado|avocados
+axe	E9FC	斧头	ax|斧子
+baby	E774	婴儿
+baby-carriage	E818	婴儿车	stroller|pram|婴儿推车|婴儿手推车
+backpack	E922	双肩包	书包|背包|双肩背包|back pack|backpacks
+backspace	E0AE	退格键
+bag	E0B0	手提包	提包|bags
+bag-simple	E5E6	简式手提包
+balloon	E76C	气球	balloons|充气球
+bandaids	E0B2	创可贴	band aid|band aids|bandaid|OK绷	创可贴|创口贴|adhesive bandage|adhesive bandages
+bank	E0B4	银行
+barbell	E0B6	杠铃	barbells
+barcode	E0B8	条形码
+barn	EC72	谷仓
+barricade	E948	路障
+baseball	E71A	棒球	棒球球
+baseball-cap	EA28	棒球帽		棒球帽|baseball cap|baseball caps
+baseball-helmet	EE4A	棒球头盔
+basket	E964	篮子	提篮|储物篮|baskets
+basketball	E724	篮球
+bathtub	E81E	浴缸	洗澡盆|浴盆|bath tub
+battery-charging	E0BA	充电电池
+battery-charging-vertical	E0BC	充电竖式电池
+battery-empty	E0BE	空电量电池
+battery-full	E0C0	满电量电池	电芯|AA battery|AAA battery|AA batteries|AAA batteries	电池|電池|battery|batteries
+battery-high	E0C2	高电量电池
+battery-low	E0C4	低电量电池
+battery-medium	E0C6	中电量电池
+battery-plus	E808	带加号电池
+battery-plus-vertical	EC50	带加号竖式电池
+battery-vertical-empty	E7C6	空电量竖式电池
+battery-vertical-full	E7C4	满电量竖式电池
+battery-vertical-high	E7C2	高电量竖式电池
+battery-vertical-low	E7BE	低电量竖式电池
+battery-vertical-medium	E7C0	中电量竖式电池
+battery-warning	E0C8	警告电池
+battery-warning-vertical	E0CA	警告竖式电池
+beach-ball	ED24	沙滩球
+beanie	EA2A	针织帽	毛线帽|beanies
+bed	E0CC	床
+beer-bottle	E7B0	啤酒瓶	bottled beer|beer bottles|瓶装啤酒|啤酒
+beer-stein	EB62	带柄啤酒杯	啤酒杯|beer mug
+behance-logo	E7F4	Behance标志
+bell	E0CE	铃铛
+bell-ringing	E5E8	响铃
+bell-simple	E0D0	简式铃铛
+bell-simple-ringing	E5EA	简式响铃
+bell-simple-slash	E0D2	简式静音铃铛
+bell-simple-z	E5EC	简式休眠铃铛
+bell-slash	E0D4	静音铃铛
+bell-z	E5EE	休眠铃铛
+belt	EA2C	腰带	皮带|belts
+bezier-curve	EB00	贝塞尔曲线
+bicycle	E0D6	自行车	单车|脚踏车|bike|bikes	自行车|bicycle|bicycles
+binary	EE60	二进制
+binoculars	EA64	双筒望远镜	望远镜|双筒镜
+biohazard	E9E0	生物危害标志
+bird	E72C	鸟	小鸟|birds
+blueprint	EDA0	蓝图
+bluetooth	E0DA	蓝牙
+bluetooth-connected	E0DC	蓝牙已连接
+bluetooth-slash	E0DE	禁用蓝牙
+bluetooth-x	E0E0	蓝牙错误
+boat	E786	船
+bomb	EE0A	炸弹
+bone	E7F2	骨头
+book	E0E2	书	图书|书籍|阅读书|books for reading
+book-bookmark	E0E4	带书签的书
+book-open	E0E6	打开的书
+book-open-text	E8F2	有文字的打开书
+book-open-user	EDE0	用户打开的书	book-user|用户阅读
+bookmark	E0E8	书签
+bookmark-simple	E0EA	简式书签
+bookmarks	E0EC	多个书签
+bookmarks-simple	E5F0	多个简式书签
+books	E758	书堆	一摞书
+boot	ECCA	靴子	boots|靴
+boules	E722	法式滚球
+bounding-box	E6CE	边界框
+bowl-food	EAA4	食物碗	碗|饭碗|餐碗|bowl|bowls|food bowl
+bowl-steam	E8E4	冒热气的碗	热汤碗|steaming bowl
+bowling-ball	EA34	保龄球
+box-arrow-down	E00E	带向下箭头的归档箱	archive-box|归档纸箱
+box-arrow-up	EE54	带向上箭头的箱子
+boxing-glove	EA36	拳击手套
+brackets-angle	E862	尖括号
+brackets-curly	E860	花括号
+brackets-round	E864	圆括号
+brackets-square	E85E	方括号
+brain	E74E	大脑
+brandy	E6B4	白兰地	白兰地酒
+bread	E81C	面包	面包片|全麦吐司|toast|bread loaf|bread rolls|loaf of bread|baguette|法棍	面包|bread|吐司
+bridge	EA68	桥
+briefcase	E0EE	公文包	事务包|briefcases
+briefcase-metal	E5F2	金属公文箱
+broadcast	E0F2	广播信号
+broom	EC54	扫帚		扫帚|扫把|broom|brooms
+browser	E0F4	浏览器
+browsers	E0F6	多个浏览器窗口
+bug	E5F4	虫子
+bug-beetle	E5F6	甲虫	beetle|beetles
+bug-droid	E5F8	机器虫
+building	E100	建筑
+building-apartment	E0FE	公寓楼
+building-office	E0FF	办公楼
+buildings	E102	楼群
+bulldozer	EC6C	推土机
+bus	E106	公交车	公共汽车|巴士
+butterfly	EA6E	蝴蝶
+cable-car	E49C	缆车	吊缆车
+cactus	E918	仙人掌
+cake	E780	蛋糕	carrot cake|cheesecake|birthday cake|芝士蛋糕|奶酪蛋糕|生日蛋糕	蛋糕|cake|cakes
+calculator	E538	计算器	计算机计算器|calculators
+calendar	E108	日历
+calendar-blank	E10A	空白日历
+calendar-check	E712	带勾日历
+calendar-dot	E7B2	单点日历
+calendar-dots	E7B4	多点日历
+calendar-heart	E8B0	爱心日历
+calendar-minus	EA14	移除日程日历
+calendar-plus	E714	添加日程日历
+calendar-slash	EA12	禁用日历
+calendar-star	E8B2	重点日历
+calendar-x	E10C	带叉日历
+call-bell	E7DE	服务铃
+camera	E10E	相机	照相机|digital camera	相机|camera|cameras
+camera-plus	EC58	带加号相机
+camera-rotate	E7A4	切换摄像头
+camera-slash	E110	禁用相机
+campfire	E9D8	篝火
+car	E112	汽车	automobile|cars|小汽车|轿车
+car-battery	EE30	汽车蓄电池	汽车电瓶|车辆蓄电池
+car-profile	E8CC	侧视汽车
+car-simple	E114	简式汽车
+cardholder	E5FA	卡包	卡套|card holder
+cards	E0F8	卡牌
+cards-three	EE50	三张卡牌
+caret-circle-double-down	E116	圆形向下双尖角
+caret-circle-double-left	E118	圆形向左双尖角
+caret-circle-double-right	E11A	圆形向右双尖角
+caret-circle-double-up	E11C	圆形向上双尖角
+caret-circle-down	E11E	圆形向下尖角
+caret-circle-left	E120	圆形向左尖角
+caret-circle-right	E122	圆形向右尖角
+caret-circle-up	E124	圆形向上尖角
+caret-circle-up-down	E13E	圆形上下双向尖角
+caret-double-down	E126	向下双尖角
+caret-double-left	E128	向左双尖角
+caret-double-right	E12A	向右双尖角
+caret-double-up	E12C	向上双尖角
+caret-down	E136	向下尖角
+caret-left	E138	向左尖角
+caret-line-down	E134	向下带线尖角
+caret-line-left	E132	向左带线尖角
+caret-line-right	E130	向右带线尖角
+caret-line-up	E12E	向上带线尖角
+caret-right	E13A	向右尖角
+caret-up	E13C	向上尖角
+caret-up-down	E140	上下双向尖角
+carrot	ED38	胡萝卜	甘笋	胡萝卜|红萝卜|胡蘿蔔|紅蘿蔔|carrot|carrots
+cash-register	ED80	收银机
+cassette-tape	ED2E	盒式磁带	cassette|卡带|录音带
+castle-turret	E9D0	城堡塔楼
+cat	E748	猫	猫咪|小猫|猫猫|cats
+cell-signal-full	E142	满格手机信号
+cell-signal-high	E144	强手机信号
+cell-signal-low	E146	弱手机信号
+cell-signal-medium	E148	中等手机信号
+cell-signal-none	E14A	无手机信号
+cell-signal-slash	E14C	关闭手机信号
+cell-signal-x	E14E	手机信号错误
+cell-tower	EBAA	移动通信基站
+certificate	E766	证书	资质证书|certificates
+chair	E950	椅子	chairs
+chalkboard	E5FC	黑板
+chalkboard-simple	E5FE	简式黑板
+chalkboard-teacher	E600	黑板前的老师
+champagne	EACA	香槟	香槟酒
+charging-station	E8D0	充电桩
+chart-bar	E150	柱状图
+chart-bar-horizontal	E152	横向条形图
+chart-donut	EAA6	环形图
+chart-line	E154	折线图
+chart-line-down	E8B6	下降折线图
+chart-line-up	E156	上升折线图
+chart-pie	E158	饼图
+chart-pie-slice	E15A	分片饼图
+chart-polar	EAA8	极坐标图
+chart-scatter	EAAC	散点图
+chat	E15C	聊天气泡
+chat-centered	E160	居中聊天气泡
+chat-centered-dots	E164	省略号居中聊天气泡
+chat-centered-slash	E162	禁用居中聊天气泡
+chat-centered-text	E166	有文字的居中聊天气泡
+chat-circle	E168	圆形聊天气泡
+chat-circle-dots	E16C	省略号圆形聊天气泡
+chat-circle-slash	E16A	禁用圆形聊天气泡
+chat-circle-text	E16E	有文字的圆形聊天气泡
+chat-dots	E170	省略号聊天气泡
+chat-slash	E15E	禁用聊天气泡
+chat-teardrop	E172	水滴形聊天气泡
+chat-teardrop-dots	E176	省略号水滴形聊天气泡
+chat-teardrop-slash	E174	禁用水滴形聊天气泡
+chat-teardrop-text	E178	有文字的水滴形聊天气泡
+chat-text	E17A	有文字的聊天气泡
+chats	E17C	多个聊天气泡
+chats-circle	E17E	多个圆形聊天气泡
+chats-teardrop	E180	多个水滴形聊天气泡
+check	E182	对勾
+check-circle	E184	圆形对勾
+check-fat	EBA6	粗对勾
+check-square	E186	方框对勾
+check-square-offset	E188	错位方框对勾
+checkerboard	E8C4	棋盘格
+checks	E53A	双对勾
+cheers	EA4A	碰杯
+cheese	E9FE	奶酪	起司|干酪|cheddar|mozzarella|切达奶酪|马苏里拉	奶酪|芝士|cheese
+chef-hat	ED8E	厨师帽
+cherries	E830	樱桃	櫻桃	樱桃|车厘子|cherries|cherry
+church	ECEA	教堂
+cigarette	ED90	香烟	cigarettes
+cigarette-slash	ED92	禁止吸烟
+circle	E18A	圆形
+circle-dashed	E602	虚线圆形
+circle-half	E18C	半填充圆形
+circle-half-tilt	E18E	倾斜半填充圆形
+circle-notch	EB44	缺口圆形
+circles-four	E190	四个圆形
+circles-three	E192	三个圆形
+circles-three-plus	E194	带加号的三个圆形
+circuitry	E9C2	电路
+city	EA6A	城市
+clipboard	E196	写字板	剪贴板|夹板
+clipboard-text	E198	有文字的写字板
+clock	E19A	时钟
+clock-afternoon	E19C	下午时钟
+clock-clockwise	E19E	顺时针时钟
+clock-countdown	ED2C	倒计时时钟
+clock-counter-clockwise	E1A0	逆时针时钟
+clock-user	EDEC	用户时钟
+closed-captioning	E1A4	隐藏式字幕
+cloud	E1AA	云朵
+cloud-arrow-down	E1AC	云端下载
+cloud-arrow-up	E1AE	云端上传
+cloud-check	E1B0	带勾云朵
+cloud-fog	E53C	雾天云朵
+cloud-lightning	E1B2	雷电云朵
+cloud-moon	E53E	月夜云朵
+cloud-rain	E1B4	雨天云朵
+cloud-slash	E1B6	禁用云朵
+cloud-snow	E1B8	雪天云朵
+cloud-sun	E540	晴间多云
+cloud-warning	EA98	警告云朵
+cloud-x	EA96	带叉云朵
+clover	EDC8	四叶草
+club	E1BA	梅花牌花色
+coat-hanger	E7FE	衣架	衣服架|hangers|hanger
+coda-logo	E7CE	Coda标志
+code	E1BC	代码
+code-block	EAFE	代码块
+code-simple	E1BE	简式代码
+codepen-logo	E978	CodePen标志
+codesandbox-logo	EA06	CodeSandbox标志
+coffee	E1C2	咖啡	espresso|latte|cappuccino|americano|美式咖啡|拿铁|卡布奇诺	咖啡|coffee
+coffee-bean	E1C0	咖啡豆		咖啡豆|coffee bean|coffee beans
+coin	E60E	硬币
+coin-vertical	EB48	竖式硬币
+coins	E78E	一摞硬币
+columns	E546	分栏
+columns-plus-left	E544	左侧新增分栏
+columns-plus-right	E542	右侧新增分栏
+command	E1C4	Command键
+compass	E1C8	指南针
+compass-rose	E1C6	罗盘玫瑰
+compass-tool	EA0E	圆规
+computer-tower	E548	电脑主机
+confetti	E81A	彩纸碎片
+contactless-payment	ED42	非接触支付
+control	ECA6	Control键
+cookie	E6CA	曲奇	biscuits|biscuit	曲奇|饼干|cookie|cookies
+cooking-pot	E764	烹饪锅	锅|煮锅|炊具锅|炖煮锅|stock pot|cooking pots	汤锅|炖锅|stockpot|soup pot|cooking pot
+copy	E1CA	复制
+copy-simple	E1CC	简式复制
+copyleft	E86A	著佐权
+copyright	E54A	版权符号
+corners-in	E1CE	四角内收
+corners-out	E1D0	四角外扩
+couch	E7F6	沙发	sofa|sofas|长沙发
+court-basketball	EE36	篮球场
+cow	EABE	奶牛	乳牛
+cowboy-hat	ED12	牛仔帽
+cpu	E610	处理器	中央处理器|CPU芯片
+crane	ED48	起重机
+crane-tower	ED49	塔式起重机
+credit-card	E1D2	信用卡	银行信用卡|credit cards
+cricket	EE12	板球
+crop	E1D4	裁剪
+cross	E8A0	十字架
+crosshair	E1D6	瞄准准星
+crosshair-simple	E1D8	简式准星
+crown	E614	皇冠
+crown-cross	EE5E	十字皇冠
+crown-simple	E616	简式皇冠
+cube	E1DA	立方体
+cube-focus	ED0A	聚焦立方体
+cube-transparent	EC7C	透明立方体
+currency-btc	E618	比特币符号
+currency-circle-dollar	E54C	圆形美元符号
+currency-cny	E54E	人民币符号
+currency-dollar	E550	美元符号
+currency-dollar-simple	E552	简式美元符号
+currency-eth	EADA	以太币符号
+currency-eur	E554	欧元符号
+currency-gbp	E556	英镑符号
+currency-inr	E558	印度卢比符号
+currency-jpy	E55A	日元符号
+currency-krw	E55C	韩元符号
+currency-kzt	EC4C	哈萨克斯坦坚戈符号
+currency-ngn	EB52	尼日利亚奈拉符号
+currency-rub	E55E	俄罗斯卢布符号
+cursor	E1DC	光标
+cursor-click	E7C8	点击光标
+cursor-text	E7D8	文本光标
+cylinder	E8FC	圆柱体
+database	E1DE	数据库	资料库
+desk	ED16	书桌	写字桌|desks
+desktop	E560	台式电脑	桌上型电脑
+desktop-tower	E562	带主机的台式电脑
+detective	E83E	侦探
+dev-to-logo	ED0E	DEV社区标志
+device-mobile	E1E0	手机	移动电话|智能手机|mobile phones|cell phone|cellphone|mobile|手机电话	手机|smartphone|smartphones|mobile phone
+device-mobile-camera	E1E2	带摄像头手机
+device-mobile-slash	EE46	禁用手机
+device-mobile-speaker	E1E4	手机扬声器
+device-rotate	EDF2	旋转设备
+device-tablet	E1E6	平板电脑	平板|iPad	平板电脑|tablet|tablets
+device-tablet-camera	E1E8	带摄像头平板
+device-tablet-speaker	E1EA	平板扬声器
+devices	EBA4	多台设备
+diamond	E1EC	菱形	钻石
+diamonds-four	E8F4	四个菱形
+dice-five	E1EE	5点骰子
+dice-four	E1F0	4点骰子
+dice-one	E1F2	1点骰子
+dice-six	E1F4	6点骰子
+dice-three	E1F6	3点骰子
+dice-two	E1F8	2点骰子
+disc	E564	光盘	碟片|CD|DVD
+disco-ball	ED98	迪斯科球
+discord-logo	E61A	Discord标志
+divide	E1FA	除号
+dna	E924	DNA双螺旋
+dog	E74A	狗	狗狗|小狗|dogs
+door	E61C	门
+door-open	E7E6	打开的门
+dot	ECDE	实心点
+dot-outline	ECE0	空心点
+dots-nine	E1FC	九点阵
+dots-six	E794	六点阵
+dots-six-vertical	EAE2	纵向六点阵
+dots-three	E1FE	三点
+dots-three-circle	E200	带圆形三点
+dots-three-circle-vertical	E202	带圆形纵向三点
+dots-three-outline	E204	空心三点
+dots-three-outline-vertical	E206	空心纵向三点
+dots-three-vertical	E208	纵向三点
+download	E20A	下载
+download-simple	E20C	简式下载
+dress	EA7E	连衣裙
+dresser	E94E	抽屉柜	五斗柜|衣物柜|斗柜|chest of drawers
+dribbble-logo	E20E	Dribbble标志
+drone	ED74	无人机
+drop	E210	水滴	water drop|water droplet|水珠
+drop-half	E566	左半填充水滴
+drop-half-bottom	EB40	下半填充水滴
+drop-simple	EE32	简式水滴
+drop-slash	E954	带斜线水滴
+dropbox-logo	E7D0	Dropbox标志
+ear	E70C	耳朵
+ear-slash	E70E	带斜线耳朵
+egg	E812	鸡蛋	鴨蛋|鹅蛋|quail egg|quail eggs|goose egg	鸡蛋|雞蛋|鸭蛋|鹌鹑蛋|egg|eggs|duck egg|duck eggs
+egg-crack	EB64	破壳鸡蛋	打开的鸡蛋|cracked egg|cracked eggs
+eject	E212	弹出
+eject-simple	E6AE	简式弹出
+elevator	ECC0	电梯
+empty	EDBC	空集
+engine	EA80	发动机
+envelope	E214	信封		信封|envelope|envelopes
+envelope-open	E216	打开的信封
+envelope-simple	E218	简式信封
+envelope-simple-open	E21A	打开的简式信封
+equalizer	EBBC	均衡器
+equals	E21C	等号
+eraser	E21E	橡皮擦	橡皮|擦子|rubber eraser	橡皮擦|eraser|erasers
+escalator-down	ECBA	下行扶梯
+escalator-up	ECBC	上行扶梯
+exam	E742	试卷
+exclamation-mark	EE44	感叹号
+exclude	E882	排除重叠
+exclude-square	E880	方形排除重叠
+export	EAF0	导出
+eye	E220	眼睛
+eye-closed	E222	闭眼
+eye-slash	E224	隐藏眼睛
+eyedropper	E568	滴管
+eyedropper-sample	EAC4	滴管取色
+eyeglasses	E7BA	眼镜	眼鏡|近视眼镜|glasses|spectacles	眼镜|eyeglasses
+eyes	EE5C	双眼
+face-mask	E56A	口罩	surgical mask|防护口罩|医用口罩	口罩|face mask|face masks
+facebook-logo	E226	Facebook标志
+factory	E760	工厂
+faders	E228	推子
+faders-horizontal	E22A	水平推子
+fallout-shelter	E9DE	防辐射避难所
+fan	E9F2	风扇	desk fan|fans	电风扇|electric fan
+farm	EC70	农场
+fast-forward	E6A6	快进
+fast-forward-circle	E22C	圆形快进
+feather	E9C0	羽毛
+fediverse-logo	ED66	联邦宇宙标志
+figma-logo	E22E	Figma标志
+file	E230	文件
+file-archive	EB2A	归档文件
+file-arrow-down	E232	下载文件
+file-arrow-up	E61E	上传文件
+file-audio	EA20	音频文件
+file-c	EB32	C文件
+file-c-sharp	EB30	C#文件
+file-cloud	E95E	云端文件
+file-code	E914	代码文件
+file-cpp	EB2E	C++文件
+file-css	EB34	CSS文件
+file-csv	EB1C	CSV文件
+file-dashed	E704	虚线文件	file-dotted
+file-doc	EB1E	DOC文件
+file-html	EB38	HTML文件
+file-image	EA24	图片文件
+file-ini	EB33	INI文件
+file-jpg	EB1A	JPG文件
+file-js	EB24	JS文件
+file-jsx	EB3A	JSX文件
+file-lock	E95C	锁定文件
+file-magnifying-glass	E238	搜索文件	file-search
+file-md	ED50	Markdown文件
+file-minus	E234	移除文件
+file-pdf	E702	PDF文件
+file-plus	E236	新增文件
+file-png	EB18	PNG文件
+file-ppt	EB20	PPT文件
+file-py	EB2C	Python文件
+file-rs	EB28	Rust文件
+file-sql	ED4E	SQL文件
+file-svg	ED08	SVG文件
+file-text	E23A	文本文档
+file-ts	EB26	TS文件
+file-tsx	EB3C	TSX文件
+file-txt	EB35	TXT文件
+file-video	EA22	视频文件
+file-vue	EB3E	Vue文件
+file-x	E23C	带叉文件
+file-xls	EB22	XLS文件
+file-zip	E958	ZIP文件
+files	E710	多个文件
+film-reel	E8C0	电影胶卷盘
+film-script	EB50	影视剧本
+film-slate	E8C2	场记板
+film-strip	E792	胶片条
+fingerprint	E23E	指纹
+fingerprint-simple	E240	简式指纹
+finn-the-human	E56C	人类芬恩
+fire	E242	火焰
+fire-extinguisher	E9E8	灭火器	fire extinguishers	灭火器|fire extinguisher
+fire-simple	E620	简式火焰
+fire-truck	E574	消防车
+first-aid	E56E	急救十字标志
+first-aid-kit	E570	急救箱	急救包|医药箱|first aid kits
+fish	E728	鱼	魚肉|魚片|鲫鱼|鲤鱼|金枪鱼|罗非鱼|鲑鱼|鲭鱼|带鱼|鲳鱼|鲷鱼|草鱼|tuna|mackerel|tilapia|sea bass|carp|fish fillet	鲜鱼|冻鱼|三文鱼|鳕鱼|鲈鱼|鱼片|鱼肉|fish|salmon|cod|trout|fish fillets
+fish-simple	E72A	简式鱼
+flag	E244	旗帜
+flag-banner	E622	横幅旗
+flag-banner-fold	ECF2	折叠横幅旗
+flag-checkered	EA38	方格旗
+flag-pennant	ECF0	三角旗
+flame	E624	火苗
+flashlight	E246	手电筒	手电|torch	手电筒|手電筒|flashlight|flashlights
+flask	E79E	烧瓶	实验烧瓶|laboratory flask
+flip-horizontal	ED6A	水平翻转
+flip-vertical	ED6C	垂直翻转
+floppy-disk	E248	软盘
+floppy-disk-back	EAF4	软盘背面
+flow-arrow	E6EC	流程箭头
+flower	E75E	花朵	鲜花|鲜花束|flowers
+flower-lotus	E6CC	莲花
+flower-tulip	EACC	郁金香
+flying-saucer	EB4A	飞碟
+folder	E24A	文件夹	folder-notch
+folder-dashed	E8F8	虚线文件夹	folder-dotted
+folder-lock	EA3C	锁定文件夹
+folder-minus	E254	移除文件夹	folder-notch-minus
+folder-open	E256	打开的文件夹	folder-notch-open
+folder-plus	E258	新增文件夹	folder-notch-plus
+folder-simple	E25A	简式文件夹
+folder-simple-dashed	EC2A	简式虚线文件夹	folder-simple-dotted
+folder-simple-lock	EB5E	简式锁定文件夹
+folder-simple-minus	E25C	移除简式文件夹
+folder-simple-plus	E25E	新增简式文件夹
+folder-simple-star	EC2E	收藏简式文件夹
+folder-simple-user	EB60	简式用户文件夹
+folder-star	EA86	收藏文件夹
+folder-user	EB46	用户文件夹
+folders	E260	多个文件夹
+football	E718	美式橄榄球
+football-helmet	EE4C	美式橄榄球头盔
+footprints	EA88	脚印
+fork-knife	E262	刀叉	knife and fork|fork and knife|餐刀叉|刀叉套装
+four-k	EA5C	4K超高清
+frame-corners	E626	取景框四角
+framer-logo	E264	Framer标志
+function	EBE4	函数符号
+funnel	E266	漏斗	funnels
+funnel-simple	E268	简式漏斗
+funnel-simple-x	E26A	清除简式筛选
+funnel-x	E26C	清除筛选
+game-controller	E26E	游戏手柄	手柄|gamepad|gamepads|controller pad
+garage	ECD6	车库
+gas-can	E8CE	汽油桶	燃油桶|油桶|jerry can|jerrycan
+gas-pump	E768	加油机
+gauge	E628	仪表盘
+gavel	EA32	法槌
+gear	E270	齿轮
+gear-fine	E87C	细齿齿轮
+gear-six	E272	六齿齿轮
+gender-female	E6E0	女性符号
+gender-intersex	E6E6	间性别符号
+gender-male	E6E2	男性符号
+gender-neuter	E6EA	中性符号
+gender-nonbinary	E6E4	非二元性别符号
+gender-transgender	E6E8	跨性别符号
+ghost	E62A	幽灵
+gif	E274	GIF动图
+gift	E276	礼物	礼盒|礼品|presents|present|gift box
+git-branch	E278	Git分支
+git-commit	E27A	Git提交
+git-diff	E27C	Git差异
+git-fork	E27E	Git复刻
+git-merge	E280	Git合并
+git-pull-request	E282	Git拉取请求
+github-logo	E576	GitHub标志
+gitlab-logo	E694	GitLab标志
+gitlab-logo-simple	E696	简式GitLab标志
+globe	E288	地球
+globe-hemisphere-east	E28A	地球东半球
+globe-hemisphere-west	E28C	地球西半球
+globe-simple	E28E	简式地球
+globe-simple-x	E284	带叉简式地球
+globe-stand	E290	地球仪
+globe-x	E286	带叉地球
+goggles	ECB4	护目镜	防护眼镜|安全护目镜|safety goggles
+golf	EA3E	高尔夫
+goodreads-logo	ED10	Goodreads标志
+google-cardboard-logo	E7B6	Google Cardboard标志
+google-chrome-logo	E976	谷歌浏览器标志
+google-drive-logo	E8F6	谷歌云端硬盘标志
+google-logo	E292	谷歌标志
+google-photos-logo	EB92	谷歌相册标志
+google-play-logo	E294	Google Play标志
+google-podcasts-logo	EB94	谷歌播客标志
+gps	EDD8	GPS定位
+gps-fix	EDD6	GPS已定位
+gps-slash	EDD4	禁用GPS定位
+gradient	EB42	渐变
+graduation-cap	E62C	学士帽
+grains	EC68	谷物	grain|五谷|谷粮	谷物|杂粮|grains
+grains-slash	EC6A	无谷物
+graph	EB58	节点关系图
+graphics-card	E612	显卡	graphics cards|GPU|图形卡
+greater-than	EDC4	大于号
+greater-than-or-equal	EDA2	大于等于号
+grid-four	E296	四宫格
+grid-nine	EC8C	九宫格
+guitar	EA8A	吉他	guitars
+hair-dryer	EA66	吹风机	吹风筒|blow dryer|blowdryer	吹风机|电吹风|hair dryer|hair dryers
+hamburger	E790	汉堡	burger|burgers|hamburgers|汉堡包
+hammer	E80E	锤子	锤|铁锤|hammers
+hand	E298	手
+hand-arrow-down	EA4E	带向下箭头的手
+hand-arrow-up	EE5A	带向上箭头的手
+hand-coins	EA8C	手捧硬币
+hand-deposit	EE82	手部存入
+hand-eye	EA4C	手掌眼睛
+hand-fist	E57A	拳头
+hand-grabbing	E57C	抓握手势
+hand-heart	E810	手捧爱心
+hand-palm	E57E	手掌
+hand-peace	E7CC	剪刀手
+hand-pointing	E29A	手指指向
+hand-soap	E630	洗手液	洗手乳|液体洗手液|liquid hand soap	洗手液|洗手皂|hand soap|hand wash
+hand-swipe-left	EC94	向左滑动手势
+hand-swipe-right	EC92	向右滑动手势
+hand-tap	EC90	轻触手势
+hand-waving	E580	挥手
+hand-withdraw	EE80	手部提取
+handbag	E29C	女式手袋	purse|handbags|手拎包
+handbag-simple	E62E	简式女式手袋
+hands-clapping	E6A0	鼓掌
+hands-praying	ECC8	双手合十
+handshake	E582	握手
+hard-drive	E29E	硬盘	HDD|固态硬盘|SSD|机械硬盘|solid state drive	硬盘|hard drive
+hard-drives	E2A0	多个硬盘
+hard-hat	ED46	安全帽	helmet hard hat|建筑头盔
+hash	E2A2	井号	#
+hash-straight	E2A4	直线井号
+head-circuit	E7D4	电路人头
+headlights	E6FE	汽车前灯
+headphones	E2A6	耳机	headphone|earphones|耳罩式耳机|耳機|耳塞式耳机	耳机|headphones
+headset	E584	带麦克风耳机	headsets|耳麦
+heart	E2A8	爱心
+heart-break	EBE8	破碎爱心
+heart-half	EC48	半爱心
+heart-straight	E2AA	直线爱心
+heart-straight-break	EB98	破碎直线爱心
+heartbeat	E2AC	心跳
+hexagon	E2AE	六边形	六角形
+high-definition	EA8E	高清
+high-heel	E8E8	高跟鞋	high heels|high heeled shoe
+highlighter	EC76	荧光笔	荧光记号笔	荧光笔|highlighter|highlighters
+highlighter-circle	E632	圆形荧光笔
+hockey	EC86	冰球
+hoodie	ECD0	连帽衫	连帽卫衣|hoodies
+horse	E2B0	马
+hospital	E844	医院
+hourglass	E2B2	沙漏
+hourglass-high	E2B4	上部满沙沙漏
+hourglass-low	E2B6	上部少沙沙漏
+hourglass-medium	E2B8	中量沙漏
+hourglass-simple	E2BA	简式沙漏
+hourglass-simple-high	E2BC	简式上部满沙沙漏
+hourglass-simple-low	E2BE	简式上部少沙沙漏
+hourglass-simple-medium	E2C0	简式中量沙漏
+house	E2C2	房屋	房子|住宅
+house-line	E2C4	带底线房屋
+house-simple	E2C6	简式房屋
+hurricane	E88E	飓风
+ice-cream	E804	冰淇淋	雪糕|ice creams|冰淇凌	冰淇淋|冰激凌|ice cream
+identification-badge	E6F6	员工胸牌
+identification-card	E2C8	身份证件	身份证|ID卡|ID card
+image	E2CA	图片
+image-broken	E7A8	损坏图片
+image-square	E2CC	方形图片
+images	E836	多张图片
+images-square	E834	多张方形图片
+infinity	E634	无穷大	lemniscate
+info	E2CE	信息符号
+instagram-logo	E2D0	Instagram标志
+intersect	E2D2	图形相交
+intersect-square	E87A	方形相交
+intersect-three	ECC4	三个图形相交
+intersection	EDBA	交集符号
+invoice	EE42	发票
+island	EE06	小岛
+jar	E7E0	罐子	瓶罐|密封罐|glass jar|mason jar	玻璃罐|jar|jars
+jar-label	E7E1	带标签罐子
+jeep	E2D4	吉普车
+joystick	EA5E	摇杆
+kanban	EB54	看板
+key	E2D6	钥匙	鑰匙|keys
+key-return	E782	回车键
+keyboard	E2D8	键盘	鍵盤	键盘|keyboard|keyboards
+keyhole	EA78	锁孔
+knife	E636	刀	刀具|厨刀|餐刀|菜刀|knives|kitchen knife|kitchen knives
+ladder	E9E4	梯子	梯|人字梯|ladders
+ladder-simple	EC26	简式梯子
+lamp	E638	台灯	desk lamp|台燈|读书灯|desk lamps
+lamp-pendant	EE2E	吊灯
+laptop	E586	笔记本电脑	笔电|手提电脑|laptops|notebook computer
+lasso	EDC6	套索
+lastfm-logo	E842	Last.fm标志
+layout	E6D6	布局
+leaf	E2DA	叶子	树叶|树叶片|葉子|leaves
+lectern	E95A	讲台
+lego	E8C6	乐高积木	Lego bricks|乐高
+lego-smiley	E8C7	笑脸乐高积木
+less-than	EDAC	小于号
+less-than-or-equal	EDA4	小于等于号
+letter-circle-h	EBF8	圆圈字母H
+letter-circle-p	EC08	圆圈字母P
+letter-circle-v	EC14	圆圈字母V
+lifebuoy	E63A	救生圈
+lightbulb	E2DC	灯泡	lightbulbs|燈泡	灯泡|light bulb|light bulbs
+lightbulb-filament	E63C	白炽灯泡	incandescent bulb|灯丝灯泡
+lighthouse	E9F6	灯塔
+lightning	E2DE	闪电
+lightning-a	EA84	自动闪光
+lightning-slash	E2E0	禁用闪光
+line-segment	E6D2	线段
+line-segments	E6D4	连续线段
+line-vertical	ED70	垂直线
+link	E2E2	链接
+link-break	E2E4	断开链接
+link-simple	E2E6	简式链接
+link-simple-break	E2E8	简式断开链接
+link-simple-horizontal	E2EA	简式水平链接
+link-simple-horizontal-break	E2EC	简式断开水平链接
+linkedin-logo	E2EE	领英标志
+linktree-logo	EDEE	Linktree标志
+linux-logo	EB02	Linux企鹅标志
+list	E2F0	列表
+list-bullets	E2F2	项目符号列表
+list-checks	EADC	待办清单
+list-dashes	E2F4	短横线列表
+list-heart	EBDE	喜爱列表
+list-magnifying-glass	EBE0	搜索列表
+list-numbers	E2F6	编号列表
+list-plus	E2F8	新增列表
+list-star	EBDC	收藏列表
+lock	E2FA	锁	锁具|locks
+lock-key	E2FE	带锁孔的锁
+lock-key-open	E300	打开的带孔锁
+lock-laminated	E302	叠片挂锁	挂锁|padlock|padlocks
+lock-laminated-open	E304	打开的叠片挂锁
+lock-open	E306	打开的锁
+lock-simple	E308	简式锁
+lock-simple-open	E30A	打开的简式锁
+lockers	ECB8	储物柜	柜格
+log	ED82	原木
+magic-wand	E6B6	魔法棒
+magnet	E680	磁铁	磁石	磁铁|magnet|magnets
+magnet-straight	E682	条形磁铁
+magnifying-glass	E30C	放大镜	magnifier|magnifying lens
+magnifying-glass-minus	E30E	带减号放大镜
+magnifying-glass-plus	E310	带加号放大镜
+mailbox	EC1E	邮箱
+map-pin	E316	地图定位针
+map-pin-area	EE3A	区域定位针
+map-pin-line	E318	带底线定位针
+map-pin-plus	E314	新增地图定位针
+map-pin-simple	EE3E	简式地图定位针
+map-pin-simple-area	EE3C	简式区域定位针
+map-pin-simple-line	EE38	简式带底线定位针
+map-trifold	E31A	三折地图
+markdown-logo	E508	Markdown标志
+marker-circle	E640	圆形标记笔
+martini	E31C	马天尼	马提尼
+mask-happy	E9F4	喜剧面具
+mask-sad	EB9E	悲剧面具
+mastodon-logo	ED68	Mastodon标志
+math-operations	E31E	数学运算
+matrix-logo	ED64	Matrix标志
+medal	E320	奖牌	medals
+medal-military	ECFC	军功章
+medium-logo	E322	Medium标志
+megaphone	E324	扩音器	喇叭扩音器|喊话器|bullhorn
+megaphone-simple	E642	简式扩音器
+member-of	EDC2	属于符号
+memory	E9C4	内存条	RAM|内存
+messenger-logo	E6D8	Messenger标志
+meta-logo	ED02	Meta标志
+meteor	E9BA	陨石
+metronome	EC8E	节拍器
+microphone	E326	麦克风	麦|话筒|话筒麦克风|mic|mics	麦克风|microphone|microphones
+microphone-slash	E328	静音麦克风
+microphone-stage	E75C	舞台麦克风
+microscope	EC7A	显微镜
+microsoft-excel-logo	EB6C	Excel标志
+microsoft-outlook-logo	EB70	Outlook标志
+microsoft-powerpoint-logo	EACE	PowerPoint标志
+microsoft-teams-logo	EB66	Teams标志
+microsoft-word-logo	EB6A	Word标志
+minus	E32A	减号
+minus-circle	E32C	圆形减号
+minus-square	ED4C	方框减号
+money	E588	纸币
+money-wavy	EE68	波浪纸币
+monitor	E32E	显示器	电脑屏幕|电脑显示器|monitors
+monitor-arrow-up	E58A	带向上箭头的显示器
+monitor-play	E58C	播放视频的显示器
+moon	E330	月亮
+moon-stars	E58E	月亮和星星
+moped	E824	轻便摩托车	小绵羊摩托车
+moped-front	E822	正面轻便摩托车
+mosque	ECEE	清真寺
+motorcycle	E80A	摩托车	motorbike
+mountains	E7AE	群山
+mouse	E33A	鼠标	电脑鼠标|计算机鼠标|鼠標|computer mouse|computer mice	鼠标|mouse|mice
+mouse-left-click	E334	鼠标左键
+mouse-middle-click	E338	鼠标中键
+mouse-right-click	E336	鼠标右键
+mouse-scroll	E332	鼠标滚轮
+mouse-simple	E644	简式鼠标
+music-note	E33C	单音符
+music-note-simple	E33E	简式单音符
+music-notes	E340	连音符
+music-notes-minus	EE0C	移除音符
+music-notes-plus	EB7C	新增音符
+music-notes-simple	E342	简式连音符
+navigation-arrow	EADE	导航指针
+needle	E82E	缝衣针
+network	EDDE	网络拓扑
+network-slash	EDDC	禁用网络拓扑
+network-x	EDDA	带叉网络拓扑
+newspaper	E344	报纸
+newspaper-clipping	E346	剪报
+not-equals	EDA6	不等号
+not-member-of	EDAE	不属于符号
+not-subset-of	EDB0	非子集符号
+not-superset-of	EDB2	非超集符号
+notches	ED3A	缺口标记
+note	E348	便笺	便签|便利贴|sticky note
+note-blank	E34A	空白便笺
+note-pencil	E34C	笔和便笺
+notebook	E34E	笔记本	本子|手账本|笔记簿|notebooks
+notepad	E63E	记事本	便签本|便笺本|notepads
+notification	E6FA	通知标记
+notion-logo	E9A0	Notion标志
+nuclear-plant	ED7C	核电厂
+number-circle-eight	E352	圆圈数字8
+number-circle-five	E358	圆圈数字5
+number-circle-four	E35E	圆圈数字4
+number-circle-nine	E364	圆圈数字9
+number-circle-one	E36A	圆圈数字1
+number-circle-seven	E370	圆圈数字7
+number-circle-six	E376	圆圈数字6
+number-circle-three	E37C	圆圈数字3
+number-circle-two	E382	圆圈数字2
+number-circle-zero	E388	圆圈数字0
+number-eight	E350	数字8
+number-five	E356	数字5
+number-four	E35C	数字4
+number-nine	E362	数字9
+number-one	E368	数字1
+number-seven	E36E	数字7
+number-six	E374	数字6
+number-square-eight	E354	方框数字8
+number-square-five	E35A	方框数字5
+number-square-four	E360	方框数字4
+number-square-nine	E366	方框数字9
+number-square-one	E36C	方框数字1
+number-square-seven	E372	方框数字7
+number-square-six	E378	方框数字6
+number-square-three	E37E	方框数字3
+number-square-two	E384	方框数字2
+number-square-zero	E38A	方框数字0
+number-three	E37A	数字3
+number-two	E380	数字2
+number-zero	E386	数字0
+numpad	E3C8	数字键盘
+nut	E38C	螺母	螺帽|hex nut|hex nuts
+ny-times-logo	E646	纽约时报标志
+octagon	E38E	八边形
+office-chair	EA46	办公椅	电脑椅|办公转椅|office chairs
+onigiri	EE2C	饭团	日式饭团|rice ball|rice balls
+open-ai-logo	E7D2	OpenAI标志
+option	E8A8	Option键
+orange	EE40	橙子	甜橙|臍橙|香橙|血橙|navel orange|blood orange	橙子|脐橙|orange|oranges
+orange-slice	ED36	橙片	橙切片	橙片|橙子片|orange slice|orange slices
+oven	ED8C	烤箱	烘烤箱|烘焙烤箱	烤箱|oven|ovens
+package	E390	包裹	快递箱|纸盒|包装箱|紙箱|shipping box|parcel|parcels|packages|carton|box|boxes	纸箱|快递盒|packaging box|cardboard box
+paint-brush	E6F0	画笔	画刷|paintbrush|paintbrushes
+paint-brush-broad	E590	宽头画笔
+paint-brush-household	E6F2	油漆刷	刷漆刷|house paint brush
+paint-bucket	E392	油漆桶	涂料桶|paint buckets
+paint-roller	E6F4	滚筒刷	油漆滚筒
+palette	E6C8	调色板	调色盘
+panorama	EAA2	全景图
+pants	EC88	裤子	长裤|长褲|短裤|trousers|jeans|牛仔裤
+paper-plane	E394	纸飞机
+paper-plane-right	E396	向右纸飞机
+paper-plane-tilt	E398	倾斜纸飞机
+paperclip	E39A	回形针	曲别针|paper clip|paperclips	回形针|paperclip|paper clips
+paperclip-horizontal	E592	横向回形针
+parachute	EA7C	降落伞	parachutes
+paragraph	E960	段落符号
+parallelogram	ECC6	平行四边形
+park	ECB2	公园
+password	E752	密码
+path	E39C	路径
+patreon-logo	E98A	Patreon标志
+pause	E39E	暂停
+pause-circle	E3A0	圆形暂停
+paw-print	E648	爪印
+paypal-logo	E98C	PayPal标志
+peace	E3A2	和平符号
+pen	E3AA	钢笔	墨水笔|fountain pen|fountain pens|pens
+pen-nib	E3AC	钢笔尖
+pen-nib-straight	E64A	直立钢笔尖
+pencil	E3AE	铅笔	鉛筆	铅笔|pencil|pencils
+pencil-circle	E3B0	圆形铅笔
+pencil-line	E3B2	带底线铅笔
+pencil-ruler	E906	铅笔和尺子
+pencil-simple	E3B4	简式铅笔
+pencil-simple-line	EBC6	简式带底线铅笔
+pencil-simple-slash	ECF6	禁用简式铅笔
+pencil-slash	ECF8	禁用铅笔
+pentagon	EC7E	五边形
+pentagram	EC5C	五芒星
+pepper	E94A	辣椒	红辣椒|青辣椒|chili|chilli|chilli pepper|hot pepper|hot peppers|capsicum|甜椒|彩椒	辣椒|chili pepper|chili peppers
+percent	E3B6	百分号
+person	E3A8	人物
+person-arms-spread	ECFE	张开双臂的人
+person-simple	E72E	简式人物
+person-simple-bike	E734	骑车的人
+person-simple-circle	EE58	圆形简式人物
+person-simple-hike	ED54	徒步的人
+person-simple-run	E730	跑步的人
+person-simple-ski	E71C	双板滑雪的人
+person-simple-snowboard	E71E	单板滑雪的人
+person-simple-swim	E736	游泳的人
+person-simple-tai-chi	ED5C	打太极的人
+person-simple-throw	E732	投掷的人
+person-simple-walk	E73A	走路的人
+perspective	EBE6	透视
+phone	E3B8	电话	telephone|telephones|电话机|座机
+phone-call	E3BA	通话
+phone-disconnect	E3BC	挂断电话
+phone-incoming	E3BE	来电
+phone-list	E3CC	通话列表
+phone-outgoing	E3C0	拨出电话
+phone-pause	E3CA	暂停通话
+phone-plus	EC56	新增电话
+phone-slash	E3C2	禁用电话
+phone-transfer	E3C6	转接电话
+phone-x	E3C4	带叉电话
+phosphor-logo	E3CE	Phosphor标志
+pi	EC80	圆周率符号
+piano-keys	E9C8	钢琴键
+picnic-table	EE26	野餐桌	野餐台|picnic tables
+picture-in-picture	E64C	画中画
+piggy-bank	EA04	小猪存钱罐	存钱罐|储蓄罐
+pill	E700	药丸	药片|胶囊|pills|capsule|capsules|medicine tablet
+ping-pong	EA42	乒乓球
+pint-glass	EDD0	品脱杯	啤酒玻璃杯|pint glasses
+pinterest-logo	E64E	Pinterest标志
+pinwheel	EB9C	风车玩具	玩具风车
+pipe	ED86	管道	水管|pipes
+pipe-wrench	ED88	管钳	管子扳手|pipe spanner
+pix-logo	ECC2	Pix标志
+pizza	E796	披萨	比萨饼	披萨|比萨|pizza|pizzas
+placeholder	E650	占位符
+planet	E652	行星
+plant	EBAE	植物	绿植|花草|plants
+play	E3D0	播放
+play-circle	E3D2	圆形播放
+play-pause	E8BE	播放暂停
+playlist	E6AA	播放列表
+plug	E946	插头	电源插头|电插头|plugs for power|power plug
+plug-charging	EB5C	充电插头
+plugs	EB56	两个插头
+plugs-connected	EB5A	已连接插头
+plus	E3D4	加号
+plus-circle	E3D6	圆形加号
+plus-minus	E3D8	正负号
+plus-square	ED4A	方框加号
+poker-chip	E594	筹码
+police-car	EC4A	警车
+polygon	E6D0	多边形
+popcorn	EB4E	爆米花	苞米花
+popsicle	EBBE	冰棒	棒冰|ice pop|ice pops	冰棒|冰棍|popsicle|popsicles
+potted-plant	EC22	盆栽	盆景|盆栽植物	盆栽|potted plant|potted plants
+power	E3DA	电源键
+prescription	E7A2	处方
+presentation	E654	演示文稿
+presentation-chart	E656	演示图表
+printer	E3DC	打印机		打印机|printer|printers
+prohibit	E3DE	禁止符号
+prohibit-inset	E3E0	内嵌禁止符号
+projector-screen	E658	投影幕	投影屏幕|幕布
+projector-screen-chart	E65A	带图表投影幕
+pulse	E000	脉冲波	activity
+push-pin	E3E2	图钉	按钉|thumbtack|thumbtacks|drawing pin
+push-pin-simple	E65C	简式图钉
+push-pin-simple-slash	E65E	禁用简式图钉
+push-pin-slash	E3E4	禁用图钉
+puzzle-piece	E596	拼图块	拼图片|jigsaw piece
+qr-code	E3E6	二维码
+question	E3E8	圆圈问号
+question-mark	E3E9	问号
+queue	E6AC	队列
+quotes	E660	引号
+rabbit	EAC2	兔子	兔|rabbits|bunny
+racquet	EE02	球拍	racket|tennis racket|badminton racket|tennis racquet|badminton racquet|网球拍|羽毛球拍
+radical	E3EA	根号
+radio	E77E	收音机	无线电收音机
+radio-button	EB08	单选按钮
+radioactive	E9DC	放射性标志
+rainbow	E598	彩虹
+rainbow-cloud	E59A	彩虹云
+ranking	ED62	排名
+read-cv-logo	ED0C	Read.cv标志
+receipt	E3EC	收据	小票|receipts
+receipt-x	ED40	带叉收据
+record	E3EE	录制
+rectangle	E3F0	矩形
+rectangle-dashed	E3F2	虚线矩形
+recycle	E75A	回收标志
+reddit-logo	E59C	Reddit标志
+repeat	E3F6	循环播放
+repeat-once	E3F8	单次循环
+replit-logo	EB8A	Replit标志
+resize	ED6E	调整大小
+rewind	E6A8	快退
+rewind-circle	E3FA	圆形快退
+road-horizon	E838	延伸到地平线的路
+robot	E762	机器人
+rocket	E3FC	火箭
+rocket-launch	E3FE	发射火箭
+rows	E5A2	行布局
+rows-plus-bottom	E59E	下方新增行
+rows-plus-top	E5A0	上方新增行
+rss	E400	RSS订阅
+rss-simple	E402	简式RSS订阅
+rug	EA1A	地毯	毯子|地垫|carpet|carpets|rugs
+ruler	E6B8	尺子	直尺|尺|rulers
+sailboat	E78A	帆船
+scales	E750	天平	秤盘天平|balance scale
+scan	EBB6	扫描框
+scan-smiley	EBB4	扫描笑脸
+scissors	EAE0	剪刀	剪子|scissor	剪刀|scissors
+scooter	E820	滑板车
+screencast	E404	投屏
+screwdriver	E86E	螺丝刀	起子|改锥|螺絲刀	螺丝刀|screwdriver|screwdrivers
+scribble	E806	涂鸦
+scribble-loop	E662	环形涂鸦
+scroll	EB7A	卷轴
+seal	E604	徽章	circle-wavy
+seal-check	E606	认证徽章	circle-wavy-check
+seal-percent	E60A	折扣徽章
+seal-question	E608	带问号徽章	circle-wavy-question
+seal-warning	E60C	警告徽章	circle-wavy-warning
+seat	EB8E	座椅
+seatbelt	EDFE	安全带	安全束带|seat belt
+security-camera	ECA4	监控摄像头	surveillance camera|CCTV camera|监控探头
+selection	E69A	选区
+selection-all	E746	全选选区
+selection-background	EAF8	背景选区
+selection-foreground	EAF6	前景选区
+selection-inverse	E744	反选选区
+selection-plus	E69C	新增选区
+selection-slash	E69E	禁用选区
+shapes	EC5E	组合图形
+share	E406	分享
+share-fat	ED52	粗箭头分享
+share-network	E408	节点分享
+shield	E40A	盾牌
+shield-check	E40C	带勾盾牌
+shield-checkered	E708	棋盘格盾牌
+shield-chevron	E40E	带折角盾牌
+shield-plus	E706	带加号盾牌
+shield-slash	E410	禁用盾牌
+shield-star	EC34	带星盾牌
+shield-warning	E412	警告盾牌
+shipping-container	E78C	集装箱
+shirt-folded	EA92	折叠衬衫	襯衫|folded shirt	衬衫|shirt|shirts
+shooting-star	ECFA	流星
+shopping-bag	E416	购物袋	购物手提袋|shopping bags
+shopping-bag-open	E418	敞口购物袋
+shopping-cart	E41E	购物车
+shopping-cart-simple	E420	简式购物车
+shovel	E9E6	铲子	铁锹|锹|shovels
+shower	E776	淋浴喷头	花洒|花灑|shower head|showerhead
+shrimp	EAB4	虾	蝦|基围虾|明虾|大虾|prawn|prawns	虾仁|对虾|shrimp|shrimps
+shuffle	E422	随机播放
+shuffle-angular	E424	折线随机播放
+shuffle-simple	E426	简式随机播放
+sidebar	EAB6	侧边栏
+sidebar-simple	EC24	简式侧边栏
+sigma	EAB8	求和符号
+sign-in	E428	登录
+sign-out	E42A	退出登录
+signature	EBAC	签名
+signpost	E89C	指路牌
+sim-card	E664	SIM卡
+siren	E9B8	警示灯
+sketch-logo	E42C	Sketch标志
+skip-back	E5A4	上一首
+skip-back-circle	E42E	圆形上一首
+skip-forward	E5A6	下一首
+skip-forward-circle	E430	圆形下一首
+skull	E916	骷髅头
+skype-logo	E8DC	Skype标志
+slack-logo	E5A8	Slack标志
+sliders	E432	调节滑块
+sliders-horizontal	E434	水平调节滑块
+slideshow	ED32	幻灯片
+smiley	E436	笑脸
+smiley-angry	EC62	生气表情
+smiley-blank	E438	空白表情
+smiley-meh	E43A	冷淡表情
+smiley-melting	EE56	融化笑脸
+smiley-nervous	E43C	紧张表情
+smiley-sad	E43E	难过表情
+smiley-sticker	E440	笑脸贴纸
+smiley-wink	E666	眨眼笑脸
+smiley-x-eyes	E442	叉眼表情
+snapchat-logo	E668	Snapchat标志
+sneaker	E80C	运动鞋	鞋子|球鞋|trainers|running shoes|sports shoes	运动鞋|跑鞋|sneaker|sneakers
+sneaker-move	ED60	移动中的运动鞋
+snowflake	E5AA	雪花
+soccer-ball	E716	足球	soccer balls|football ball
+sock	ECCE	袜子	襪子	袜子|sock|socks
+solar-panel	ED7A	太阳能板	光伏板|光伏太阳能板
+solar-roof	ED7B	太阳能屋顶
+sort-ascending	E444	升序排序
+sort-descending	E446	降序排序
+soundcloud-logo	E8DE	SoundCloud标志
+spade	E448	黑桃牌花色
+sparkle	E6A2	闪光星
+speaker-hifi	EA08	高保真音箱	音箱|音响|hi fi speaker|sound box
+speaker-high	E44A	高音量扬声器
+speaker-low	E44C	低音量扬声器
+speaker-none	E44E	零音量扬声器
+speaker-simple-high	E450	简式高音量扬声器
+speaker-simple-low	E452	简式低音量扬声器
+speaker-simple-none	E454	简式零音量扬声器
+speaker-simple-slash	E456	简式禁用扬声器
+speaker-simple-x	E458	简式静音扬声器
+speaker-slash	E45A	禁用扬声器
+speaker-x	E45C	静音扬声器
+speedometer	EE74	速度表
+sphere	EE66	球体
+spinner	E66A	加载指示
+spinner-ball	EE28	圆点加载指示
+spinner-gap	E66C	缺口环形加载指示
+spiral	E9FA	螺旋
+split-horizontal	E872	水平分割
+split-vertical	E876	垂直分割
+spotify-logo	E66E	Spotify标志
+spray-bottle	E7E4	喷雾瓶	喷瓶|噴霧瓶|喷壶	喷雾瓶|spray bottle|spray bottles
+square	E45E	正方形
+square-half	E462	半填充正方形
+square-half-bottom	EB16	下半填充正方形
+square-logo	E690	Square标志
+square-split-horizontal	E870	水平分割方框
+square-split-vertical	E874	垂直分割方框
+squares-four	E464	四个方块
+stack	E466	堆叠
+stack-minus	EDF4	减少堆叠
+stack-overflow-logo	EB78	Stack Overflow标志
+stack-plus	EDF6	增加堆叠
+stack-simple	E468	简式堆叠
+stairs	E8EC	楼梯
+stamp	EA48	印章	盖章印|stamps
+standard-definition	EA90	标清
+star	E46A	星星
+star-and-crescent	ECF4	星月符号
+star-four	E6A4	四角星
+star-half	E70A	半星
+star-of-david	E89E	大卫之星
+steam-logo	EAD4	Steam标志
+steering-wheel	E9AC	方向盘
+steps	ECBE	台阶
+stethoscope	E7EA	听诊器
+sticker	E5AC	贴纸	stickers
+stool	EA44	凳子	小凳子|板凳|stools
+stop	E46C	停止
+stop-circle	E46E	圆形停止
+storefront	E470	店面
+strategy	EA3A	策略图
+stripe-logo	E698	Stripe标志
+student	E73E	学生
+subset-of	EDC0	子集符号
+subset-proper-of	EDB6	真子集符号
+subtitles	E1A8	字幕
+subtitles-slash	E1A6	禁用字幕
+subtract	EBD6	图形相减
+subtract-square	EBD4	方形相减
+subway	E498	地铁
+suitcase	E5AE	行李箱	箱包行李	行李箱|suitcase|suitcases
+suitcase-rolling	E9B0	拉杆行李箱
+suitcase-simple	E5B0	简式行李箱
+sun	E472	太阳
+sun-dim	E474	弱日光
+sun-horizon	E5B6	地平线太阳
+sunglasses	E816	太阳镜	墨鏡|sun glasses	太阳镜|墨镜|sunglasses
+superset-of	EDB8	超集符号
+superset-proper-of	EDB4	真超集符号
+swap	E83C	交换
+swatches	E5B8	色卡
+swimming-pool	ECB6	游泳池
+sword	E5BA	剑
+synagogue	ECEC	犹太会堂
+syringe	E968	注射器	针筒|注射针|syringes
+t-shirt	E670	T恤	T恤衫|tee shirt	T恤|t shirt|t shirts|tshirt|tshirts
+table	E476	表格
+tabs	E778	标签页
+tag	E478	标签
+tag-chevron	E672	折角标签
+tag-simple	E47A	简式标签
+target	E47C	靶心
+taxi	E902	出租车
+tea-bag	E8E6	茶包	袋泡茶	茶包|茶袋|tea bag|tea bags|teabag|teabags
+telegram-logo	E5BC	Telegram标志
+television	E754	电视机	电视|電視|TV|TV set|televisions
+television-simple	EAE6	简式电视机
+tennis-ball	E720	网球
+tent	E8BA	帐篷
+terminal	E47E	终端
+terminal-window	EAE8	终端窗口
+test-tube	E7A0	试管
+text-a-underline	ED34	带下划线字母A
+text-aa	E6EE	字号文字
+text-align-center	E480	文字居中
+text-align-justify	E482	文字两端对齐
+text-align-left	E484	文字左对齐
+text-align-right	E486	文字右对齐
+text-b	E5BE	粗体文字	text-bolder
+text-columns	EC96	文字分栏
+text-h	E6BA	标题文字
+text-h-five	E6C4	5级标题文字
+text-h-four	E6C2	4级标题文字
+text-h-one	E6BC	1级标题文字
+text-h-six	E6C6	6级标题文字
+text-h-three	E6C0	3级标题文字
+text-h-two	E6BE	2级标题文字
+text-indent	EA1E	增加文字缩进
+text-italic	E5C0	斜体文字
+text-outdent	EA1C	减少文字缩进
+text-strikethrough	E5C2	删除线文字
+text-subscript	EC98	下标文字
+text-superscript	EC9A	上标文字
+text-t	E48A	文字工具
+text-t-slash	E488	禁用文字工具
+text-underline	E5C4	下划线文字
+textbox	EB0A	文本框
+thermometer	E5C6	温度计	體溫計	温度计|体温计|thermometer|thermometers
+thermometer-cold	E5C8	低温温度计
+thermometer-hot	E5CA	高温温度计
+thermometer-simple	E5CC	简式温度计
+threads-logo	ED9E	Threads标志
+three-d	EA5A	三维图形	3D|三维
+thumbs-down	E48C	拇指向下
+thumbs-up	E48E	拇指向上
+ticket	E490	票券	门票|车票|tickets
+tidal-logo	ED1C	Tidal标志
+tiktok-logo	EAF2	TikTok标志
+tilde	EDA8	波浪号
+timer	E492	计时器
+tip-jar	E7E2	小费罐
+tipi	ED30	圆锥帐篷
+tire	EDD2	轮胎	輪胎|tyre|tires|tyres
+toggle-left	E674	向左拨动开关
+toggle-right	E676	向右拨动开关
+toilet	E79A	马桶	洗手间马桶|坐便器
+toilet-paper	E79C	卫生纸	厕所纸|toilet rolls|toilet tissue	卫生纸|衛生紙|卷纸|卷筒纸|toilet paper|toilet roll
+toolbox	ECA0	工具箱	工具盒|tool box|tool boxes	工具箱|toolbox|toolboxes
+tooth	E9CC	牙齿
+tornado	E88C	龙卷风
+tote	E494	托特包	帆布托特包|tote bag|tote bags
+tote-simple	E678	简式托特包
+towel	EDE6	毛巾	擦手巾|bath towel|hand towel	毛巾|浴巾|towel|towels
+tractor	EC6E	拖拉机
+trademark	E9F0	商标符号
+trademark-registered	E3F4	注册商标符号
+traffic-cone	E9A8	交通锥
+traffic-sign	E67A	交通标志
+traffic-signal	E9AA	交通信号灯
+train	E496	火车
+train-regional	E49E	区域列车
+train-simple	E4A0	简式火车
+tram	E9EC	有轨电车
+translate	E4A2	翻译
+trash	E4A6	垃圾桶	垃圾筒|垃圾篓|trash can|garbage bin|garbage can|wastebasket
+trash-simple	E4A8	简式垃圾桶
+tray	E4AA	托盘	餐盘托盘|trays
+tray-arrow-down	E010	带向下箭头的收件托盘	archive-tray
+tray-arrow-up	EE52	带向上箭头的发件托盘
+treasure-chest	EDE2	宝箱
+tree	E6DA	树
+tree-evergreen	E6DC	常绿树
+tree-palm	E91A	棕榈树
+tree-structure	E67C	树状结构
+tree-view	EE48	树状视图
+trend-down	E4AC	下降趋势
+trend-up	E4AE	上升趋势
+triangle	E4B0	三角形
+triangle-dashed	E4B2	虚线三角形
+trolley	E5B2	手推车
+trolley-suitcase	E5B4	行李手推车
+trophy	E67E	奖杯
+truck	E4B4	卡车
+truck-trailer	E4B6	拖挂卡车
+tumblr-logo	E8D4	Tumblr标志
+twitch-logo	E5CE	Twitch标志
+twitter-logo	E4BA	Twitter小鸟标志
+umbrella	E684	雨伞	伞	雨伞|雨傘|umbrella|umbrellas
+umbrella-simple	E686	简式雨伞
+union	EDBE	并集符号
+unite	E87E	图形合并
+unite-square	E878	方形合并
+upload	E4BE	上传
+upload-simple	E4C0	简式上传
+usb	E956	USB接口	通用串行总线|USB插口
+user	E4C2	用户
+user-check	EAFA	已确认用户
+user-circle	E4C4	圆形用户
+user-circle-check	EC38	圆形已确认用户
+user-circle-dashed	EC36	虚线圆形用户
+user-circle-gear	E4C6	圆形用户设置
+user-circle-minus	E4C8	圆形移除用户
+user-circle-plus	E4CA	圆形新增用户
+user-focus	E6FC	聚焦用户
+user-gear	E4CC	用户设置
+user-list	E73C	用户列表
+user-minus	E4CE	移除用户
+user-plus	E4D0	新增用户
+user-rectangle	E4D2	矩形用户
+user-sound	ECA8	有声用户
+user-square	E4D4	方形用户
+user-switch	E756	切换用户
+users	E4D6	用户群
+users-four	E68C	四个用户
+users-three	E68E	三个用户
+van	E826	厢式车
+vault	E76E	保险库
+vector-three	EE62	三点矢量
+vector-two	EE64	两点矢量
+vibrate	E4D8	振动
+video	E740	视频
+video-camera	E4DA	摄像机
+video-camera-slash	E4DC	禁用摄像机
+video-conference	EDCE	视频会议
+vignette	EBA2	暗角
+vinyl-record	ECAC	黑胶唱片
+virtual-reality	E7B8	虚拟现实
+virus	E7D6	病毒
+visor	EE2A	护目面罩
+voicemail	E4DE	语音留言
+volleyball	E726	排球
+wall	E688	墙
+wallet	E68A	钱包	钱夹|皮夹|錢包	钱包|wallet|wallets
+warehouse	ECD4	仓库
+warning	E4E0	三角警告
+warning-circle	E4E2	圆形警告
+warning-diamond	E7FC	菱形警告
+warning-octagon	E4E4	八边形警告
+washing-machine	EDE8	洗衣机	洗衣機|washing machines|washer	洗衣机|washing machine
+watch	E4E6	手表	手錶|电子手表|wristwatches	手表|腕表|wristwatch|watches
+wave-sawtooth	EA9C	锯齿波
+wave-sine	EA9A	正弦波
+wave-square	EA9E	方波
+wave-triangle	EAA0	三角波
+waveform	E802	波形
+waveform-slash	E800	禁用波形
+waves	E6DE	波浪
+webcam	E9B2	网络摄像头	电脑摄像头|webcams
+webcam-slash	ECDC	禁用网络摄像头
+webhooks-logo	ECAE	Webhooks标志
+wechat-logo	E8D2	微信标志
+whatsapp-logo	E5D0	WhatsApp标志
+wheelchair	E4E8	轮椅	輪椅|wheelchairs
+wheelchair-motion	E89A	移动中的轮椅
+wifi-high	E4EA	强无线网络信号
+wifi-low	E4EC	弱无线网络信号
+wifi-medium	E4EE	中等无线网络信号
+wifi-none	E4F0	无无线网络信号
+wifi-slash	E4F2	禁用无线网络
+wifi-x	E4F4	无线网络错误
+wind	E5D2	风
+windmill	E9F8	风车
+windows-logo	E692	Windows标志
+wine	E6B2	葡萄酒	红葡萄酒|白葡萄酒|red wine|white wine|wine bottle	葡萄酒|红酒|wine
+wrench	E5D4	扳手	扳子|spanner|spanners	扳手|wrench|wrenches
+x	E4F6	叉号
+x-circle	E4F8	圆形叉号
+x-logo	E4BC	X标志
+x-square	E4FA	方框叉号
+yarn	ED9A	毛线团	毛线|线团|毛線團|ball of yarn|yarn ball
+yin-yang	E92A	阴阳图
+youtube-logo	E4FC	YouTube标志

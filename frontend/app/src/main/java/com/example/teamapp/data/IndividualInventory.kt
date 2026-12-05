@@ -20,15 +20,21 @@ internal fun StockItem.individualItems(): List<StockItem> {
 }
 
 internal fun namesShareProduct(first: String, second: String): Boolean {
-    val a = first.trim().lowercase(); val b = second.trim().lowercase()
-    return a == b || a.windowed(2).any { it in b }
+    val a = first.trim().lowercase()
+    val b = second.trim().lowercase()
+    return a == b || (minOf(a.length, b.length) >= 2 && (a in b || b in a))
 }
 
 /** Local guest mode follows the same display model; cloud membership remains server-owned. */
 internal fun localInventoryProducts(items: List<StockItem>): List<CloudProduct> {
     val groups = mutableListOf<MutableList<StockItem>>()
     items.forEach { item ->
-        val group = groups.firstOrNull { namesShareProduct(it.first().name, item.name) }
+        val group = groups.firstOrNull {
+            val first = it.first()
+            InventoryContract.category(first.category) == InventoryContract.category(item.category) &&
+                (InventoryContract.unit(first.unit) ?: first.unit) == (InventoryContract.unit(item.unit) ?: item.unit) &&
+                namesShareProduct(first.name, item.name)
+        }
         if (group == null) groups += mutableListOf(item) else group += item
     }
     return groups.map { group ->
@@ -36,3 +42,10 @@ internal fun localInventoryProducts(items: List<StockItem>): List<CloudProduct> 
         CloudProduct("local:${first.id}", first.name, "", first.unit, first.category, 1, group)
     }
 }
+
+internal val CloudProduct.localMinimum get() = batches.maxOfOrNull { it.minimum } ?: 0.0
+
+internal fun CloudProduct.localPurchaseSource(purchases: List<Purchase>): StockItem =
+    batches.firstOrNull { batch -> purchases.any { it.itemId == batch.id } }
+        ?: batches.firstOrNull { it.activeBatch }
+        ?: batches.first()

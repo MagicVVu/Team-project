@@ -3,33 +3,75 @@ package com.example.teamapp.ui.ring
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.teamapp.R
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.tr
 import com.example.teamapp.ui.i18n.rememberUiStrings
+import java.time.LocalDate
 
-/** Every row has a durable server identity and represents one physical object. */
+/** Every row represents one physical object with a stable identity. */
 @Composable
 internal fun ProductInventoryDetail(product: CloudProduct, cloudMode: Boolean = true, knowledgeAvailable: Boolean = false,
+    purchasePlanned: Boolean = false, onPlanPurchase: (() -> Unit)? = null, onOpenItem: ((StockItem) -> Unit)? = null,
+    actionPanelVisible: Boolean = false,
     action: (StockItem, String) -> Unit) {
     val s = rememberUiStrings()
     val summary = product.ringItem(s.english)
     var showEnded by remember(product.id) { mutableStateOf(false) }
-    val endedCount = product.batches.size - product.count
-    val records = if (showEnded) product.batches else product.activeItems
+    val activeItems = product.activeItems
+    val count = activeItems.size
+    val minimum = if (cloudMode) summary.minimum else product.localMinimum
+    val endedCount = product.batches.size - count
+    val records = if (showEnded) product.batches else activeItems
+    val listState = rememberLazyListState()
+    val quantity = count.toString()
+    val flip = remember(product.id) { StockQuantityFlip(quantity) }
+    val unit = if (cloudMode) s.get(if (count == 1) R.string.ui_detail_one_item else R.string.ui_detail_items)
+        else s.unit(product.baseUnit, quantity)
+    var returningFromAction by remember(product.id) { mutableStateOf(false) }
+    val today = LocalDate.now()
+    LaunchedEffect(quantity, actionPanelVisible) {
+        if (actionPanelVisible) {
+            returningFromAction = true
+        } else {
+            if (returningFromAction && flip.faces.second != quantity) listState.scrollToItem(0)
+            returningFromAction = false
+            flip.turnTo(quantity)
+        }
+    }
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
     LazyColumn(Modifier.fillMaxSize().testTag("product-inventory-detail"),
+        state = listState,
         contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text(product.name, style = MaterialTheme.typography.headlineSmall)
-            if (product.specification.isNotBlank()) Text(product.specification)
-            Text(s.label(product.category), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(summary.stockCountText, style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                RingItemIllustration(summary, Modifier.size(44.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(product.name, style = MaterialTheme.typography.headlineSmall)
+                    if (product.specification.isNotBlank()) Text(product.specification)
+                    Text(s.label(product.category), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                StockQuantityPlate(flip, unit, Modifier.testTag("product-detail-quantity"))
+                if (flip.faces.second.toInt() < minimum) RestockDetailLabel()
+            }
+            if (!cloudMode && minimum > 0) {
+                Text(s.get(R.string.ui_minimum_stock) + (if (s.english) ": " else "：") +
+                    "${minimum.display()} ${product.baseUnit}", style = MaterialTheme.typography.bodySmall)
+            }
+            if (onPlanPurchase != null) {
+                FilledTonalButton(onClick = onPlanPurchase, modifier = Modifier.testTag("product-purchase-plan")) {
+                    Text(s.get(if (purchasePlanned) R.string.ui_on_list___adjust else R.string.ui_add_to_list))
+                }
+            }
             Text(if (s.english) "Each row is one item. Open, edit or use each item separately." else "每行代表一件物品，可分别编辑、开封或消耗。",
                 style = MaterialTheme.typography.bodySmall)
             if (endedCount > 0) TextButton(onClick = { showEnded = !showEnded }, modifier = Modifier.testTag("product-show-ended")) {
@@ -48,14 +90,23 @@ internal fun ProductInventoryDetail(product: CloudProduct, cloudMode: Boolean = 
                     Text((if (s.english) "Location: " else "位置：") + batch.location)
                     Text((if (s.english) "Expiry: " else "有效期：") + batch.expiry.ifBlank { if (s.english) "Not recorded" else "未登记" })
                     Text((if (s.english) "Stocked on: " else "入库日期：") + batch.purchasedAt.ifBlank { if (s.english) "Not recorded" else "未登记" })
-                    Text((if (s.english) "Opening status: " else "开封状态：") +
-                        if (batch.openedAt.isBlank()) { if (s.english) "Unopened" else "未开封" }
-                        else { if (s.english) "Opened" else "已开封" })
+                    if (batch.openedAt.isBlank()) {
+                        Text(s.tr("开封状态：未开封", "Opening status: Unopened"))
+                    } else {
+                        OpeningSticker(batch.openedAt, today, Modifier.testTag("product-opening-${batch.id}"))
+                        Text(s.get(R.string.ui_preview_opened, batch.openedAt),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     if (batch.activeBatch) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { action(batch, "编辑物品") }) { Text(if (s.english) "Edit" else "编辑") }
                             TextButton(onClick = { action(batch, "消耗库存") }, modifier = Modifier.testTag("consume-item-${batch.id}")) { Text(if (s.english) "Use this item" else "消耗这件") }
                             if (cloudMode) TextButton(onClick = { action(batch, "批次操作") }) { Text(if (s.english) "More" else "更多") }
+                            if (onOpenItem != null && batch.openedAt.isBlank()) {
+                                TextButton(onClick = { onOpenItem(batch) }, modifier = Modifier.testTag("open-item-${batch.id}")) {
+                                    Text(s.get(R.string.ui_open_2))
+                                }
+                            }
                         }
                     }
                     if (knowledgeAvailable) TextButton(onClick = { action(batch, "知识依据") }) {

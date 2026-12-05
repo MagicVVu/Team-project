@@ -13,6 +13,26 @@ object ChatMessages {
         if (Regex("[A-Z][A-Z0-9_]{2,}(?::[^\\s]*)?").matches(text.trim()))
             reason(text.substringBefore(":"), if (locale == "en") "Please review the current information and try again." else "请核对当前信息后继续。", locale)
         else text
+    private const val UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    private const val BATCH_LABEL = "(?:批次(?:编号|ID)?|batch(?:[ _-]+id)?)"
+    private val batchAside = Regex("""[（(]\s*$BATCH_LABEL\s*[:：#]?\s*(?:$UUID|[0-9a-f]{8})\s*[)）]""", RegexOption.IGNORE_CASE)
+    private val batchReference = Regex("""$BATCH_LABEL\s*[:：#]?\s*(?:$UUID|[0-9a-f]{8})(?![0-9a-f-])""", RegexOption.IGNORE_CASE)
+    private val uuid = Regex(UUID, RegexOption.IGNORE_CASE)
+    private val metadata = Regex("""^(?:[-*]\s*)?["`]*(?:(?:batch|inventory_item|item|product|task|draft|request|operation|trace|user|household)_id|(?:expected_|original_|task_|draft_|batch_)?version|(?:task_|draft_)?revision)["`]*\s*[:=：]""", RegexOption.IGNORE_CASE)
+
+    private val repeatedSpaces = Regex(" {2,}")
+
+    internal fun displayText(text: String): String = text.lineSequence()
+        .filterNot { line ->
+            val label = line.trim().trim('*', '#', '[', ']', '【', '】', '`').trim()
+            label == "已回答" || label.equals("Answered", ignoreCase = true) || metadata.containsMatchIn(line.trim())
+        }
+        .map { line ->
+            val cleaned = uuid.replace(batchReference.replace(batchAside.replace(line, ""), ""), "")
+            (if (cleaned != line) repeatedSpaces.replace(cleaned, " ") else cleaned).trimEnd()
+        }
+        .joinToString("\n")
+        .trim()
 
     fun reason(code: String, fallback: String = "请核对当前任务后继续", locale: String = "zh-CN"): String = if (locale == "en") english(code, fallback) else when (code) {
         "WORK_PLAN_REVISION_CONFLICT" -> "任务进度已变化，已保留你的输入。请核对最新进度后继续。"

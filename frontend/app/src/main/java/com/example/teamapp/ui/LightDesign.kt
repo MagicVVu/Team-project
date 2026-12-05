@@ -247,14 +247,18 @@ internal fun StockRow(item: StockItem, days: Int, action: () -> Unit) {
 }
 
 @Composable
-internal fun GuestShoppingPage(store: InventoryStore, action: (String, String) -> Unit, notify: (String) -> Unit) {
+internal fun GuestShoppingPage(store: InventoryStore, action: (String, String) -> Unit, notify: (String) -> Unit,
+    purchaseStamp: StampedPurchase<Purchase>?, showPurchaseStamp: Boolean
+) {
     val strings = rememberUiStrings()
     val colors = MaterialTheme.colorScheme
     val inventory = store.items
     val purchases = store.purchases
-    val planned = remember(inventory, purchases) {
+    val retainedStamp = purchaseStamp?.takeUnless { stamp -> purchases.any { it.itemId == stamp.entry.itemId } }
+    val planned = remember(inventory, purchases, retainedStamp) {
         val byId = inventory.associateBy { it.id }
-        purchases.mapNotNull { task -> byId[task.itemId]?.let { task to it } }
+        val visiblePurchases = retainedStamp?.retainIn(purchases) { it.itemId == retainedStamp.entry.itemId } ?: purchases
+        visiblePurchases.mapNotNull { task -> byId[task.itemId]?.let { task to it } }
     }
     ShoppingPaperList(paperItems = maxOf(1, planned.size) + 2) {
         item(key = "shopping-summary") {
@@ -263,7 +267,7 @@ internal fun GuestShoppingPage(store: InventoryStore, action: (String, String) -
                     Modifier.padding(end = AssistantMascotWidth))
             }
         }
-        item(key = "shopping-title") { ShoppingPaperHeading(planned.size) }
+        item(key = "shopping-title") { ShoppingPaperHeading(purchases.size) }
         if (planned.isEmpty()) item(key = "shopping-empty") {
             ShoppingPaperRow {
                 MewEmptyState(strings.get(R.string.ui_your_shopping_list_is_empty_2), strings.get(R.string.ui_use_the_stock_suggestions_below_to))
@@ -271,7 +275,8 @@ internal fun GuestShoppingPage(store: InventoryStore, action: (String, String) -
         }
         items(planned, key = { "purchase-${it.first.itemId}" }) { (task, item) ->
             ShoppingPaperRow(Modifier.animateItem()) {
-                CompactPurchaseRow(item, task.quantity,
+                CompactPurchaseRow(item, task.quantity, stamped = task.itemId == retainedStamp?.entry?.itemId,
+                    showStamp = showPurchaseStamp,
                     illustration = { StockIllustration(item, Modifier.size(24.dp)) },
                     adjust = { action(item.id, "调整采购数量") },
                     remove = { store.removePlan(item.id); notify(strings.get(R.string.ui_removed_from_shopping_list)) },
@@ -284,15 +289,21 @@ internal fun GuestShoppingPage(store: InventoryStore, action: (String, String) -
                 DesignSection(strings.get(R.string.ui_stock_suggestions), strings.get(R.string.ui_check_the_actual_quantity))
             }
         }
-        val low = inventory.filter { it.status(store.reminderDays).low }
+        val low = store.localProducts.filter { it.count < it.localMinimum }
         if (low.isEmpty()) item(key = "recommendations-empty") { Text(strings.get(R.string.ui_no_items_are_below_their_minimum_2), fontSize = 12.sp, color = colors.onSurfaceVariant, modifier = Modifier.animateItem()) }
-        items(low, key = { "recommendation-${it.id}" }) { item ->
+        items(low, key = { "recommendation-${it.id}" }) { product ->
+            val source = product.localPurchaseSource(purchases)
+            val alreadyPlanned = purchases.any { it.itemId == source.id }
+            val count = product.count
+            val minimum = product.localMinimum
+            val unit = product.baseUnit
             SharedCard(colors.secondaryContainer, modifier = Modifier.animateItem().padding(bottom = 10.dp)) {
-                Text(item.name, fontWeight = FontWeight.Bold)
+                Text(product.name, fontWeight = FontWeight.Bold)
                 Text(strings.get(R.string.ui_current___minimum_suggested_restock__at,
-                    item.quantity.display(), item.unit, item.minimum.display(), item.unit, (item.minimum - item.quantity).display(), item.unit), fontSize = 12.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
-                OutlinedButton(onClick = { action(item.id, if (store.purchases.any { it.itemId == item.id }) "调整采购数量" else "加入采购清单") }) {
-                    Text(if (store.purchases.any { it.itemId == item.id }) strings.get(R.string.ui_on_list___adjust) else strings.get(R.string.ui_add_to_list))
+                    count.toString(), unit, minimum.display(), unit, (minimum - count).display(), unit),
+                    fontSize = 12.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
+                OutlinedButton(onClick = { action(source.id, if (alreadyPlanned) "调整采购数量" else "加入采购清单") }) {
+                    Text(strings.get(if (alreadyPlanned) R.string.ui_on_list___adjust else R.string.ui_add_to_list))
                 }
             }
         }
@@ -301,7 +312,7 @@ internal fun GuestShoppingPage(store: InventoryStore, action: (String, String) -
 
 @Composable
 private fun CompactPurchaseRow(
-    item: StockItem, quantity: Double,
+    item: StockItem, quantity: Double, stamped: Boolean, showStamp: Boolean,
     illustration: @Composable () -> Unit, adjust: () -> Unit, remove: () -> Unit, purchase: () -> Unit
 ) {
     val strings = rememberUiStrings()
@@ -318,7 +329,8 @@ private fun CompactPurchaseRow(
                 Text("${quantity.display()} ${item.unit}", fontSize = 11.sp, lineHeight = 16.sp, color = muted)
             }
             Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
-                Button(onClick = purchase, modifier = Modifier.height(32.dp), shape = RoundedCornerShape(8.dp),
+                if (stamped) PurchaseStamp(showStamp)
+                else Button(onClick = purchase, modifier = Modifier.height(32.dp), shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (light) DesignSoft else Color(0xFF3A4334),
                         contentColor = if (light) DesignOlive else Color(0xFFD8E3CD)),
@@ -327,11 +339,12 @@ private fun CompactPurchaseRow(
                 }
             }
             Box {
-                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)
+                if (stamped) Spacer(Modifier.size(48.dp))
+                else IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)
                     .semantics { contentDescription = strings.get(R.string.ui_more_actions_for, item.name) }) {
                     DesignGlyph("more", Modifier.size(18.dp), muted)
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenu(expanded = menuOpen && !stamped, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text(strings.get(R.string.ui_adjust_quantity)) }, onClick = { menuOpen = false; adjust() })
                     DropdownMenuItem(text = { Text(strings.get(R.string.ui_remove)) }, onClick = { menuOpen = false; remove() })
                 }
@@ -412,15 +425,17 @@ private fun DesignFact(label: String, value: String, color: Color = MaterialThem
     }
 }
 
-/** Small native illustrations remain crisp at different emulator and phone densities. */
 @Composable
 private fun StockIllustration(item: StockItem, modifier: Modifier) {
-    if (item.image.isNotBlank()) {
-        StockItemImage(item, modifier) { StockIllustration(item.copy(image = ""), Modifier.fillMaxSize()) }
-        return
+    StockItemImage(item, modifier) { artwork ->
+        val kind = when {
+            item.name.contains("奶") -> "milk"
+            item.name.contains("面包") -> "bread"
+            item.name.contains("苹果") -> "apple"
+            else -> "box"
+        }
+        DesignGlyph(kind, artwork)
     }
-    val kind = when { item.name.contains("奶") -> "milk"; item.name.contains("面包") -> "bread"; item.name.contains("苹果") -> "apple"; else -> "box" }
-    DesignGlyph(kind, modifier)
 }
 
 @Composable
