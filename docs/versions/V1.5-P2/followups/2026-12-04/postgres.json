@@ -1,0 +1,8 @@
+{
+  "production_database_accessed": false,
+  "migration_exit_code": 0,
+  "migration_head": "20261130_0016",
+  "tests_exit_code": 0,
+  "test_output": "................                                                         [100%]\n=============================== warnings summary ===============================\n../usr/local/lib/python3.12/site-packages/starlette/testclient.py:51\n  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:51: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n-------------------- generated xml file: /p2tests/junit.xml --------------------\n16 passed, 1 warning in 21.68s\n",
+  "disposable_database_removed": true
+}

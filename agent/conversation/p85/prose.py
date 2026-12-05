@@ -38,9 +38,9 @@ def household_prose(text):
 def fallback(user_text):
     """Stay on the user's topic when a proposed discussion answer is rejected."""
     if re.search(r"找不到|难找|总找", user_text):
-        return "找东西找不到，确实容易烦。可以给常用物品定个固定位置，用完归位，再给收纳盒贴标签。你最常找不到哪类东西？"
+        return "找不到东西确实容易烦。可以给常用物品留一个固定位置，用完归位，再给收纳盒贴标签。"
     if re.search(r"累|烦|省心|轻松", user_text):
-        return "听起来整理得有些累了。可以先休息一下，再从最顺手的小区域开始，收完就停，不用急着一次做好。你想先从哪里开始？"
+        return "听起来整理得有些累了。先休息一下也可以，之后从最顺手的小区域开始，收完就停，不用一次全部做好。"
     if "你好" in user_text:
         return "你好，我是 Mew。找物品、安排采购、核对家里的情况，或者聊聊怎么整理，都可以直接告诉我。"
     if re.search(r"怎么用|能做什么|能帮|如何使用|怎么查看|怎么加入", user_text):

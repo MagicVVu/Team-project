@@ -1,0 +1,61 @@
+{
+  "upload": {
+    "method": "POST",
+    "path": "/api/v1/households/{household_id}/recognitions",
+    "content_types": [
+      "image/jpeg",
+      "image/png",
+      "audio/wav"
+    ],
+    "query": {
+      "request_id": "client-stable-request-id",
+      "kind": "image",
+      "purpose": "inventory",
+      "locale": "zh-CN",
+      "language": "auto",
+      "consent": true
+    },
+    "body": "raw binary; never a public media URL"
+  },
+  "recover": {
+    "method": "GET",
+    "path": "/api/v1/households/{household_id}/recognitions/by-request/{request_id}"
+  },
+  "read": {
+    "method": "GET",
+    "path": "/api/v1/households/{household_id}/recognitions/{recognition_id}"
+  },
+  "cancel": {
+    "method": "POST",
+    "path": "/api/v1/households/{household_id}/recognitions/{recognition_id}/cancel",
+    "body": {
+      "expected_revision": 2
+    }
+  },
+  "conversation_optional_fields": {
+    "input_source": "photo",
+    "recognition": {
+      "recognition_id": "server-issued-uuid",
+      "revision": 2,
+      "candidate_ids": [
+        "server-issued-candidate-uuid"
+      ]
+    }
+  },
+  "limits": {
+    "image_bytes": 8388608,
+    "audio_bytes": 2097152,
+    "audio": "16kHz mono PCM16 WAV, up to 60 seconds",
+    "max_candidates": 30,
+    "max_parallel_provider_jobs": 2
+  },
+  "authority": "observations only; no inventory or shopping writes; final commit uses existing business confirmation",
+  "capabilities": [
+    "media_protocol",
+    "photo_recognition",
+    "voice_input",
+    "photo_cloud_enhancement",
+    "voice_cloud_transcription",
+    "photo_multiple_items"
+  ]
+}

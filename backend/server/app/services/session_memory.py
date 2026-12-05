@@ -222,9 +222,10 @@ def context_for(db, identity, home, latest):
     focus_id = info.get("focus_task_id") if in_window(latest) else None
     if focus_id:
         focus = routing.source_task(db, identity, UUID(focus_id), home)
-        if ((focus.result_json or {}).get("inventory_summary") or (focus.result_json or {}).get('household_overview')) and not reference:
+        grouped_read = (focus.result_json or {}).get('grouped_read') is True
+        if ((focus.result_json or {}).get("inventory_summary") or (focus.result_json or {}).get('household_overview') or grouped_read) and not reference and not reference_error:
             reference_error = "SUMMARY_OBJECT_SELECTION_REQUIRED"
-        for item in routing.rows(focus):
+        for item in ([] if grouped_read else routing.rows(focus)):
             if any(r["batch_id"] == str(item["id"]) for r in choices):
                 continue
             try:
@@ -236,12 +237,23 @@ def context_for(db, identity, home, latest):
                 # Never shift a surviving ordinal into a deleted/expired row's slot.
                 choices = []
                 break
-    return dict(protocol_version=PROTOCOL, locale=info.get('locale','zh-CN'),scope={"user_id": str(identity.user.id), "household_id": str(home)},
+    context = dict(protocol_version=PROTOCOL, locale=info.get('locale','zh-CN'),scope={"user_id": str(identity.user.id), "household_id": str(home)},
         conversation_id=info["conversation_id"], revision=info["revision"], trusted_now=at, history=history,
         active={"scope": {"user_id": str(identity.user.id), "household_id": str(home)},
                 "task": active["task"], "household_timezone": routing.source_task(db, identity, UUID(active_id), home).household_timezone} if active else None,
         reference=reference, reference_error=reference_error, choices=choices, tasks=tasks,
         truncated=len(messages)>10 or any(len((r.response_json or {}).get("reply", "")) > 8000 for r in messages[:10]))
+    # A photo remains part of this conversation after a short follow-up or small talk.
+    # This is a historical observation, never an inventory selector or a write receipt.
+    from app.media_models import Recognition
+    for previous in messages[:10]:
+        observed=(previous.binding_json or {}).get('payload',{}).get('media_observation')
+        if not observed or observed.get('kind')!='image': continue
+        source=db.get(Recognition,UUID(observed['recognition_id']))
+        if source and source.user_id==identity.user.id and source.household_id==home and source.status=='completed':
+            context['media_observation']={**observed,'historical':True,'source_request_id':previous.request_id}
+        break
+    return context
 
 
 async def understand(identity, home, payload):
@@ -349,6 +361,10 @@ async def send(db, identity, body):
         from app.services.planning_facts import business_zone
         context['locale']=body.locale
         payload = dict(text=body.text, request_id=body.request_id, household_timezone=business_zone().key, context=context)
+        if body.recognition is not None:
+            from app.services.media import observation
+            payload['media_observation'] = observation(db, identity, body.household_id, body.recognition)
+            context['media_observation'] = payload['media_observation']
         info = {**meta(latest), 'locale':body.locale,"kind": "message", "revision": body.conversation_revision+1}
         turn = ConversationTurn(user_id=identity.user.id, household_id=body.household_id,
             request_id=body.request_id, request_hash=digest, original_text=body.text, created_at=gateway.now(),
@@ -490,6 +506,12 @@ def complete(db, identity, turn_id, nonce, understood, saved, task=None):
     """Used as gateway on_saved: turn, task and draft finalize atomically."""
     current, turn = routing.locked_turn(db, identity, turn_id, nonce)
     info, kind = dict(meta(turn)), understood["kind"]
+    if task is not None and saved.get('payload',{}).get('media_observation'):
+        from app.media_models import Recognition
+        reference=saved['payload']['media_observation']
+        source=db.get(Recognition,UUID(reference['recognition_id']))
+        if source and source.user_id==identity.user.id and source.household_id==turn.household_id:
+            source.linked_task_id=task.id
     if kind == "clear_reference":
         info.update(active_task_id=None, reference=None, focus_task_id=None)
     elif task is not None:

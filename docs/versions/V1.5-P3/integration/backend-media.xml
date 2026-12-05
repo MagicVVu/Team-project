@@ -1,0 +1,339 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="26" failures="0" skipped="1" tests="39" time="43.680" timestamp="2026-12-05T19:01:29.782693+08:00" hostname="LAPTOP-CCQN91VA"><testcase classname="tests.test_media" name="test_upload_recovery_deduplicates_and_never_writes_inventory" time="0.881" /><testcase classname="tests.test_media" name="test_cross_family_missing_consent_invalid_bytes_and_disabled" time="0.816" /><testcase classname="tests.test_media" name="test_cancellation_and_expired_worker_do_not_restart_provider" time="1.059" /><testcase classname="tests.test_media" name="test_failed_provider_keeps_readable_progress_and_cleans_media" time="0.980" /><testcase classname="tests.test_media" name="test_audio_validation_and_capabilities" time="1.086" /><testcase classname="tests.test_media" name="test_reference_checks_revision_owner_and_real_candidate_ids" time="0.959" /><testcase classname="tests.test_media" name="test_photo_context_reaches_real_manager_and_add_still_requires_confirmation" time="2.085" /><testcase classname="tests.test_media" name="test_photo_followup_keeps_observation_without_reupload_and_cancellation_clears_it" time="1.747" /><testcase classname="tests.test_work_plans" name="test_two_steps_require_two_confirmations_and_replay_without_models" time="2.003" /><testcase classname="tests.test_work_plans" name="test_scope_skip_stop_and_old_client_compatibility" time="1.335" /><testcase classname="tests.test_work_plans" name="test_skip_cancels_current_draft_and_stops_old_confirmation" time="1.590" /><testcase classname="tests.test_work_plans" name="test_explicit_chat_stop_and_failed_turn_can_be_continued" time="1.962" /><testcase classname="tests.test_work_plans" name="test_concurrent_continuations_create_only_one_task" time="1.004"><skipped type="pytest.skip" message="Real row locking requires the isolated PostgreSQL run">D:\软件\大三\cs353团队项目\Team-project\backend\server\tests\test_work_plans.py:128: Real row locking requires the isolated PostgreSQL run</skipped></testcase><testcase classname="tests.test_session_memory" name="test_move_select_draft_explain_commit_refresh" time="0.831"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_query_ordinal_then_pronoun_and_fresh_read" time="0.839"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_replay_recovery_login_and_history_are_zero_model" time="0.876"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_reset_is_separate_from_new_task_and_never_cancels" time="0.876"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_recovery_uses_latest_head_instead_of_original_turn_reference[completed]" time="0.816"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_recovery_uses_latest_head_instead_of_original_turn_reference[prepared]" time="0.860"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_recovery_uses_latest_head_instead_of_original_turn_reference[result_unknown]" time="0.849"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_recovery_uses_latest_head_instead_of_original_turn_reference[processing]" time="0.878"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_scope_forged_context_and_concurrency_revision" time="0.880"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_state_changes_and_original_text_preserved" time="0.899"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_unknown_ai_outcome_never_repeats_model" time="0.818"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_query_selection_move_then_temporary_question_keeps_draft" time="0.823"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_invalid_reference_never_rebinds_first_batch[delete-REFERENCE_NOT_FOUND]" time="0.829"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_invalid_reference_never_rebinds_first_batch[terminal-REFERENCE_TERMINAL]" time="0.871"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_invalid_reference_never_rebinds_first_batch[expire-REFERENCE_EXPIRED]" time="0.823"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_cancellation_then_status_and_missing_basis" time="0.852"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_thirty_day_read_window_keeps_business_and_idempotency" time="0.920"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_pagination_and_textual_new_conversation" time="0.841"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_separate_home_session_and_legacy_not_merged" time="0.818"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_prepared_retry_reuses_understanding_and_atomic_task_finalization" time="0.978"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_reset_during_inflight_is_rejected" time="0.823"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_stale_candidates_finish_as_conflict_then_allow_new_task" time="0.821"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_recover_old_turn_returns_latest_active_not_old_snapshot" time="0.850"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_status_mentions_action_after_query_locates_original_move" time="0.842"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_local_memory_backend_contract_matches_factory" time="0.989"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase><testcase classname="tests.test_session_memory" name="test_lost_clarification_response_recovers_atomic_completed_turn" time="0.804"><error message="failed on setup with &quot;ValueError: An inventory row represents one object; expand quantities before insertion&quot;">tests\test_v09_execution.py:70: in execution_state
+    db.add(InventoryItem(id=ids["batch"], household_id=ids["home"], name="牛奶", quantity=Decimal(5),
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:571: in _initialize_instance
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:224: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\state.py:569: in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+..\..\..\.runtime\v15-test-venv\Lib\site-packages\sqlalchemy\orm\decl_base.py:2182: in _declarative_constructor
+    setattr(self, k, kwargs[k])
+app\models.py:143: in quantity
+    raise ValueError("An inventory row represents one object; expand quantities before insertion")
+E   ValueError: An inventory row represents one object; expand quantities before insertion</error></testcase></testsuite></testsuites>

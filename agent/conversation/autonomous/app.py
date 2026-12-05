@@ -16,10 +16,13 @@ from . import runner
 
 
 class Profile(P85Profile):
-    title = "Household V1.5-P2 multi-agent assistant"
-    version = "1.5.2"
+    title = "Household V1.5-P3 multi-agent assistant"
+    version = "1.5.3"
     health = {**P85Profile.health, 'assistant_language_protocol':'assistant-language-1','assistant_languages':['zh-CN','en'],
-        "release_version":"V1.5-P2", "version":"1.5.2", "maintenance_release":"V1.5-P2",
+        "release_version":"V1.5-P3", "version":"1.5.3", "maintenance_release":"V1.5-P3",
+        "media_protocol":"recognition-1",
+        "audio_upload_supported":True, "media_upload_owner":"business_backend",
+        "media_cloud_requires_capability":True,
         "inventory_quantity_summary": True,
         "conversation_dialogue_protocol":PROTOCOL,
         "dialogue_max_model_calls":None, "dialogue_deadline_seconds":60,
@@ -33,6 +36,8 @@ class Profile(P85Profile):
         self.v15_decisions = v15_decisions
 
     def install_routes(self, app, manager, scope):
+        from media.provider import install as install_media
+        install_media(app, scope)
         manager.inventory_model="single-object-1"
         manager.jev_router = self.jev_router
         manager.v15_advisers = Adviser(self.v15_knowledge) if self.v15_knowledge is not None else None

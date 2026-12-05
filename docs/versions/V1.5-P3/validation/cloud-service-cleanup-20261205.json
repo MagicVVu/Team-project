@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-05",
+  "timezone": "Asia/Shanghai",
+  "snapshot_cleanup": {
+    "region": "cn-guangzhou",
+    "policy_id": "sp-7xv2e8m6z341iiajx2pr",
+    "policy_name": "default_policy",
+    "associated_disks_before": 0,
+    "deleted_via_console": true,
+    "reload_verified_absent": true,
+    "global_snapshot_count_displayed": 0,
+    "active_storage_capacity_unit_packs_displayed": 0,
+    "business_database_backups_deleted": false,
+    "note": "Snapshot service has no account-wide close switch; no retained snapshots are displayed. Historical bills may arrive later."
+  },
+  "ai_guardrails": {
+    "user_activated": true,
+    "console_requests_displayed": 0,
+    "console_integrations_displayed": "not connected",
+    "default_billing": "pay as you go; activation itself free",
+    "changed_by_this_cleanup": false,
+    "reference": "https://help.aliyun.com/zh/document_detail/3173899.html"
+  },
+  "credential_headers_read": false
+}

@@ -30,6 +30,31 @@ import org.junit.runner.RunWith
 class AssistantResultsUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun forecastDoesNotShowPurchaseOnlyRequirements() {
+        val result = AssistantResultsExecutionTest.productResult().put("intent", "QUERY_FORECAST")
+        compose.setContent { AppLanguageProvider("zh-CN") { TeamAppTheme(darkTheme = false) {
+            AgentResultCards(result, { _, _ -> }, {})
+        } } }
+        compose.onNodeWithText("商品汇总 · 测试牛奶").assertExists()
+        compose.onNodeWithText("待购与资料状态").assertDoesNotExist()
+        assertTrue(result.has("planning_context"))
+    }
+
+    @Test fun itemDetailsAreCollapsedAndDoNotExposeInternalIds() {
+        val row = JSONObject().put("id", "private-item-id").put("name", "苹果").put("quantity", "1").put("unit", "个")
+            .put("location", "储物柜").put("status", "ACTIVE")
+        val result = JSONObject().put("facts", JSONArray().put(row))
+        compose.setContent { AppLanguageProvider("zh-CN") { TeamAppTheme(darkTheme = false) {
+            AgentResultCards(result, { _, _ -> }, {})
+        } } }
+        compose.onNodeWithText("物品详情 · 苹果").assertDoesNotExist()
+        compose.onNodeWithText("查看物品详情（1）").performClick()
+        compose.onNodeWithText("物品详情 · 苹果").assertIsDisplayed()
+        compose.onNodeWithText("存放位置：储物柜").assertIsDisplayed()
+        compose.onNodeWithText("private-item-id", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("ACTIVE", substring = true).assertDoesNotExist()
+    }
+
     @Test fun groupedInventoryShowsTotalAndExpandsAllGroups() {
         val groups = JSONArray()
         for (index in 1..5) groups.put(JSONObject().put("name", "牛奶组 $index")
@@ -42,7 +67,7 @@ class AssistantResultsUiTest {
         } } }
         compose.onNodeWithText("5 盒").assertIsDisplayed()
         compose.onNodeWithText("牛奶组 5 · 1 盒").assertDoesNotExist()
-        compose.onNodeWithText("展开全部 5 组").performClick()
+        compose.onNodeWithText("查看数量明细").performClick()
         compose.onNodeWithText("牛奶组 5 · 1 盒").assertIsDisplayed()
     }
 
@@ -71,6 +96,7 @@ class AssistantResultsUiTest {
         screenshot("product-light-zh")
         compose.onNodeWithText("待购来源尚未核对完整，不能当成零待购").performScrollTo().assertIsDisplayed()
         screenshot("planning-gaps-light-zh")
+        compose.onNodeWithText("查看逐件依据").performScrollTo().performClick()
         compose.onNodeWithText("核对这批资料").performScrollTo().performClick()
         assertEquals(ResultAgent.BATCH, selected)
     }

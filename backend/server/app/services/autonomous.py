@@ -113,6 +113,12 @@ def checked_context(db, identity, body, turn_id, nonce, original=None, plan=None
         execution.fail("CONVERSATION_REVISION_CONFLICT")
     ctx = memory.context_for(db,identity,body.household_id,turn)
     ctx['locale']=(original or {}).get('locale',body.locale)
+    from app.services import p2_flags
+    if p2_flags.enabled('dialogue',body.household_id) and body.input_source!='text':
+        ctx['input_source']=body.input_source
+    if body.recognition is not None:
+        from app.services.media import observation
+        ctx['media_observation']=observation(db,identity,body.household_id,body.recognition)
     if original:
         if (ctx["conversation_id"],ctx["revision"]) != (original["conversation_id"],original["revision"]):
             execution.fail("CONVERSATION_REVISION_CONFLICT")
@@ -237,6 +243,7 @@ async def run(db, identity, body, turn_id, nonce, saved, *, recovering=False):
             checked = None
             fresh_archive=archive.build(db,identity,body.household_id,db.get(ConversationTurn,turn_id),ctx)
             revalidation_payload={**original,"context":ctx,"archive":fresh_archive}
+            revalidation_payload.pop('media_observation', None)
             db.rollback()
             stop = time.monotonic()+min(10,max(.001,72-(time.monotonic()-start)))
             for planned in candidates:

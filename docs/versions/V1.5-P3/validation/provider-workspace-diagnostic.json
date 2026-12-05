@@ -1,0 +1,21 @@
+{
+  "vision": {
+    "ok": false,
+    "http_status": 403,
+    "provider_code": "AccessDenied.Unpurchased",
+    "model": "qwen3-vl-plus",
+    "provider_message": "Access to model denied. Please make sure you are eligible for using the model."
+  },
+  "asr": {
+    "ok": false,
+    "http_status": 403,
+    "provider_code": "AccessDenied.Unpurchased",
+    "model": "qwen-audio-3.1-asr-flash",
+    "provider_message": "Access to model denied. Please make sure you are eligible for using the model."
+  },
+  "passed": false,
+  "credentials_logged": false,
+  "benchmark": false,
+  "inputs": "generated blank image and silence; connectivity only",
+  "endpoint_test": "console-issued workspace host; no configuration changed"
+}

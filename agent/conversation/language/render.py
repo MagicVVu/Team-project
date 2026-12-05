@@ -22,7 +22,7 @@ STATES={"needs_clarification":"More information is needed; nothing has been exec
     "unsupported":"This request is not supported; nothing has been executed.",
     "unknown":"The outcome has not been verified. Success cannot yet be confirmed."}
 ERRORS={
-    "SUMMARY_OBJECT_SELECTION_REQUIRED":"The previous answer covered grouped inventory. Which item do you mean? Please specify its name and location.",
+    "SUMMARY_OBJECT_SELECTION_REQUIRED":"The summary did not select an individual item. Tell me its name, for example 'show me the apples', and I can list the items to choose from.",
     "REFERENCE_REQUIRED":"Select an item or specify its registered name.",
     "PURCHASE_INTENT_CONFIRM_REQUIRED":"Would you like to add this purchase to the shopping list? No draft has been created.",
     "TASK_REFERENCE_REQUIRED":"Select the original task so its latest execution status can be checked.",
@@ -78,21 +78,8 @@ def state_text(evidence):
 
 
 def calculation_lines(value):
-    lines=[]
-    for kind in ('risks','consumption_summary','forecast','recommendations','product_planning'):
-        for item in value.get(kind) or []:
-            name=item.get('name') or (item.get('product') or {}).get('name') or item.get('item_key') or 'Selected item'
-            status=item.get('status') or item.get('level') or 'unknown'
-            parts=[f"{kind.replace('_',' ').capitalize()} for {name}: {status}"]
-            for field in ('current_stock','pending_quantity','target_stock','suggested_quantity','total_consumed','effective_quantity','observed_days','effective_events','consumption_dates','mean_daily_consumption','daily_recorded_consumption','remaining_days','reference_date','estimated_days_remaining','estimated_depletion_date','as_of','checked_at','updated_at','evaluated_at'):
-                if item.get(field) is not None:parts.append(f"{field.replace('_',' ')}: {item[field]}")
-            reasons=[r for r in item.get('reason_codes',[]) if re.fullmatch('[A-Z][A-Z0-9_]+',str(r))]
-            if reasons:parts.append('Reasons: '+', '.join(reasons))
-            if item.get('missing_information') or status in {'unavailable','insufficient_data','needs_review','unknown'}:
-                parts.append('Required evidence is missing or still needs review; no reliable estimate is available.')
-            lines.append('; '.join(parts)+'.')
-    if value.get('data_gaps'):lines.append('Some required records are missing or have not been verified.')
-    return lines
+    from ..presentation import calculation_lines as render
+    return render(value, True)
 
 
 def localize_frame(frame,body):
@@ -113,11 +100,11 @@ def localize_frame(frame,body):
         frame.expression_required = False
         return frame
     reads={r.kind for r in plan.reads} if plan else {'quantity','location','dates'}
-    for row in domain.get('facts',[]):
-        name=row['name']
-        if 'quantity' in reads:lines.append(f"{name}: registered count {row['quantity']} {unit(row['unit'],row['quantity'])}; status {row['status']}.")
-        if 'location' in reads:lines.append(f"{name}: location {row.get('location') or 'not recorded'}.")
-        if 'dates' in reads:lines.append(f"{name}: opened on {row.get('opened_at') or 'unknown'}; label expiry {row.get('label_expiry') or 'unknown'}.")
+    from ..presentation import object_lines, requested_date_fields
+    for kind in ('quantity', 'location', 'dates'):
+        if kind in reads:
+            lines.extend(object_lines(domain.get('facts', []), {kind}, True, requested_date_fields(body.text),
+                                      bool(re.search(r'分别|逐个|每个|明细|各自|\b(?:each|individually|separately)\b', body.text, re.I))))
     domain_error=frame.error_code or domain.get('error_code')
     if domain.get('status')=='answered' and plan and plan.action and domain.get('facts') and not domain_error:
         row=domain['facts'][0]

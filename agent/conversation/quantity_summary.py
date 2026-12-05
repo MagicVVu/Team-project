@@ -49,9 +49,12 @@ class InventorySummary(Model):
         total = amounts(self.units) if len(self.units) == 1 else (
             f"{n} item{'s' if n != 1 else ''}" if english else f"{n} 件")
         lines = [f"{self.query} in stock: {total}." if english else f"{self.query}共 {total}。"]
+        if len(self.units) == 1:
+            # Identity and packaging differences remain in the structured result.
+            return lines[0]
         for group in self.groups:
-            name = group.name or ("Ungrouped" if english else "未分组")
-            label = ("matching items " if english else "组内匹配 ") if group.match_scope == "matching_members" else ""
+            name = group.name or ("Other matching items" if english else "其他同名物品")
+            label = ("matching items " if english else "所问物品 ") if group.match_scope == "matching_members" else ""
             lines.append(f"{name} · {label}{amounts(group.units)}")
         return "\n".join(lines)
 

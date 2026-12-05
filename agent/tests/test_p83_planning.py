@@ -24,6 +24,16 @@ BATCH = "22222222-2222-4222-8222-222222222222"
 SECOND = "33333333-3333-4333-8333-333333333333"
 
 
+def test_pending_purchase_gaps_are_not_forecast_or_consumption_requirements():
+    value = envelope(second=False, pending_unknown=True)
+    for intent in ['QUERY_FORECAST', 'QUERY_CONSUMPTION']:
+        result = query(service(value)[0], intent, item_key='product:'+PRODUCT)
+        assert 'PENDING_ASSOCIATION_UNKNOWN' not in result.data_gaps
+        assert '待购关联不完整' not in result.reply
+        if intent == 'QUERY_CONSUMPTION':
+            assert 'HUMAN_RULE_REVIEW_REQUIRED' not in result.data_gaps
+
+
 def envelope(*, second=True, pending_unknown=False):
     value = data().model_dump(mode="json")
     item = value["items"][0]

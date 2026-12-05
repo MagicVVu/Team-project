@@ -79,7 +79,8 @@ def test_add_plan_and_queries_keep_p0_capabilities():
     assert plan.draft.action == "PLAN_ADD" and not plan.preview.inventory_changes
     answer = send(service, "牛奶在哪")
     assert answer.status == "answered" and answer.facts[0].location == "冰箱"
-    assert "未知" in answer.reply and "ACTIVE" in answer.reply
+    assert "冰箱" in answer.reply and "ACTIVE" not in answer.reply
+    assert answer.facts[0].status == 'ACTIVE' and answer.facts[0].opened_at is None
     assert send(service, "有什么库存").facts
 
 

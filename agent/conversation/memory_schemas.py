@@ -37,6 +37,7 @@ class TaskEvidence(Model):
 
 
 class MemoryContext(Model):
+    input_source: Literal['text','voice','photo'] = Field(default='text', exclude_if=lambda value:value=='text')
     locale: Literal["zh-CN", "en"] = "zh-CN"
     protocol_version: Literal["conversation-memory-1"] = MEMORY_PROTOCOL
     scope: Scope
@@ -49,6 +50,7 @@ class MemoryContext(Model):
     reference_error: str | None = Field(default=None, max_length=100)
     choices: list[ObjectReference] = Field(default_factory=list, max_length=1000)
     tasks: list[TaskEvidence] = Field(default_factory=list, max_length=20)
+    media_observation: dict | None = Field(default=None, exclude_if=lambda value:value is None)
     truncated: bool = False
 
     @model_validator(mode="after")

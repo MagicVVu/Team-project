@@ -1,0 +1,12 @@
+{
+  "passed": false,
+  "stage": "conversation",
+  "error_type": "AssertionError",
+  "checks": {
+    "real_vision_through_backend_and_agent": true,
+    "real_asr_preserves_quantity_and_negation": true
+  },
+  "synthetic_household_id": "4ecc4413-fec1-4a8d-8564-d6afc51d5e9d",
+  "live_cloud_flags_changed": false,
+  "real_media_benchmark": false
+}

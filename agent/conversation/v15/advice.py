@@ -185,6 +185,7 @@ class Manager:
 
 
 def lines(advice: Advice, english):
+    from ..presentation import status_text, reason_lines
     risk = advice.risk
     result = []
     if risk:
@@ -195,17 +196,26 @@ def lines(advice: Advice, english):
                           "red": "prioritize checking the label and item", "unknown": "more evidence is needed"}
         result.append(f"Inventory review: {english_levels[risk.level]}." if english
                       else f"库存核对：{levels[risk.level]}。")
+        fields = {'label_expiry': ('标签日期', 'label date'), 'opened_at': ('开封日期', 'opening date'),
+                  'is_opened': ('是否开封', 'whether it has been opened'), 'storage_condition': ('实际保存条件', 'actual storage conditions'),
+                  'label_storage_condition': ('标签保存要求', 'label storage requirements'), 'label_context_valid': ('标签是否仍适用', 'whether the label still applies'),
+                  'category': ('物品类别', 'item category'), 'label_date_type': ('标签日期含义', 'label date meaning'),
+                  'applicable_reviewed_rule': ('适用的审核规则', 'an applicable reviewed rule'), 'after_open_rule': ('开封后保存规则', 'an after-opening rule')}
+        missing = list(dict.fromkeys(fields.get(key, ('相关标签或保存资料', 'relevant label or storage facts'))[bool(english)] for key in risk.missing_information))
+        if missing:
+            result.append('Still needed: ' + ', '.join(missing) + '.' if english else '还需核对' + '、'.join(missing) + '。')
         if risk.forecast:
-            if risk.forecast.days_remaining is not None:
+            if risk.forecast.status == 'estimated' and risk.forecast.days_remaining is not None:
                 days = f"{risk.forecast.days_remaining:.1f}"
                 result.append(f"Estimated remaining time: {days} days under recorded usage." if english
                               else f"按已登记消耗估计还可使用 {days} 天。")
             else:
-                result.append("The consumption record does not support a depletion estimate." if english
-                              else "现有消耗记录不足以估计耗尽时间。")
+                result.append(status_text(risk.forecast.status, english) + ('.' if english else '。'))
     if advice.knowledge:
-        result.extend(f"{source.excerpt} [{source.title}]({source.url})" for source in advice.knowledge.sources)
-        if not advice.knowledge.sources:
+        if advice.knowledge.sources:
+            source = advice.knowledge.sources[0]
+            result.append(f"{source.excerpt} [{source.title}]({source.url})")
+        elif not risk:
             result.append("No current, applicable public reference is available." if english else "暂无可核实的适用公开资料。")
     if purchase := advice.procurement:
         if purchase.status == "suggested" and purchase.suggested_quantity is not None:
@@ -219,6 +229,7 @@ def lines(advice: Advice, english):
             result.append("Verified stock and pending purchases cover the target." if english
                           else "已核实库存和待购量覆盖目标。")
         else:
-            result.append("Check the missing purchase information before calculating an amount." if english
-                          else "请核对采购依据，再计算建议数量。")
+            reasons = reason_lines(purchase.reason_codes, english)
+            result.append(('; '.join(reasons) if english else '；'.join(reasons)) + ('.' if english else '。') if reasons else
+                          'The purchase amount needs more evidence.' if english else '还缺少计算采购量所需的资料。')
     return result

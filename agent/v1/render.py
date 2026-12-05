@@ -21,7 +21,8 @@ REASONS = {
     "RECORDED_TARGET_SHORTFALL":"登记库存及已确认待购尚未覆盖明确目标",
 }
 def reasons(codes):
-    return "；".join(REASONS.get(code,"请核对相关事实或事件记录") for code in dict.fromkeys(codes))
+    from conversation.presentation import reason_lines
+    return "；".join(reason_lines(codes))
 
 
 def consumption_text(summary):
@@ -34,15 +35,15 @@ def consumption_text(summary):
         prefix += "无法确认完整消费量；"
         if summary.effective_quantity > 0:
             prefix += f"可核验窗口内记录小计{summary.effective_quantity} {summary.unit}，不代表完整消费；"
-    return prefix + STATUS.get(summary.status, summary.status) + "。" + reasons(summary.reason_codes)
+    return prefix + STATUS.get(summary.status, '资料待核对') + "。" + reasons(summary.reason_codes)
 
 def reply(result):
     if result.status not in {"answered","needs_confirmation"}:
         return result.reply
     if result.intent=="QUERY_CONSUMPTION" and result.consumption_summary:
-        return "\n".join(consumption_text(s) for s in result.consumption_summary)+"\n排除丢弃及已撤销消耗；没有记录不代表没有实际消耗。本次未写入。"
-    if result.intent=="QUERY_FORECAST" and result.forecast and result.feedback is None:
-        return "\n".join(f.name+"："+(f"参考剩余{f.remaining_days}天，参考日期{f.reference_date}。"+f.conditions if f.status=="estimated" else STATUS.get(f.status,"需要核对")+"，不提供未来耗尽日期。"+reasons(f.reason_codes)) for f in result.forecast)+"\n依据登记事实，本次未写入。"
+        return "\n".join(consumption_text(s) for s in result.consumption_summary)+"\n只统计有效消耗，排除丢弃及已撤销记录。"
+    if result.intent=="QUERY_FORECAST" and result.forecast and getattr(result, 'feedback', None) is None:
+        return "\n".join(f.name+"："+(f"参考剩余{f.remaining_days}天，参考日期{f.reference_date}。"+f.conditions if f.status=="estimated" else STATUS.get(f.status,"需要核对")+"，暂时无法可靠估计耗尽日期。"+reasons(f.reason_codes)) for f in result.forecast)
     if result.intent=="SUGGEST_PURCHASE" and result.recommendations and result.draft is None:
-        return "\n".join(r.name+"："+(f"建议新增待购{r.suggested_quantity} {r.unit}，依据"+("明确最低库存" if r.source=="minimum_stock" else "登记消耗与明确采购周期")+"。" if r.status=="suggested" else STATUS.get(r.status,"需要核对")+"。"+reasons(r.reason_codes)) for r in result.recommendations)+"\n本次未写入库存或采购清单。"
+        return "\n".join(r.name+"："+(f"建议补购{r.suggested_quantity} {r.unit}，依据"+("明确最低库存" if r.source=="minimum_stock" else "登记消耗与明确采购周期")+"。" if r.status=="suggested" else STATUS.get(r.status,"需要核对")+"。"+reasons(r.reason_codes)) for r in result.recommendations)
     return result.reply

@@ -18,11 +18,11 @@ BASE = Path('/srv/magicvvu/magicvvu-starter/deploy')
 CONFIG = BASE/'compose.yaml'
 NAMES = {s:'magicvvu-starter-'+s+'-1' for s in ('agent','backend','db')}
 RELEASE = PAYLOAD.get('release', 'V1.5')
-API_VERSION = {'V1.5': '1.5.0', 'V1.5-P1': '1.5.1', 'V1.5-P2': '1.5.2'}[RELEASE]
+API_VERSION = {'V1.5': '1.5.0', 'V1.5-P1': '1.5.1', 'V1.5-P2': '1.5.2', 'V1.5-P3': '1.5.3'}[RELEASE]
 FILES = {s:{p:base64.b64decode(v) for p,v in paths.items()} for s,paths in PAYLOAD['files'].items()}
 HASHES = {s:{p:hashlib.sha256(v).hexdigest() for p,v in paths.items()} for s,paths in FILES.items()}
 SIG = hashlib.sha256(json.dumps(HASHES,sort_keys=True).encode()).hexdigest()[:12]
-SAVE = ROOT/'.releases'/(RELEASE.lower().replace('.', '')+('-20261130-' if RELEASE=='V1.5-P2' else '-20261128-')+SIG)
+SAVE = ROOT/'.releases'/(RELEASE.lower().replace('.', '')+('-20261205-' if RELEASE=='V1.5-P3' else '-20261130-' if RELEASE=='V1.5-P2' else '-20261128-')+SIG)
 TAGS = {s:'magicvvu/'+s+':'+RELEASE.lower()+'-'+SIG for s in FILES}
 
 
@@ -73,8 +73,9 @@ def revision():
 
 def counts(database='"$POSTGRES_DB"'):
     tables=('users','households','inventory_items','shopping_list_items','ai_tasks','ai_conversation_turns')
-    if RELEASE == 'V1.5-P2':
+    if RELEASE in {'V1.5-P2','V1.5-P3'}:
         tables += ('assistant_work_plans','assistant_work_steps','assistant_work_operations')
+    if RELEASE=='V1.5-P3': tables += ('media_recognitions',)
     return {t:int(sql('SELECT count(*) FROM '+t+';',database)) if sql("SELECT to_regclass('public."+t+"');",database) else 0 for t in tables}
 
 
@@ -115,12 +116,14 @@ def prepare():
         image=original['Config']['Image']
         assert json.loads(run(['docker','image','inspect',image]))[0]['Id']==original['Image']
         recipe='FROM '+image+'\nLABEL magicvvu.release="'+RELEASE+'" magicvvu.source="'+SIG+'"\nCOPY source/ '+('/app/agent/' if service=='agent' else '/app/')+'\n'
+        if RELEASE=='V1.5-P3' and service=='backend':
+            recipe+='USER root\nRUN python -m pip install --no-cache-dir --index-url https://mirrors.aliyun.com/pypi/simple/ Pillow==12.0.0\nUSER 10001:10001\n'
         stream=io.BytesIO()
         with tarfile.open(fileobj=stream,mode='w') as tar:
             for name,raw in [('Dockerfile',recipe.encode()),*[('source/'+p,v) for p,v in paths.items()]]:
                 info=tarfile.TarInfo(name);info.size=len(raw);info.mode=0o644
                 tar.addfile(info,io.BytesIO(raw))
-        run(['docker','build','--pull=false','--network=none','-t',TAGS[service],'-'],stream.getvalue(),300)
+        run(['docker','build','--pull=false',*(['--network=none'] if RELEASE!='V1.5-P3' or service!='backend' else []),'-t',TAGS[service],'-'],stream.getvalue(),300)
         if service=='agent':
             code="from conversation.autonomous.app import create_app;from conversation.engines import RuleEngine;from fastapi.testclient import TestClient;from unittest.mock import Mock;c=TestClient(create_app(engine=RuleEngine(),reader=Mock()));h=c.get('/health').json();assert h['maintenance_release']=='V1.5';assert h['v15_advice'];assert '/agent/v15/knowledge' in c.get('/openapi.json').json()['paths'];print('ok')"
         else:
@@ -171,10 +174,10 @@ def verify():
     backend=fetch('backend','/api/v1/health')
     assert agent['maintenance_release']==RELEASE and backend['maintenance_release']==RELEASE
     assert backend['version']==API_VERSION
-    if RELEASE in {'V1.5-P1', 'V1.5-P2'}:
+    if RELEASE in {'V1.5-P1', 'V1.5-P2', 'V1.5-P3'}:
         assert agent['release_version']==RELEASE and agent['version']==API_VERSION
     assert fetch('backend','/api/v1/ready')['status']=='ready'
-    assert revision()==('20261130_0016' if RELEASE=='V1.5-P2' else '20261128_0015')
+    assert revision()==('20261205_0017' if RELEASE=='V1.5-P3' else '20261130_0016' if RELEASE=='V1.5-P2' else '20261128_0015')
     assert projection('db')['id']==json.loads((SAVE/'db.before.json').read_text())['id']
     migration_check=json.loads((SAVE/'migration-check.json').read_text())
     assert migration_check['business_counts_preserved'],'Migration altered existing business row counts'
@@ -187,7 +190,7 @@ def verify():
         old_env=dict(value.split('=',1) for value in original['Config']['Env'])
         new_env=dict(value.split('=',1) for value in current['Config']['Env'])
         changes={key for key in old_env.keys()|new_env.keys() if old_env.get(key)!=new_env.get(key)}
-        assert changes <= {'V15_ADVICE_ENABLED','V15_REMINDERS_ENABLED','V15_PROCUREMENT_ENABLED','V15_JEV_NODES','P2_DIALOGUE_ENABLED','P2_WORK_PLANS_ENABLED','P2_INLINE_CONFIRMATION_ENABLED','P2_HOUSEHOLD_ALLOWLIST'},'Unrelated runtime environment changed'
+        assert changes <= {'V15_ADVICE_ENABLED','V15_REMINDERS_ENABLED','V15_PROCUREMENT_ENABLED','V15_JEV_NODES','P2_DIALOGUE_ENABLED','P2_WORK_PLANS_ENABLED','P2_INLINE_CONFIRMATION_ENABLED','P2_HOUSEHOLD_ALLOWLIST','P3_PHOTO_ENABLED','P3_VOICE_ENABLED','P3_CLOUD_CONFIGURED','P3_HOUSEHOLD_ALLOWLIST','DASHSCOPE_API_KEY','BAILIAN_BASE_URL','BAILIAN_VISION_MODEL','BAILIAN_ASR_MODEL'},'Unrelated runtime environment changed'
     cap=json.loads(run(['docker','exec',NAMES['backend'],'python','-B','-c',
         'import json;from app.routers.draft_execution import capabilities;print(json.dumps(capabilities(identity=None)))']))
     assert cap['maintenance_release']==RELEASE and cap['v15_advice'] and cap['v15_reminders']
@@ -232,7 +235,8 @@ def capture():
 
 def deploy():
     prepared=json.loads((SAVE/'prepared.json').read_text())
-    assert prepared['schema_before'] in {'20261122_0013', '20261128_0015', '20261130_0016'},'Unexpected live migration version'
+    allowed_revisions={'20261122_0013', '20261128_0015', '20261130_0016'} | ({'20261205_0017'} if RELEASE=='V1.5-P3' else set())
+    assert prepared['schema_before'] in allowed_revisions,'Unexpected live migration version'
     assert CONFIG.read_bytes()==(SAVE/'compose.before.yaml').read_bytes(),'Concurrent Compose modification'
     for s in ('agent','backend'):
         assert inspect(s)['Id']==json.loads((SAVE/(s+'.before.json')).read_text())['Id'],'Concurrent container replacement'
@@ -250,11 +254,19 @@ def deploy():
             environment['V15_ADVICE_ENABLED']='true'
             if service=='backend':
                 environment['V15_REMINDERS_ENABLED']='true'
-                environment['V15_PROCUREMENT_ENABLED']='true'
+                if RELEASE!='V1.5-P3': environment['V15_PROCUREMENT_ENABLED']='true'
+                else:
+                    environment.update(P3_PHOTO_ENABLED='true',P3_VOICE_ENABLED='true',P3_CLOUD_CONFIGURED='false',P3_HOUSEHOLD_ALLOWLIST=PAYLOAD.get('p2_households',''))
                 if RELEASE == 'V1.5-P2':
                     environment.update(P2_DIALOGUE_ENABLED='true', P2_WORK_PLANS_ENABLED='true', P2_INLINE_CONFIRMATION_ENABLED='true', P2_HOUSEHOLD_ALLOWLIST=PAYLOAD.get('p2_households',''))
             else:
-                environment['V15_JEV_NODES']=''
+                if RELEASE!='V1.5-P3': environment['V15_JEV_NODES']=''
+                else:
+                    secret=BASE/'.env.p3.media'
+                    if secret.is_file():
+                        media_values=dict(line.split('=',1) for line in secret.read_text().splitlines() if '=' in line)
+                        assert set(media_values)=={'DASHSCOPE_API_KEY','BAILIAN_BASE_URL','BAILIAN_VISION_MODEL','BAILIAN_ASR_MODEL'}
+                        environment.update(media_values)
         private('compose.candidate.yaml',yaml.safe_dump(config,allow_unicode=True,sort_keys=False).encode())
         CONFIG.write_bytes((SAVE/'compose.candidate.yaml').read_bytes())
         run(compose(['config','--quiet']))
@@ -277,7 +289,7 @@ def deploy():
                 if target.is_file(): private('workspace-before/'+service+'/'+path,target.read_bytes())
                 target.write_bytes(raw)
                 os.chown(target,ROOT.stat().st_uid,ROOT.stat().st_gid)
-        if RELEASE == 'V1.5-P2':
+        if RELEASE in {'V1.5-P2','V1.5-P3'}:
             import copy
             compat = copy.deepcopy(config)
             compat['services']['backend']['environment'].update(P2_DIALOGUE_ENABLED='false', P2_WORK_PLANS_ENABLED='false', P2_INLINE_CONFIRMATION_ENABLED='false')
@@ -296,7 +308,7 @@ def deploy():
             run(compose(['up','-d','--no-deps','--no-build','--pull','never','agent','backend']),timeout=180)
         result=verify()
         # Refresh official reference observations in the persistent runtime cache.
-        if RELEASE != 'V1.5-P2':
+        if RELEASE not in {'V1.5-P2','V1.5-P3'}:
             refresh=subprocess.run(compose(['exec','-T','agent','python','-m','conversation.v15.knowledge']),capture_output=True,timeout=130)
             private('knowledge-refresh.log',refresh.stdout+refresh.stderr)
             result['knowledge_refresh_all_sources']=refresh.returncode==0

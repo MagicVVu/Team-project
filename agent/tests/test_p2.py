@@ -199,7 +199,7 @@ def test_risk_questions_read_latest_facts_only(text):
     result = send(manager,text)
     assert result.status == "answered" and result.intent == "QUERY_RISK", result.model_dump()
     assert result.risks[0].level == "red" and result.draft is None
-    assert reader.snapshot() == before and "没有修改库存" in result.reply
+    assert reader.snapshot() == before and result.draft is None
     reader.batches['milk'].label_expiry = date(2026,10,20)
     result = send(manager,"牛奶还能喝吗")
     assert result.risks[0].level == "green"

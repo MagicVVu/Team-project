@@ -30,13 +30,14 @@ from app.routers.session_memory import router as session_memory_router
 from app.routers.reminders import router as reminders_router
 from app.routers.v15_advice import router as v15_advice_router
 from app.routers.work_plans import router as work_plans_router
+from app.routers.media import router as media_router
 
 logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="MagicVVu API",
     description="Shared shopping and atomic purchase-to-stock; household-scoped read-only P1 gateway",
-    version="1.5.2",
+    version="1.5.3",
     docs_url="/docs" if os.getenv("MAGICVVU_ENABLE_DOCS", "false").lower() == "true" else None,
     redoc_url="/redoc" if os.getenv("MAGICVVU_ENABLE_DOCS", "false").lower() == "true" else None,
     openapi_url="/openapi.json" if os.getenv("MAGICVVU_ENABLE_DOCS", "false").lower() == "true" else None,
@@ -76,13 +77,16 @@ app.include_router(session_memory_router)
 app.include_router(reminders_router)
 app.include_router(v15_advice_router)
 app.include_router(work_plans_router)
+app.include_router(media_router)
+from app.services.media import install_cleanup
+install_cleanup(app)
 
 
 @app.get("/api/v1/health", tags=["System"])
 def health_check() -> dict:
     return {"status": "ok", "service": "magicvvu-backend", "version": app.version,
-            "maintenance_release": "V1.5-P2",
-            "ai_adapter_release": "V1.5-P2",
+            "maintenance_release": "V1.5-P3",
+            "ai_adapter_release": "V1.5-P3",
             "isolated_test": os.getenv("ISOLATED_APP_TEST") == "yes"}
 
 

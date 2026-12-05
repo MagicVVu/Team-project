@@ -1,0 +1,62 @@
+{
+  "ai-focused": {
+    "tests": 220,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "ai-full": {
+    "tests": 1305,
+    "failures": 9,
+    "errors": 0,
+    "skipped": 1
+  },
+  "media-end-to-end": {
+    "tests": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "backend-regression": {
+    "tests": 31,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "validation/postgres.json": {
+    "production_database_accessed": false,
+    "migration_exit_code": 0,
+    "migration_head": "20261205_0017",
+    "tests_exit_code": 0,
+    "test_output": "........................                                                 [100%]\n=============================== warnings summary ===============================\n../usr/local/lib/python3.12/site-packages/starlette/testclient.py:51\n  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:51: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]\n\napp/services/media.py:115\n  /app/app/services/media.py:115: DeprecationWarning: \n          on_event is deprecated, use lifespan event handlers instead.\n  \n          Read more about it in the\n          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).\n          \n    @app.on_event('startup')\n\n../usr/local/lib/python3.12/site-packages/fastapi/applications.py:4495\n../usr/local/lib/python3.12/site-packages/fastapi/applications.py:4495\n  /usr/local/lib/python3.12/site-packages/fastapi/applications.py:4495: DeprecationWarning: \n          on_event is deprecated, use lifespan event handlers instead.\n  \n          Read more about it in the\n          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).\n          \n    return self.router.on_event(event_type)\n\napp/services/media.py:123\n  /app/app/services/media.py:123: DeprecationWarning: \n          on_event is deprecated, use lifespan event handlers instead.\n  \n          Read more about it in the\n          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).\n          \n    @app.on_event('shutdown')\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n-------------------- generated xml file: /p2tests/junit.xml --------------------\n24 passed, 5 warnings in 26.25s\n",
+    "disposable_database_removed": true
+  },
+  "validation/android-unit-tests.json": {
+    "exit_code": 0,
+    "classes": 17,
+    "runner": "JUnitCore with manifest classpath; AGP 9 classpath workaround",
+    "device_tests_run": false
+  },
+  "production/probe.json": {
+    "passed": true,
+    "checks": {
+      "transcribed_inventory_query_zero_model_calls": true,
+      "conversation_recovery": true,
+      "typed_recognition_read": true,
+      "cross_family_isolation": true,
+      "cancellation_replay": true,
+      "unverified_provider_capability_remains_closed": true,
+      "no_unconfirmed_business_write": true
+    },
+    "synthetic_household_id": "58533a7a-0b59-4239-8a27-ee0edcb24a61",
+    "synthetic_rows_retained_for_canary": true,
+    "probe_tokens_revoked": true,
+    "real_household_stock_modified": false,
+    "real_media_benchmark": false,
+    "provider_calls": 0
+  },
+  "all_features_accepted": false,
+  "cloud_enabled": false,
+  "real_media_benchmark_completed": false,
+  "device_tests_completed": false
+}

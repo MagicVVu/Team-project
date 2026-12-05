@@ -17,7 +17,16 @@ class Reset(Input):
     conversation_revision: int = Field(default=0, ge=0, strict=True)
 
 
+class RecognitionReference(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    recognition_id: UUID
+    revision: int = Field(ge=1, strict=True)
+    candidate_ids: list[UUID] = Field(default_factory=list, max_length=30)
+
+
 class Message(Input):
+    input_source: Literal['text','voice','photo'] = Field(default='text', exclude_if=lambda value:value=='text')
+    recognition: RecognitionReference | None = Field(default=None, exclude_if=lambda value:value is None)
     client_capabilities: list[str] = Field(default_factory=list, max_length=8, exclude_if=lambda value: not value)
     conversation_id: UUID
     conversation_revision: int = Field(ge=0, strict=True)

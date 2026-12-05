@@ -20,7 +20,7 @@ object TargetPolicy {
         return normalized
     }
     fun health(expectedIsolated: Boolean, service: String, version: String, isolated: Boolean) {
-        require(service == "magicvvu-backend" && version == "0.9.0") { "后端版本尚不支持本候选执行协议，写入已停用" }
+        require(service == "magicvvu-backend" && version in setOf("0.9.0", "1.5.0", "1.5.1", "1.5.2", "1.5.3")) { "后端版本尚不支持本候选执行协议，写入已停用" }
         require(isolated == expectedIsolated) { if (expectedIsolated) "显式隔离测试只能连接已验证的隔离服务" else "当前构建配置为共享云端，请勿连接隔离测试服务" }
     }
     fun capabilities(protocol: String, owner: String) {

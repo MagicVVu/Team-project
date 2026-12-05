@@ -97,7 +97,7 @@ internal fun alignmentReason(code: String, english: Boolean): String {
         "CONSUMPTION_COVERAGE_INCOMPLETE" to ("消费记录的观察范围尚不完整" to "Consumption observation coverage is incomplete")
     )
     planning[code]?.let { return if (english) it.second else it.first }
-    if (!english) return com.example.teamapp.data.ChatMessages.reason(code, code)
+    if (!english) return com.example.teamapp.data.ChatMessages.reason(code, "相关资料还需核对")
     return when(code) {
         "STOCK_COUNT_MISMATCH" -> "The count differs from current stock. Correct stock, refresh, then explicitly verify again."
         "PLANNING_FACTS_VERSION_CONFLICT", "INVENTORY_VERSION_CONFLICT" -> "This record changed. Read the latest version and review your entries before saving again."
@@ -107,6 +107,6 @@ internal fun alignmentReason(code: String, english: Boolean): String {
         "OPENED_STATE_CONFLICT" -> "This batch is already opened. Its recorded opening cannot be denied."
         "HOUSEHOLD_TIMEZONE_MISMATCH" -> "The household timezone changed. Refresh dates before submitting."
         "OPERATION_ID_CONFLICT" -> "The original operation has different content. Keep the original request and verify its result."
-        else -> code
+        else -> "The supporting information needs review"
     }
 }

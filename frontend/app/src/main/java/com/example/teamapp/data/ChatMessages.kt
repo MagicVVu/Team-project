@@ -1,6 +1,19 @@
 package com.example.teamapp.data
 
 object ChatMessages {
+    fun inventoryState(value: String, locale: String = "zh-CN"): String = when (value) {
+        "ACTIVE" -> if (locale == "en") "In stock" else "在库"
+        "FINISHED" -> if (locale == "en") "Used up" else "已用完"
+        "DISCARDED" -> if (locale == "en") "Discarded" else "已丢弃"
+        "REVERSED" -> if (locale == "en") "Reversed" else "已撤销"
+        else -> if (locale == "en") "Status needs checking" else "状态待核对"
+    }
+
+    fun notice(text: String, locale: String = "zh-CN"): String =
+        if (Regex("[A-Z][A-Z0-9_]{2,}(?::[^\\s]*)?").matches(text.trim()))
+            reason(text.substringBefore(":"), if (locale == "en") "Please review the current information and try again." else "请核对当前信息后继续。", locale)
+        else text
+
     fun reason(code: String, fallback: String = "请核对当前任务后继续", locale: String = "zh-CN"): String = if (locale == "en") english(code, fallback) else when (code) {
         "WORK_PLAN_REVISION_CONFLICT" -> "任务进度已变化，已保留你的输入。请核对最新进度后继续。"
         "WORK_STEP_REQUIRES_REVIEW", "WORK_PLAN_ACTIVE_TASK_CONFLICT", "WORK_STEP_NOT_CURRENT" -> "先核对当前项的预览或补充信息，再继续后续事项。"
@@ -19,10 +32,11 @@ object ChatMessages {
         "OPERATION_ID_CONFLICT" -> "原操作 ID 对应不同内容，请保留原请求并核实，勿重复新建。"
         "CHAT_GREETING" -> "你好，可以继续补充当前任务，或问我能做什么。"
         "CHAT_HELP" -> "可以查库存和位置，整理库存或采购草稿。补充当前缺少的信息后，我会继续；需要实际操作时仍请你确认。"
-        "CHAT_THANKS" -> "不客气。可以继续当前任务，或说“开始新任务”。"
+        "CHAT_THANKS" -> "不客气。"
         "AMBIGUOUS_SUPPLEMENT" -> "暂时无法确定要补充哪个字段，请按下面的提示填写。"
         "INVALID_CANDIDATE", "CANDIDATES_CHANGED" -> "候选批次不存在或已经变化，请核对最新列表后重新选择。"
         "REFERENCE_REQUIRED" -> "请先选择一个批次，或写明物品名称。"
+        "SUMMARY_OBJECT_SELECTION_REQUIRED" -> "刚才是库存汇总，还没有选中具体物品。告诉我要看什么，或从库存中选择一个。"
         "REFERENCE_EXPIRED", "REFERENCE_SOURCE_CHANGED", "REFERENCE_TERMINAL" -> "上次选择已失效，请重新查询或选择批次。"
         "INVALID_DATE", "OPEN_DATE_IN_FUTURE" -> "请填写有效日期；开封日期不能晚于家庭当地的今天。"
         "TASK_REVISION_CONFLICT", "TASK_SNAPSHOT_CHANGED", "TASK_SELECTOR_REQUIRED", "CLARIFICATION_CONFLICT", "INVENTORY_VERSION_CONFLICT" -> "任务或库存已变化，请先恢复并核对最新信息。"
@@ -40,6 +54,8 @@ object ChatMessages {
         else -> fallback
     }
     private fun english(code: String, fallback: String): String = when {
+        code == "CHAT_THANKS" -> "You're welcome."
+        code == "SUMMARY_OBJECT_SELECTION_REQUIRED" -> "The summary did not select an individual item. Tell me its name or choose one from inventory."
         code == "WORK_PLAN_OUTCOME_UNRESOLVED" -> "Recover the previous progress first. No duplicate operation will be submitted."
         code in setOf("WORK_STEP_REQUIRES_REVIEW", "WORK_PLAN_ACTIVE_TASK_CONFLICT", "WORK_STEP_NOT_CURRENT") -> "Review or complete the current item before continuing."
         code == "WORK_PLAN_STOPPED" -> "This group is stopped. Tell me what you would like to do next."

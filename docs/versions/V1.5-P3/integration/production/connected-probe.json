@@ -1,0 +1,78 @@
+{
+  "passed": true,
+  "checks": {
+    "real_vision_through_backend_and_agent": true,
+    "real_asr_preserves_quantity_and_negation": true,
+    "photo_observation_reaches_real_manager": true,
+    "followup_without_image_reupload": true,
+    "actual_transcript_reaches_existing_manager_without_purchase_write": true,
+    "existing_zero_model_inventory_path": true,
+    "photo_to_existing_draft_confirmation": true,
+    "recognition_dialogue_never_commits_business_data": true
+  },
+  "synthetic_household_id": "047d89b0-493e-4f97-9930-c65e73e33898",
+  "provider_usage": {
+    "image": {
+      "prompt_tokens": 477,
+      "completion_tokens": 123,
+      "total_tokens": 600,
+      "completion_tokens_details": {
+        "text_tokens": 123
+      },
+      "prompt_tokens_details": {
+        "image_tokens": 242,
+        "text_tokens": 235,
+        "cached_tokens": 0
+      }
+    },
+    "audio": {
+      "duration": 4,
+      "input_tokens": 54,
+      "output_tokens": 13,
+      "total_tokens": 67
+    }
+  },
+  "manager_model_calls_per_turn": [
+    1,
+    1,
+    1,
+    0,
+    1
+  ],
+  "turns": [
+    {
+      "text": "\u7167\u7247\u91cc\u770b\u5230\u4e86\u4ec0\u4e48\uff1f",
+      "reply": "\u7167\u7247\u91cc\u6211\u770b\u5230\u7684\u662f\u725b\u5976\uff0c\u8bc6\u522b\u7ed3\u679c\u4e3a 2 \u76d2\uff0c\u89c4\u683c 250 ml/\u76d2\uff1b\u6570\u91cf\u8fd9\u4e00\u9879\u8fd8\u4e0d\u786e\u5b9a\uff0c\u53ef\u4ee5\u5e2e\u6211\u786e\u8ba4\u4e00\u4e0b\u5417\uff1f\u8fd9\u76ee\u524d\u53ea\u662f\u7167\u7247\u89c2\u5bdf\uff0c\u8fd8\u6ca1\u6709\u767b\u8bb0\u5230\u5e93\u5b58\u3002",
+      "kind": "explain",
+      "model_calls": 1
+    },
+    {
+      "text": "\u8fd9\u4e9b\u5df2\u7ecf\u767b\u8bb0\u5230\u6211\u5bb6\u5e93\u5b58\u4e86\u5417\uff1f",
+      "reply": "\u725b\u5976\u5171 0 \u4ef6\u3002",
+      "kind": "task",
+      "model_calls": 1
+    },
+    {
+      "text": "There are five apples in the kitchen. Do not buy milk.",
+      "reply": "\u597d\uff0c\u6211\u8bb0\u4e0b\u4e86\uff1a\u53a8\u623f\u91cc\u6709\u4e94\u4e2a\u82f9\u679c\uff0c\u725b\u5976\u4e0d\u4e70\u3002\u8fd9\u53ea\u662f\u6309\u4f60\u7684\u63cf\u8ff0\u6765\u7406\u89e3\u73b0\u72b6\uff0c\u6211\u4e0d\u4f1a\u628a\u82f9\u679c\u5f53\u4f5c\u65b0\u589e\u5e93\u5b58\uff0c\u4e5f\u4e0d\u4f1a\u628a\u725b\u5976\u52a0\u8fdb\u91c7\u8d2d\u6e05\u5355\u3002",
+      "kind": "explain",
+      "model_calls": 1
+    },
+    {
+      "text": "\u5bb6\u91cc\u6709\u51e0\u4e2a\u82f9\u679c",
+      "reply": "\u82f9\u679c\u5171 5 \u4e2a\u3002",
+      "kind": "task",
+      "model_calls": 0
+    },
+    {
+      "text": "\u65b0\u589e2\u4ef6\u725b\u5976\u653e\u53a8\u623f",
+      "reply": "\u8349\u7a3f\u5df2\u751f\u6210\uff0c\u5c1a\u672a\u5199\u5165\u3002\u8bf7\u6838\u5bf9\u76ee\u6807\u6279\u6b21\u4e0e\u53d8\u66f4\u5185\u5bb9\u540e\u786e\u8ba4\u3002\n\u672c\u6b21\u8349\u7a3f\uff1a2 \u4ef6\u3002\n\u786e\u8ba4\u540e\u5c06\u65b0\u589e2\u4ef6\u72ec\u7acb\u7269\u54c1\uff0c\u5355\u4f4d\u4e3a\u4ef6\uff1b\u5c1a\u672a\u5199\u5165\u3002",
+      "kind": "task",
+      "model_calls": 1
+    }
+  ],
+  "probe_tokens_revoked": true,
+  "live_cloud_flags_changed": false,
+  "real_media_benchmark": false,
+  "synthetic_photo_and_speech": true
+}

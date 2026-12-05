@@ -8,6 +8,7 @@ PROTOCOL = "inventory-autonomous-1"
 
 
 class RunRequest(P85Request):
+    media_observation: dict | None = Field(default=None, exclude_if=lambda value:value is None)
     remaining_seconds: float = Field(default=58, gt=0, le=58)
 
 

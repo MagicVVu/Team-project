@@ -229,7 +229,8 @@ class Operation(BaseOperation):
         if re.fullmatch(r"库存(?:有什么|有哪些)[？?。]?", text) and not guard(message.text) and not review_reason(message.text):
             rows = await self.reader.search(scope, None)
             matched = [b for b in rows if b.status == "ACTIVE" and b.quantity > 0]
-            summary = "；".join(f"{b.name} {format(b.quantity, 'f')} {b.unit}（{b.location or '未定位'}）" for b in matched)
+            from .presentation import object_lines
+            summary = '\n'.join(object_lines([b.model_dump(mode='json') for b in matched], {'quantity'}))
             return AgentResult(status="answered", intent="QUERY_INVENTORY", original_text=message.text,
                 trace_id=new_id("trace"), facts=matched, reply=summary or "当前家庭没有有效库存记录。")
         # Literal location/name query: do not rewrite the user's text or invent a name.
@@ -411,7 +412,7 @@ class Operation(BaseOperation):
         # Only old-domain fields reach the frozen P6 conversion.
         if isinstance(response, AgentResult):
             from v1.schemas import AgentResult as BaseResult
-            value = response.model_dump(exclude={"clear_reference", "object_source", "reference_used", "consume_mode", "procurement_source",
+            value = response.model_dump(exclude={"grouped_read", "clear_reference", "object_source", "reference_used", "consume_mode", "procurement_source",
                 "planning_calculation", "product_planning", "planning_context", "planning_review"})
             value["policy_version"] = "v1-completion-1"
             response = BaseResult.model_validate(value)

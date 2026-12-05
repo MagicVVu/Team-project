@@ -59,6 +59,18 @@ def reading(kind="quantity", **updates):
     return value
 
 
+def test_grouped_location_answer_does_not_create_hidden_ordinal_targets(execution_state, autonomous_ai):
+    client, Session, ids = execution_state
+    engine, _ = autonomous_ai
+    multiple(Session, ids)
+    first = ok(send(client, ids, ok(start(client, ids)), '牛奶在哪里'))
+    assert first['model_calls'] == 0 and first['task']['result']['grouped_read']
+    assert len(first['task']['result']['facts']) == 3
+    selected = ok(send(client, ids, first, '第一个牛奶'))
+    assert selected['task']['status'] == 'needs_clarification' and len(selected['task']['result']['candidates']) == 3
+    assert selected['model_calls'] == 0 and not selected['inventory_written']
+
+
 def moving():
     return {"action":"resolve","plan":{"speech_act":"request","action":"MOVE","write_count":1,
         "selector":{"name":"牛奶"},"fields":{"to_location":{"value":"书房","quote":"书房"}}}}
@@ -143,7 +155,7 @@ def test_four_calls_persist_replay_and_original_request_recovery(execution_state
     value=ok(send(client,ids,session,"核对牛奶数量、位置和日期",request_id=request_id))
     assert value["model_calls"]==engine.calls==4
     assert value["dialogue"]["calls"]=={"decision":4,"response":0,"total":4}
-    assert "登记数量" in value["reply"] and "位置" in value["reply"]
+    assert "牛奶有1盒" in value["reply"] and "冰箱" in value["reply"]
     assert sum(path=="/agent/dialogue/run" for _,path in requests)==1
     replay=ok(send(client,ids,session,"核对牛奶数量、位置和日期",request_id=request_id))
     recovery=ok(client.get(BASE+"conversation-turns/"+request_id,headers=headers(),params={"household_id":str(ids["home"])}))

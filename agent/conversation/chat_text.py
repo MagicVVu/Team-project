@@ -7,7 +7,7 @@ FIELDS = {"name":"物品名称", "quantity":"数量", "unit":"单位", "location
 QUICK = {
     "CHAT_GREETING": (r"(?:你好|您好|嗨|哈喽|hello|hi)[！!。.]?", "你好，我是家庭库存助手。可以帮你查数量和位置，或整理库存操作草稿。试试“牛奶还有多少”。"),
     "CHAT_HELP": (r"(?:帮助|怎么用|你能做什么|你会什么|使用说明|help)[？?。]?", "可以查库存、位置，或整理新增、消耗、移动、开封、丢弃和采购草稿。缺信息时我会继续询问，实际操作需要你确认；能否执行以当前服务能力为准。"),
-    "CHAT_THANKS": (r"(?:谢谢|谢谢你|多谢|感谢|thanks)[！!。.]?", "不客气。可以继续补充当前任务，或说“开始新任务”。"),
+    "CHAT_THANKS": (r"(?:谢谢|谢谢你|多谢|感谢|thanks)[！!。.]?", "不客气。"),
 }
 MESSAGES = {
     "REFERENCE_REQUIRED":"请先选择一个库存批次，或写明物品名称，我再查询它的位置。",
@@ -37,7 +37,9 @@ def present(result):
     if result.status == "needs_clarification":
         fields = result.missing_fields or getattr(result.clarification, "allowed_fields", [])
         if "batch_id" in fields and result.candidates:
-            return f"找到了{len(result.candidates)}个候选批次，请选择要处理的那一批。可以点击候选；支持续接的页面也可以回复“第二个”。尚未执行。"
+            if result.intent == 'QUERY_FORECAST':
+                return '暂时还不能可靠估计这些物品能用多久，同名记录的预测依据不能直接合在一起。可以先选一件，查看它已有的消耗记录。'
+            return f"找到了{len(result.candidates)}件物品，请从下面选择，也可以回复“第二个”。" + ("选好后再核对操作预览。" if result.intent in {'ADD','MOVE','OPEN','CONSUME','DISCARD','PLAN_ADD'} else '')
         if fields:
-            return "还需要" + "、".join(FIELDS.get(f, f) for f in fields) + "。请补充后继续，尚未执行。"
+            return "还需要" + "、".join(FIELDS.get(f, '相关信息') for f in fields) + "，补充后我会接着处理。"
     return result.reply

@@ -204,14 +204,17 @@ class Reader(LegacyReader):
         result.planning_context = PlanningContext(pending_state=p.pending_state, pending_count=p.pending_count,
             pending_complete=snapshot.pending_complete, ledger_coverage=p.ledger_coverage, revalidation_basis=p.revalidation_basis.model_copy(deep=True))
         batch_selector = selector[3] and not selector[3].startswith("product:")
+        purchase_read = result.intent in {'SUGGEST_PURCHASE', 'QUERY_OVERVIEW'}
         if not snapshot.pending_complete:
-            result.data_gaps = sorted(set([*result.data_gaps, "PENDING_ASSOCIATION_UNKNOWN"]))
+            if purchase_read:
+                result.data_gaps = sorted(set([*result.data_gaps, "PENDING_ASSOCIATION_UNKNOWN"]))
             for row in result.recommendations:
                 row.pending_quantity = row.suggested_quantity = None
                 row.status = "excluded" if row.status == "excluded" else "needs_review"
                 row.reason_codes = list(dict.fromkeys([*row.reason_codes, "PENDING_ASSOCIATION_UNKNOWN"]))
         if p.risk_rules.get("review_status") != "human_reviewed":
-            result.data_gaps = sorted(set([*result.data_gaps, "HUMAN_RULE_REVIEW_REQUIRED"]))
+            if result.intent != 'QUERY_CONSUMPTION':
+                result.data_gaps = sorted(set([*result.data_gaps, "HUMAN_RULE_REVIEW_REQUIRED"]))
             for row in result.recommendations:
                 row.status = "excluded" if row.status == "excluded" else "needs_review"
                 row.suggested_quantity = None
@@ -237,7 +240,7 @@ class Reader(LegacyReader):
             # positive suggestion cannot survive a new provenance blocker.
             from v1.render import reply
             result.reply = reply(result)
-        if not snapshot.pending_complete:
+        if not snapshot.pending_complete and purchase_read:
             result.reply += "\n待购关联不完整，待购量未知；请在采购清单修正来源，不能按零待购补货。"
         if result.intent not in {"QUERY_CONSUMPTION", "QUERY_FORECAST", "SUGGEST_PURCHASE", "QUERY_OVERVIEW"} or batch_selector:
             return result
@@ -268,12 +271,12 @@ class Reader(LegacyReader):
             for row in result.product_planning:
                 product = row.product
                 amount = str(product.total_quantity) if product.total_quantity is not None else "未知（单位不兼容）"
-                descriptions.append(f"{product.name}（商品 {product.product_id}）：登记总量 {amount} {product.base_unit}，共 {len(product.batches)} 批；可用量、商品整体耗尽日期和自动补货量尚不可确定。")
+                descriptions.append(f"{product.name}：登记总量 {amount} {product.base_unit}；可用量、耗尽日期和补货量还需核对资料。")
                 if result.intent == "QUERY_CONSUMPTION":
                     subtotal = row.recorded_consumption_quantity
                     descriptions.append(f"{row.window_start} 至 {row.window_end_exclusive}（不含结束日）的已登记消费小计 {subtotal} {product.base_unit}，不代表完整实际消费。" if subtotal is not None and subtotal > 0 else
                         "窗口内没有已登记消费事件，不能当作实际零消费。" if subtotal == 0 else "已登记消费单位或读取范围不完整，无法提供完整小计。")
-            result.reply += "\n"+"\n".join(descriptions)+"\n商品及标签由家庭确认，不代表平台规则已审核。本次未写入。"
+            result.reply += "\n"+"\n".join(descriptions)
         return result
 
 

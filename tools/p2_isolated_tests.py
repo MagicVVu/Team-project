@@ -14,7 +14,7 @@ REMOTE = r'''
 import io,json,os,secrets,subprocess,tarfile,time,uuid
 from pathlib import Path
 tag=PAYLOAD['image']
-assert tag.startswith('magicvvu/backend:v1.5-p2-')
+assert tag.startswith(('magicvvu/backend:v1.5-p2-','magicvvu/backend:v1.5-p3-'))
 job='mewstow-p2-test-'+uuid.uuid4().hex[:10]
 folder=Path('/home/magicvvu_ai/workspace/agent/.releases')/job
 folder.mkdir(mode=0o700)
@@ -57,10 +57,12 @@ try:
           '-e','DB_NAME=magicvvu_p7_execution_test','-e','PHYSICAL_INVENTORY_PG_TEST=yes','--entrypoint','python',image]
     migration=run(base+['-B','-m','alembic','upgrade','head'])
     tests=subprocess.run(base+['-B','-m','pytest','/p2tests/backend/server/tests/test_work_plans.py',
+          *(['/p2tests/backend/server/tests/test_media.py'] if tag.startswith('magicvvu/backend:v1.5-p3-') else []),
           '/p2tests/backend/server/tests/test_v15_procurement.py','/p2tests/backend/server/tests/test_v15_reminders.py',
+          '/p2tests/backend/server/tests/test_butler.py',
           '-q','--tb=short','-p','no:cacheprovider','--basetemp=/p2tests/tmp','--junitxml=/p2tests/junit.xml'],capture_output=True,timeout=240)
     (folder/'tests.log').write_bytes(tests.stdout+tests.stderr)
-    result={'production_database_accessed':False,'migration_exit_code':0,'migration_head':'20261130_0016',
+    result={'production_database_accessed':False,'migration_exit_code':0,'migration_head':'20261205_0017' if tag.startswith('magicvvu/backend:v1.5-p3-') else '20261130_0016',
             'tests_exit_code':tests.returncode,'test_output':tests.stdout.decode(errors='replace')[-5000:],
             'junit_xml':(folder/'junit.xml').read_text() if (folder/'junit.xml').is_file() else None}
 finally:
@@ -75,6 +77,7 @@ print(json.dumps(result))
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--image', required=True)
+    parser.add_argument('--report-dir', default='docs/versions/V1.5-P2/validation')
     args = parser.parse_args()
     files = {'backend/server/tests/'+p.name:base64.b64encode(p.read_bytes()).decode() for p in (ROOT/'backend/server/tests').glob('*.py')}
     files.update({'agent/'+p:base64.b64encode((ROOT/'agent'/p).read_bytes()).decode() for p in manifest()['files'] if not p.startswith('Dockerfile')})
@@ -83,7 +86,7 @@ if __name__ == '__main__':
     if p.returncode:
         print(p.stderr.decode(errors='replace')[-1500:]);raise SystemExit(p.returncode)
     report=json.loads(p.stdout)
-    target=ROOT/'docs/versions/V1.5-P2/validation';target.mkdir(parents=True,exist_ok=True)
+    target=ROOT/args.report_dir;target.mkdir(parents=True,exist_ok=True)
     if report.get('junit_xml'):(target/'postgres-tests.xml').write_text(report.pop('junit_xml'),encoding='utf-8')
     (target/'postgres.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     print(report['test_output']);raise SystemExit(report['tests_exit_code'])

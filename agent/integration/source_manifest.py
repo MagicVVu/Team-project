@@ -10,6 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_PATHS = (
+    'media/__init__.py', 'media/provider.py',
+    'conversation/presentation.py',
     'conversation/quantity_summary.py',
     'conversation/flexible.py',
     'p0/language.py','conversation/language/__init__.py','conversation/language/parsing.py',

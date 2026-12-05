@@ -56,7 +56,7 @@ internal class LocalPhotoRecognizer(context: Context) : PhotoRecognizer {
                 val task = client.process(InputImage.fromBitmap(bitmap, 0))
                 task.addOnCompleteListener { client.close() }
                 try {
-                    withTimeoutOrNull(18_000) { task.awaitPhotoTask() }
+                    withTimeoutOrNull(5_000) { task.awaitPhotoTask() }
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { null }
             }
@@ -81,7 +81,7 @@ internal class LocalPhotoRecognizer(context: Context) : PhotoRecognizer {
             val client = SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundBitmap().build())
             val task = client.process(InputImage.fromBitmap(bitmap, 0))
             task.addOnCompleteListener { client.close() }
-            withTimeoutOrNull(5_000) { task.awaitPhotoTask().foregroundBitmap }
+            withTimeoutOrNull(1_000) { task.awaitPhotoTask().foregroundBitmap }
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { null }
     }

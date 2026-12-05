@@ -1,0 +1,8 @@
+{
+  "version": "1.5.2",
+  "version_code": 12,
+  "sha256": "8e7a3e788acc2b75be9753bd22b5794c0b608ffe6eb92709735226d60ce57995",
+  "unit_tests_passed": 79,
+  "main_and_instrumentation_build": true,
+  "device_tests_executed": false
+}

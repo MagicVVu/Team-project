@@ -64,6 +64,7 @@ internal fun SettingsPanel(store: InventoryStore, page: String, notify: (String)
             }
             "通用设置" -> {
                 LanguageSettings(store)
+                MediaSettings(store.cloud)
                 Choice(strings.get(R.string.ui_appearance), listOf("跟随系统", "浅色", "深色"), store.appearance, translateOptions = true) { store.updateAppearance(it); notify(strings.get(R.string.ui_appearance_saved)) }
                 ModeNotice(strings.get(R.string.ui_units_are_set_per_item_and_2))
             }
@@ -75,10 +76,11 @@ internal fun SettingsPanel(store: InventoryStore, page: String, notify: (String)
                 }
             }
             "隐私与安全" -> {
+                MediaSettings(store.cloud)
                 Text(strings.get(R.string.ui_data_and_permissions), fontWeight = FontWeight.Bold)
                 ModeNotice(strings.get(R.string.ui_guest_records_stay_on_this_device_2))
                 ModeNotice(strings.get(R.string.ui_camera__opened_only_when_you_choose))
-                ModeNotice(strings.get(R.string.ui_export_inventory_and_shopping_as_json))
+                ModeNotice(strings.tr("导出库存和采购 JSON，不包含密码、登录令牌或照片。选取联网识别时，仅临时发送该照片或录音。", "Export inventory and shopping as JSON without passwords, tokens or photos. Online recognition temporarily sends only your selected photo or recording."))
                 Button(onClick = { export.launch("Mewstow-backup.json") }) { Text(strings.get(R.string.ui_export_current_data)) }
                 if (!store.cloud.signedIn) {
                     TextButton(onClick = { clear = true }) { Text(strings.get(R.string.ui_clear_stock_and_shopping_records), color = Red) }

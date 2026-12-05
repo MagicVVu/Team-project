@@ -74,8 +74,10 @@ def terminal(frame, plan):
         return "needs_input", "user_input_required"
     if unavailable(frame): return "needs_input", "data_unavailable"
     rows = domain.get("facts", [])
+    from ..presentation import requested_date_fields
+    dates = requested_date_fields(frame.original_text)
     if any(read.kind == "location" and any(not r.get("location") for r in rows)
-           or read.kind == "dates" and any(r.get("opened_at") is None or r.get("label_expiry") is None for r in rows)
+           or read.kind == "dates" and any(any(r.get(field) is None for field in dates) for r in rows)
            for read in plan.reads):
         return "needs_input", "data_unavailable"
     if plan.speech_act in {"social", "discuss", "negation", "hypothesis", "status", "basis", "recall", "new_task"}:
@@ -135,27 +137,27 @@ async def _run(owner, body, scope):
         frame = verified.model_copy(deep=True) if verified else last.model_copy(deep=True) if last else None
         if frame and frame.locale!=ctx.locale and last_plan:
             from ..language.render import localize_frame
-            localize_frame(frame,P85ResolveRequest(**body.model_dump(exclude={'remaining_seconds', 'work_plans_enabled', 'work_plan_active'}),plan=last_plan,plan_context_revision=ctx.revision))
+            localize_frame(frame,P85ResolveRequest(**body.model_dump(exclude={'remaining_seconds', 'work_plans_enabled', 'work_plan_active', 'media_observation'}),plan=last_plan,plan_context_revision=ctx.revision))
         text = reply or (frame.reply if frame else choose("本轮尚未完成，请保留原文并核对原请求。","This turn is incomplete. Keep the original input and check the original request."))
         if reason not in {"completed", "confirmation_required", "user_input_required", "data_unavailable", "boundary"}:
-            note = {"deadline":"处理达到本轮时限，以上仅为已核实部分，请核对未完成事项。",
-                "repeated_plan":"继续读取没有新增信息，先停在已核实结果；请说明还需核对哪一点。",
-                "no_progress":"本轮没有取得新的核对进展，请补充或重新定位问题。",
-                "model_error":"后续理解未完成，已停止调用；请核对以上结果或原请求。",
-                "context_limit":"必要资料超出本轮输入容量，请缩小问题范围。",
-                "context_refresh_required":"原任务状态需要重新读取后核对。"}[reason]
+            note = {"deadline":"这次没能全部处理完，已查到的信息和待办进度仍保留，可以稍后继续。",
+                "repeated_plan":"目前只能核实以上信息，尚未完成的部分可以继续查询。",
+                "no_progress":"这部分暂时还没查清。已保留当前进度，可以继续补充或查询。",
+                "model_error":"暂时没能继续处理，已查到的信息和待办进度仍保留，可以稍后继续。",
+                "context_limit":"这次要处理的资料较多，可以先选其中一件事继续。",
+                "context_refresh_required":"原任务有了变化，需要先读取最新进度。"}[reason]
             if ctx.locale=='en':note={
                 'deadline':'The turn reached its time limit. Only the verified partial results are shown.',
                 'repeated_plan':'No new information was produced by the repeated plan. Review the verified results before continuing.',
                 'no_progress':'No further verified progress was made. Please clarify the unresolved question.',
-                'model_error':'Further interpretation failed. Calls have stopped; verified information is retained.',
+                'model_error':'I could not continue this time. The verified results and task progress are saved; you can continue later.',
                 'context_limit':'The required context exceeds this turn’s capacity. Please narrow the question.',
                 'context_refresh_required':'The original task status must be refreshed before continuing.'}[reason]
             text = text+"\n"+note if frame else note
         if frame:
             frame.reply = text
             if last_plan:
-                replay_body = P85ResolveRequest(**body.model_dump(exclude={"remaining_seconds", "work_plans_enabled", "work_plan_active"}),
+                replay_body = P85ResolveRequest(**body.model_dump(exclude={"remaining_seconds", "work_plans_enabled", "work_plan_active", "media_observation"}),
                     remaining_seconds=min(18, max(.001, deadline-time.monotonic())),
                     plan=last_plan, plan_context_revision=ctx.revision)
                 frame.memory_delta = delta(replay_body, frame)
@@ -219,6 +221,8 @@ async def _run(owner, body, scope):
                 "previous_steps":[s.model_dump() for s in trace if s.action != "jev"][-6:]}
             if body.v15_advice_enabled:
                 payload["v15_advice_enabled"] = True
+            if body.media_observation or ctx.media_observation:
+                payload['media_observation'] = body.media_observation or ctx.media_observation
             payload.update(work_plans_enabled=body.work_plans_enabled, work_plan_active=body.work_plan_active)
             if repair_context is not None:
                 payload['format_repair'] = repair_context
@@ -348,7 +352,7 @@ async def _run(owner, body, scope):
                 values, _ = grounded_fields(plan.model_copy(update={"fields":{name:field}}), body.text, ctx, body.household_timezone)
                 filled.update(values)
             except DomainError: pass
-        request = P85ResolveRequest(**body.model_dump(exclude={"remaining_seconds", "work_plans_enabled", "work_plan_active"}),
+        request = P85ResolveRequest(**body.model_dump(exclude={"remaining_seconds", "work_plans_enabled", "work_plan_active", "media_observation"}),
             plan=plan, plan_context_revision=ctx.revision, remaining_seconds=min(18, max(.001, deadline-time.monotonic())))
         try:
             last=physical.precheck(body,plan,memory,filled) if getattr(owner,"inventory_model",None)=="single-object-1" else None

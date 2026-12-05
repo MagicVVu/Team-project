@@ -24,7 +24,7 @@ import org.json.JSONObject
 
 @Composable
 internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: () -> Unit = {}, showIntro: Boolean = true, closeAssistant: (() -> Unit)? = null,
-    assistant: AssistantStore = cloud.assistant, navigate: ((String) -> Unit)? = null, page: String = "home") {
+    assistant: AssistantStore = cloud.assistant, navigate: ((String) -> Unit)? = null, page: String = "home", initialDraft: String = "", onRequestRecorded: ((String) -> Unit)? = null, initialSource:String="text") {
     val strings = rememberUiStrings()
     val scroll = rememberLazyListState()
     val uiScope = rememberCoroutineScope()
@@ -33,6 +33,16 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
     var draftRevision by remember(cloud.scopeKey) { mutableIntStateOf(0) }
     var submitting by remember(cloud.scopeKey) { mutableStateOf(false) }
     var localError by remember { mutableStateOf("") }
+    var photoOpen by remember { mutableStateOf(false) }
+    var mediaReference by rememberSaveable(cloud.scopeKey) { mutableStateOf("") }
+    var inputSource by rememberSaveable(cloud.scopeKey) { mutableStateOf("text") }
+    LaunchedEffect(initialDraft) { if(initialDraft.isNotBlank() && input.text.isBlank()) {input = TextFieldValue(initialDraft);inputSource=initialSource} }
+    if(photoOpen) androidx.compose.ui.window.Dialog(onDismissRequest={photoOpen=false},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
+        MediaPhotoFlow(null,cloud,notify={localError=it},close={photoOpen=false},attachment={text,reference->
+            input = TextFieldValue(listOf(input.text,text).filter {it.isNotBlank()}.joinToString("\n"))
+            mediaReference=reference?.toString().orEmpty(); inputSource="photo";draftRevision++
+        })
+    }
     var confirmId by rememberSaveable { mutableStateOf<String?>(null) }
     var submittingConfirmation by remember { mutableStateOf(false) }
     LaunchedEffect(cloud.scopeKey) { assistant.bind(); assistant.launch { connectAndRecover() } }
@@ -63,15 +73,20 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
         assistant.launch {
             try {
                 val previousIds = entries.map { it.requestId }.toSet()
-                if (answers != null) clarify(active.requestId, answers) else this.send(text)
+                if (answers != null) clarify(active.requestId, answers) else this.send(text, recognition=mediaReference.takeIf {it.isNotBlank()}?.let(::JSONObject), inputSource=inputSource)
                 val accepted = if (answers != null) {
                     entries.any { it.requestId == active.requestId && !it.messageRejected && it.state != AssistantStatus.UNKNOWN }
                 } else entries.any { it.requestId !in previousIds && !it.messageRejected &&
                     it.state != AssistantStatus.UNKNOWN && JSONObject(it.requestBody).optString("text") == text }
+                if(cloud.scopeKey==expectedScope) {
+                    if(answers!=null && accepted)onRequestRecorded?.invoke(active.requestId)
+                    else if(answers==null)entries.filter {it.requestId !in previousIds && !it.messageRejected}
+                        .forEach {onRequestRecorded?.invoke(it.requestId)}
+                }
                 // Errors and uncertain results keep the draft. Edits made while awaiting a
                 // response also survive, even if the user changes the text back to the original.
                 if (cloud.scopeKey == expectedScope && error.isBlank() && accepted &&
-                    draftRevision == submittedRevision && input.text == text && input.composition == null) input = TextFieldValue()
+                    draftRevision == submittedRevision && input.text == text && input.composition == null) { input = TextFieldValue(); mediaReference = "";inputSource="text" }
             } finally { submitting = false }
         }
     }
@@ -145,7 +160,8 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
             if (it.text != input.text) draftRevision++
             input = it
         }, onSend = { if (input.composition == null) send(input.text) }, onVoiceError = { localError = it },
-            enabled = !cloud.expired, sending = submitting || assistant.busy,
+            enabled = !cloud.expired, sending = submitting || assistant.busy, cloud = cloud, onPhoto = { photoOpen = true },
+            onVoiceApplied={if(inputSource!="photo")inputSource="voice"},
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp))
     }
     confirmId?.let { id ->
@@ -254,7 +270,7 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
                 ConversationFeedback.recovery(it.stringOrEmpty("phase"), it.stringOrEmpty("recovery_hint"), strings.language)
             }
             listOf(entry.notice, recoveryNotice).filter { it.isNotBlank() }.distinct().forEach {
-                Text(strings.system(it), style = MaterialTheme.typography.bodySmall)
+                Text(strings.system(ChatMessages.notice(it, strings.language)), style = MaterialTheme.typography.bodySmall)
             }
             if (entry.state == AssistantStatus.CANCELLED && entry.referenceClearBody.isNotBlank() && !entry.referenceCleared) {
                 TextButton(onClick = { assistant.launch { cancel(id) } }, enabled = !disabled) { Text(strings.tr("核实会话解绑", "Recover conversation reset")) }
@@ -312,8 +328,8 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
                     }
                 }
                 if (entry.action in setOf("OPEN", "DISCARD")) {
-                    before?.let { Text(strings.tr("原开封 / 生命周期：", "Before opened / lifecycle: ") + "${it.stringOrEmpty("opened_at")} · ${it.stringOrEmpty("status")}", style = MaterialTheme.typography.bodySmall) }
-                    after?.let { Text(strings.tr("预计开封 / 生命周期：", "Expected opened / lifecycle: ") + "${it.stringOrEmpty("opened_at")} · ${it.stringOrEmpty("status")}", style = MaterialTheme.typography.bodySmall) }
+                    before?.let { Text(strings.tr("变更前：", "Before: ") + it.stringOrEmpty("opened_at").ifBlank { strings.tr("未登记开封日期", "Opening date not recorded") } + " · " + ChatMessages.inventoryState(it.stringOrEmpty("status"), strings.language), style = MaterialTheme.typography.bodySmall) }
+                    after?.let { Text(strings.tr("确认后：", "After confirmation: ") + it.stringOrEmpty("opened_at").ifBlank { strings.tr("未登记开封日期", "Opening date not recorded") } + " · " + ChatMessages.inventoryState(it.stringOrEmpty("status"), strings.language), style = MaterialTheme.typography.bodySmall) }
                 }
                 if (entry.state == AssistantStatus.PENDING && !assistant.hasConfirmation(entry)) {
                     entry.editableFields.forEach { field ->

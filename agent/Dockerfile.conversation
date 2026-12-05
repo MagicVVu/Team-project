@@ -14,6 +14,7 @@ COPY interaction/ ./interaction/
 COPY v1/ ./v1/
 COPY conversation/ ./conversation/
 COPY jev/*.py ./jev/
+COPY media/ ./media/
 # Keep the opt-in ledger on the existing persistent Agent cache mount.
 RUN mkdir -p /app/agent/.cache/jev \
     && ln -s /app/agent/.cache/jev /app/agent/jev/.cache \

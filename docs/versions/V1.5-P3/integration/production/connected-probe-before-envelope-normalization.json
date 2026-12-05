@@ -1,0 +1,21 @@
+{
+  "passed": false,
+  "stage": "conversation",
+  "error_type": "AssertionError",
+  "error": "photo_answer",
+  "checks": {
+    "real_vision_through_backend_and_agent": true,
+    "real_asr_preserves_quantity_and_negation": true
+  },
+  "turns": [
+    {
+      "text": "\u7167\u7247\u91cc\u770b\u5230\u4e86\u4ec0\u4e48\uff1f",
+      "reply": "\u6682\u65f6\u6ca1\u80fd\u7ee7\u7eed\u5904\u7406\uff0c\u5df2\u67e5\u5230\u7684\u4fe1\u606f\u548c\u5f85\u529e\u8fdb\u5ea6\u4ecd\u4fdd\u7559\uff0c\u53ef\u4ee5\u7a0d\u540e\u7ee7\u7eed\u3002",
+      "kind": "needs_input",
+      "model_calls": 2
+    }
+  ],
+  "synthetic_household_id": "5aa0b666-d68e-4469-8e4b-15e6f5cadff8",
+  "live_cloud_flags_changed": false,
+  "real_media_benchmark": false
+}

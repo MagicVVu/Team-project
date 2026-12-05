@@ -1,0 +1,16 @@
+{
+  "source_baseline": "running V1.5-P2 image, before P3 deployment",
+  "unchanged_from_running_baseline": {
+    "p0/schemas.py": true,
+    "p1/schemas.py": true,
+    "p3/schemas.py": true,
+    "v1/schemas.py": true,
+    "conversation/schemas.py": true,
+    "conversation/planning.py": true
+  },
+  "legacy_failures": [
+    "old exported OpenAPI/schema snapshots do not match the existing runtime factories",
+    "test_p73_local computed purchase copy assertion predates current P2 reply wording"
+  ],
+  "legacy_snapshots_rewritten": false
+}

@@ -216,7 +216,8 @@ class Operation:
                 options = sorted({b.location for b in rows if b.location and context.location in b.location})
                 if options:
                     return self.need(context,["location"],"没有精确匹配的位置，请选择已登记的具体位置。",location_options=options)
-            reply = "；".join(f"{b.name}：{b.quantity} {b.unit}，状态 {b.status}（批次 {b.id}）" for b in matched)
+            from conversation.presentation import object_lines
+            reply = '\n'.join(object_lines([b.model_dump(mode='json') for b in matched], {'quantity'}))
             return self.local_result(context,"answered",reply or "该位置没有匹配的登记物品。",facts=matched,total_count=len(matched))
         if not context.name:
             return self.need(context,["name"],"请明确哪个物品已经全部用完；尚未写入。")
