@@ -166,6 +166,72 @@ class LightDesignTest {
         compose.onNodeWithTag("ring-position").assertTextEquals("1 / 1")
     }
 
+    @Test fun guestCategoryKeepsBothItemsWithASharedPrefix() {
+        store.clear()
+        store.saveItem(StockItem(name = "儿童牛奶", quantity = 1.0, unit = "盒"))
+        store.saveItem(StockItem(name = "儿童牙刷", quantity = 1.0, unit = "支", category = "日用品"))
+        launch()
+        compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("ring-position").assertTextEquals("1 / 2")
+        compose.onNodeWithTag("ring-category-日用品").performClick()
+        compose.onNodeWithTag("ring-info-name", useUnmergedTree = true).assertTextEquals("儿童牙刷")
+        compose.onNodeWithTag("ring-position").assertTextEquals("1 / 1")
+        screenshot("guest-category-fixed")
+    }
+
+    @Test fun guestRulesAndProductDetailsRestorePurchaseAndOpening() {
+        store.rules(3, mapOf(milk.id to 0.0))
+        launch()
+        compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("库存规则").performScrollTo().performClick()
+        compose.onNodeWithText("测试纯牛奶最低库存（盒）").performTextReplacement("3")
+        compose.onNodeWithText("保存规则").performClick()
+        compose.onNodeWithText("清单", useUnmergedTree = true).performClick()
+        val paper = compose.onNodeWithTag("shopping-paper-list")
+        val recommendation = hasText("建议至少补充 2 盒", substring = true)
+        paper.performScrollToNode(recommendation)
+        compose.onNode(recommendation).assertIsDisplayed()
+        screenshot("guest-restock-fixed")
+
+        compose.runOnIdle { store.changeQuantity(milk.id, 1.0) }
+        val newShortfall = hasText("建议至少补充 1 盒", substring = true)
+        paper.performScrollToNode(newShortfall)
+        compose.onAllNodes(newShortfall).assertCountEquals(1)
+        val second = store.items.last()
+
+        compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("ring-selected-info").performClick()
+        val detail = compose.onNodeWithTag("product-inventory-detail")
+        val openSecond = hasTestTag("open-item-${second.id}")
+        detail.performScrollToNode(openSecond)
+        compose.onNode(openSecond).performClick()
+        compose.onNode(openSecond).assertDoesNotExist()
+        compose.runOnIdle {
+            val reopened = InventoryStore(context).items
+            Assert.assertEquals(2, reopened.size)
+            Assert.assertTrue(reopened.first { it.id == milk.id }.openedAt.isBlank())
+            Assert.assertEquals(java.time.LocalDate.now().toString(), reopened.first { it.id == second.id }.openedAt)
+        }
+        val plan = hasTestTag("product-purchase-plan")
+        detail.performScrollToNode(plan)
+        compose.onNode(plan).assertTextEquals("加入清单").performClick()
+        compose.onNodeWithText("当前库存 2 盒").assertExists()
+        compose.onNodeWithText("确认保存").performClick()
+        compose.runOnIdle { Assert.assertEquals(1.0, store.purchases.single().quantity, 0.0) }
+        compose.onNodeWithTag("ring-selected-info").performClick()
+        compose.onNode(plan).assertTextEquals("已在清单 · 调整")
+        screenshot("guest-detail-fixed")
+        compose.onNode(plan).performClick()
+        compose.onNodeWithText("确认保存").performClick()
+        compose.runOnIdle { Assert.assertEquals(1, store.purchases.size) }
+
+        compose.runOnIdle { store.changeQuantity(milk.id, 1.0) }
+        compose.onNodeWithText("清单", useUnmergedTree = true).performClick()
+        val stocked = hasText("目前没有低于最低库存的物品。")
+        paper.performScrollToNode(stocked)
+        compose.onNode(stocked).assertIsDisplayed()
+    }
+
     @Test fun shoppingPaperKeepsNewEntriesReachableAcrossThemes() {
         val dark = mutableStateOf(false)
         val examples = listOf("纯牛奶", "全麦面包", "抽纸", "洗衣液", "五号电池", "洗洁精")

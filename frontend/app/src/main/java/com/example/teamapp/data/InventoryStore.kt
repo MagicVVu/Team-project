@@ -2,12 +2,14 @@ package com.example.teamapp.data
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDateTime
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 class InventoryStore(context: Context, val cloud: CloudStore = CloudStore(context)) {
@@ -17,6 +19,7 @@ class InventoryStore(context: Context, val cloud: CloudStore = CloudStore(contex
     private val preferences = context.getSharedPreferences("magicvvu_v1", Context.MODE_PRIVATE)
     private var readFailed = false
     private var localItems by mutableStateOf<List<StockItem>>(emptyList())
+    internal val localProducts by derivedStateOf { localInventoryProducts(localItems) }
     var items: List<StockItem>
         get() = if (cloud.signedIn) cloud.items else localItems
         private set(value) { localItems = value }
@@ -99,6 +102,23 @@ class InventoryStore(context: Context, val cloud: CloudStore = CloudStore(contex
         require(!cloud.signedIn) { "请通过云端库存操作保存" }
         updateQuantity(id, delta)
         persist()
+    }
+    internal fun openLocalItem(id: String, today: LocalDate = LocalDate.now()): String {
+        require(!cloud.signedIn)
+        check(storageError == null) { storageError.orEmpty() }
+        val item = localItems.first { it.id == id && it.activeBatch }
+        if (item.openedAt.isNotBlank()) return item.openedAt
+        val date = today.toString()
+        val previous = localItems
+        localItems = previous.map {
+            if (it.id == id) it.copy(openedAt = date, history = (listOf(stamp("开封")) + it.history).take(30)) else it
+        }
+        persist()
+        storageError?.let { message ->
+            localItems = previous
+            error(message)
+        }
+        return date
     }
     private fun updateQuantity(id: String, delta: Double) {
         val item = items.first { it.id == id }

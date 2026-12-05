@@ -289,15 +289,21 @@ internal fun GuestShoppingPage(store: InventoryStore, action: (String, String) -
                 DesignSection(strings.get(R.string.ui_stock_suggestions), strings.get(R.string.ui_check_the_actual_quantity))
             }
         }
-        val low = inventory.filter { it.status(store.reminderDays).low }
+        val low = store.localProducts.filter { it.count < it.localMinimum }
         if (low.isEmpty()) item(key = "recommendations-empty") { Text(strings.get(R.string.ui_no_items_are_below_their_minimum_2), fontSize = 12.sp, color = colors.onSurfaceVariant, modifier = Modifier.animateItem()) }
-        items(low, key = { "recommendation-${it.id}" }) { item ->
+        items(low, key = { "recommendation-${it.id}" }) { product ->
+            val source = product.localPurchaseSource(purchases)
+            val alreadyPlanned = purchases.any { it.itemId == source.id }
+            val count = product.count
+            val minimum = product.localMinimum
+            val unit = product.baseUnit
             SharedCard(colors.secondaryContainer, modifier = Modifier.animateItem().padding(bottom = 10.dp)) {
-                Text(item.name, fontWeight = FontWeight.Bold)
+                Text(product.name, fontWeight = FontWeight.Bold)
                 Text(strings.get(R.string.ui_current___minimum_suggested_restock__at,
-                    item.quantity.display(), item.unit, item.minimum.display(), item.unit, (item.minimum - item.quantity).display(), item.unit), fontSize = 12.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
-                OutlinedButton(onClick = { action(item.id, if (store.purchases.any { it.itemId == item.id }) "调整采购数量" else "加入采购清单") }) {
-                    Text(if (store.purchases.any { it.itemId == item.id }) strings.get(R.string.ui_on_list___adjust) else strings.get(R.string.ui_add_to_list))
+                    count.toString(), unit, minimum.display(), unit, (minimum - count).display(), unit),
+                    fontSize = 12.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
+                OutlinedButton(onClick = { action(source.id, if (alreadyPlanned) "调整采购数量" else "加入采购清单") }) {
+                    Text(strings.get(if (alreadyPlanned) R.string.ui_on_list___adjust else R.string.ui_add_to_list))
                 }
             }
         }

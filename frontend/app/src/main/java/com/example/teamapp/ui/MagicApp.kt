@@ -377,12 +377,23 @@ private fun QuantityAction(store: InventoryStore, item: StockItem, mode: String,
     val scope = rememberCoroutineScope()
     val operationId = rememberSaveable(item.id, mode) { java.util.UUID.randomUUID().toString() }
     var submitting by remember { mutableStateOf(false) }
-    var quantity by rememberSaveable(item.id, mode) { mutableStateOf(if (mode == "加入采购清单") maxOf(item.minimum - item.quantity, 1.0).display() else if (mode == "调整采购数量") store.purchases.firstOrNull { it.itemId == item.id }?.quantity?.display().orEmpty() else if (item.individualRecord && mode == "消耗库存") "1" else "") }
+    val localProduct = if (!store.cloud.signedIn && mode in listOf("加入采购清单", "调整采购数量")) {
+        store.localProducts.firstOrNull { product -> product.batches.any { it.id == item.id } }
+    } else null
+    val currentQuantity = localProduct?.count?.toDouble() ?: item.quantity
+    var quantity by rememberSaveable(item.id, mode) {
+        mutableStateOf(when (mode) {
+            "加入采购清单" -> maxOf((localProduct?.localMinimum ?: item.minimum) - currentQuantity, 1.0).display()
+            "调整采购数量" -> store.purchases.firstOrNull { it.itemId == item.id }?.quantity?.display().orEmpty()
+            "消耗库存" -> if (item.individualRecord) "1" else ""
+            else -> ""
+        })
+    }
     var error by remember { mutableStateOf("") }
     Column(Modifier.padding(22.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(item.name, style = MaterialTheme.typography.titleLarge)
         val inventoryCount = mode in setOf("增加库存", "消耗库存", "盘点修正")
-        Text(if (inventoryCount) strings.tr("当前在库件数：${item.quantity.display()}", "Items in stock: ${item.quantity.display()}") else strings.get(R.string.ui_current_stock, item.quantity.display(), item.unit))
+        Text(if (inventoryCount) strings.tr("当前在库件数：${item.quantity.display()}", "Items in stock: ${item.quantity.display()}") else strings.get(R.string.ui_current_stock, currentQuantity.display(), item.unit))
         ModeNotice(if (mode == "购买入库") strings.get(R.string.ui_bought_this_item__check_the_quantity) else if (mode.contains("采购")) strings.get(R.string.ui_check_the_planned_quantity_before_saving) else strings.get(R.string.ui_check_this_quantity_before_confirming_the))
         if (item.individualRecord && mode == "消耗库存") Text(strings.tr("本次只消耗所选的这一件物品。", "Use the selected item."))
         else OutlinedTextField(quantity, { quantity = it; error = "" }, label = { Text(if (inventoryCount) strings.tr("物品件数", "Item count") else strings.get(R.string.ui_quantity_3, if (mode == "购买入库") strings.get(R.string.ui_actual_purchase) else strings.get(R.string.ui_this_change), item.unit)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = error.isNotBlank(), supportingText = { MotionErrorText(error) }, modifier = Modifier.fillMaxWidth())
