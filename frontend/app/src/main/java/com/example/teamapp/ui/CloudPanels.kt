@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.teamapp.data.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.UUID
@@ -172,13 +173,24 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
     var history by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<CloudShoppingItem?>(null) }
     var adding by remember { mutableStateOf(false) }
-    var purchasing by remember { mutableStateOf<CloudShoppingItem?>(null) }
+    val householdScope = cloud.scopeKey
+    var purchasing by remember(householdScope) { mutableStateOf<StampedPurchase<CloudShoppingItem>?>(null) }
+    var receiptStamp by remember(householdScope) { mutableStateOf<StampedPurchase<CloudShoppingItem>?>(null) }
+    val confirmedWhileStale = remember(householdScope) { mutableStateSetOf<String>() }
+    LaunchedEffect(receiptStamp) {
+        if (receiptStamp != null) {
+            delay(PurchaseStampHoldMillis)
+            receiptStamp = null
+        }
+    }
     var removing by remember { mutableStateOf<CloudShoppingItem?>(null) }
-    val entries = cloud.shopping.filter { it.purchased == history }
+    val entries = cloud.shopping.filter { it.purchased == history && (history || it.id !in confirmedWhileStale) }
+    val stamp = receiptStamp.takeUnless { history }
+    val visibleEntries = stamp?.retainIn(entries) { it.id == stamp.entry.id } ?: entries
     val lowStock = if (history) emptyList() else store.items.filter {
         it.activeBatch && InventoryContract.category(it.category) != "medicine" && it.status(store.reminderDays).low
     }
-    ShoppingPaperList(paperItems = if (history) 0 else maxOf(1, entries.size) + 2) {
+    ShoppingPaperList(paperItems = if (history) 0 else maxOf(1, visibleEntries.size) + 2) {
         item(key = "shopping-toolbar") {
             Column(Modifier.padding(bottom = if (history) 12.dp else 20.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -194,14 +206,14 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
             }
         }
         if (!history) item(key = "shopping-title") { ShoppingPaperHeading(entries.size) }
-        if (entries.isEmpty()) item(key = "shopping-empty") {
+        if (visibleEntries.isEmpty()) item(key = "shopping-empty") {
             val empty: @Composable () -> Unit = {
                 Empty(if (history) strings.get(R.string.ui_no_purchase_history_yet) else strings.get(R.string.ui_your_shopping_list_is_empty),
                     strings.get(R.string.ui_add_a_purchase_here_or_from))
             }
             if (history) empty() else ShoppingPaperRow { empty() }
         }
-        items(entries, key = { "shopping-entry-${it.id}" }) { entry ->
+        items(visibleEntries, key = { "shopping-entry-${it.id}" }) { entry ->
             val details: @Composable () -> Unit = {
                 Column(Modifier.padding(horizontal = if (history) 16.dp else 4.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -213,10 +225,15 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
                     }
                     Text("${entry.quantity.display()} ${entry.unit}")
                     Text(if (entry.purchased) strings.get(R.string.ui_recorded_the_purchase, if (entry.purchasedBy == cloud.account?.userId) strings.get(R.string.ui_me_actor) else strings.get(R.string.ui_household_member)) else strings.get(R.string.ui_added_by, if (entry.addedBy == cloud.account?.userId) strings.get(R.string.ui_me_actor) else strings.get(R.string.ui_household_member)), style = MaterialTheme.typography.bodySmall)
-                    if (!entry.purchased) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(enabled = !cloud.busy && !cloud.expired, onClick = { purchasing = entry }) { Text(strings.get(R.string.ui_receive)) }
-                        TextButton(enabled = !cloud.busy, onClick = { editing = entry }) { Text(strings.get(R.string.ui_adjust)) }
-                        TextButton(enabled = !cloud.busy, onClick = { removing = entry }) { Text(strings.get(R.string.ui_remove)) }
+                    if (!entry.purchased) Row(Modifier.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (stamp?.entry?.id == entry.id) PurchaseStamp()
+                        else {
+                            Button(enabled = !cloud.busy && !cloud.expired,
+                                onClick = { purchasing = StampedPurchase(entry, entries.indexOf(entry)) }) { Text(strings.get(R.string.ui_receive)) }
+                            TextButton(enabled = !cloud.busy, onClick = { editing = entry }) { Text(strings.get(R.string.ui_adjust)) }
+                            TextButton(enabled = !cloud.busy, onClick = { removing = entry }) { Text(strings.get(R.string.ui_remove)) }
+                        }
                     }
                 }
             }
@@ -242,7 +259,14 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
     if (adding || editing != null) {
         CloudShoppingEditor(store, editing, notify) { adding = false; editing = null }
     }
-    purchasing?.let { entry -> CloudPurchaseDialog(store, entry, notify) { purchasing = null } }
+    purchasing?.let { pending ->
+        CloudPurchaseDialog(store, pending.entry, notify, onReceived = { quantity ->
+            if (cloud.scopeKey == householdScope) {
+                if (cloud.shopping.any { it.id == pending.entry.id && !it.purchased }) confirmedWhileStale += pending.entry.id
+                receiptStamp = pending.copy(entry = pending.entry.copy(quantity = quantity))
+            }
+        }) { purchasing = null }
+    }
     removing?.let { entry -> Confirm(strings.get(R.string.ui_remove_2, entry.name), strings.get(R.string.ui_only_this_shopping_entry_will_be), { removing = null }) {
         scope.launch { runCatching { cloud.removeShopping(entry.id) }.onSuccess { removing = null; notify(strings.get(R.string.ui_removed)) }.onFailure { notify(it.message ?: strings.get(R.string.ui_could_not_remove)) } }
     } }
@@ -297,12 +321,15 @@ private fun CloudShoppingEditor(store: InventoryStore, item: CloudShoppingItem?,
 }
 
 @Composable
-private fun CloudPurchaseDialog(store: InventoryStore, item: CloudShoppingItem, notify: (String) -> Unit, close: () -> Unit) {
+private fun CloudPurchaseDialog(store: InventoryStore, item: CloudShoppingItem, notify: (String) -> Unit,
+    onReceived: (Double) -> Unit, close: () -> Unit
+) {
     val strings = rememberUiStrings()
     var quantity by rememberSaveable { mutableStateOf(item.quantity.display()) }
     var location by rememberSaveable { mutableStateOf(store.items.firstOrNull { it.id == item.sourceId }?.location.orEmpty()) }
     var expiry by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
+    var submitting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     AlertDialog(onDismissRequest = { if (!store.cloud.busy) close() }, title = { Text(strings.get(R.string.ui_record_purchase_of, item.name)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -310,11 +337,26 @@ private fun CloudPurchaseDialog(store: InventoryStore, item: CloudShoppingItem, 
             Field(strings.get(R.string.ui_actual_quantity, item.unit), quantity, { quantity = it }, numeric = true)
             Field(strings.get(R.string.ui_location__optional), location, { location = it }); Field(strings.get(R.string.ui_expiry_yyyy_mm_dd__optional), expiry, { expiry = it }); MotionErrorText(error)
         } }, dismissButton = { TextButton(onClick = close, enabled = !store.cloud.busy) { Text(strings.get(R.string.ui_cancel)) } },
-        confirmButton = { TextButton(enabled = !store.cloud.busy, onClick = {
+        confirmButton = { TextButton(enabled = !submitting && !store.cloud.busy, onClick = {
             val amount = positiveNumber(quantity)
             if (amount == null) error = "请输入有效正数"
             else if (expiry.isNotBlank() && runCatching { LocalDate.parse(expiry.trim()) }.isFailure) error = "请输入有效日期"
-            else scope.launch { runCatching { store.cloud.purchase(item.id, amount, location, expiry) }
-                .onSuccess { notify(strings.get(R.string.ui_purchase_recorded_and_inventory_synced)); close() }.onFailure { error = it.message ?: "入库失败" } }
+            else if (!submitting) {
+                submitting = true
+                scope.launch {
+                    try {
+                        store.cloud.purchase(item.id, amount, location, expiry)
+                        onReceived(amount)
+                        notify(strings.get(R.string.ui_purchase_recorded_and_inventory_synced))
+                        close()
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        error = failure.message ?: "入库失败"
+                    } finally {
+                        submitting = false
+                    }
+                }
+            }
         }) { Text(strings.get(R.string.ui_confirm_purchase_and_receive)) } })
 }
