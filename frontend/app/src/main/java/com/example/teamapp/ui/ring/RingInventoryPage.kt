@@ -68,6 +68,7 @@ internal fun RingInventoryPage(
     onAdd: () -> Unit,
     notify: (String) -> Unit,
     active: Boolean = true,
+    actionPanelVisible: Boolean = false,
     onDetailVisibilityChanged: (Boolean) -> Unit = {},
     arrival: RingArrival? = null,
     onArrivalFinished: (RingArrival) -> Unit = {}
@@ -97,7 +98,7 @@ internal fun RingInventoryPage(
     val ringFocus = remember { Animatable(0f) }
     val groups = remember { List(4) { Animatable(0f) } }
     val currentAction by rememberUpdatedState(onItemAction)
-    val item = ringItems.firstOrNull { it.id == detailId }
+    val item = ringItems.firstOrNull { it.id == detailId } ?: product?.ringItem(strings.english)
     val showing = phase != InventoryDetailPhase.Idle && active && item != null
     val visibilityCallback by rememberUpdatedState(onDetailVisibilityChanged)
     DisposableEffect(showing) {
@@ -130,6 +131,7 @@ internal fun RingInventoryPage(
             detailId = null
             sectorOrigin = null
             pendingAction = null
+            actionBatch = null
             phase = InventoryDetailPhase.Idle
             return@LaunchedEffect
         }
@@ -169,7 +171,7 @@ internal fun RingInventoryPage(
         }
     }
 
-    BackHandler(showing) { close() }
+    BackHandler(showing && !actionPanelVisible) { close() }
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().testTag("ring-inventory-page")
         .onGloballyPositioned { hostBounds = it.boundsInRoot() }
         .semantics { stateDescription = phase.name }) {
@@ -285,6 +287,7 @@ internal fun RingInventoryPage(
                             ProductInventoryDetail(product, cloudMode = cloudMode,
                                 knowledgeAvailable = store.cloud.v15.flags.advice,
                                 purchasePlanned = onList,
+                                actionPanelVisible = actionPanelVisible,
                                 onPlanPurchase = source?.let { target ->
                                     {
                                         actionBatch = target
@@ -293,12 +296,16 @@ internal fun RingInventoryPage(
                                 },
                                 onOpenItem = if (cloudMode) null else { batch ->
                                     runCatching { store.openLocalItem(batch.id) }
-                                        .onSuccess { notify(strings.get(R.string.ui_opened_on____quantity_unchanged, it)) }
                                         .onFailure { notify(it.message ?: strings.tr("开封保存失败", "Could not save opening date")) }
                                 }
                             ) { batch, action ->
-                                actionBatch = batch
-                                close(action)
+                                if (action == "消耗库存" || action == "批次操作") {
+                                    focus.clearFocus()
+                                    currentAction(batch, action)
+                                } else {
+                                    actionBatch = batch
+                                    close(action)
+                                }
                             }
                         } else Detail(store, item, { close(it) }, notify, { close() },
                             reveal = { index ->

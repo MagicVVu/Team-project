@@ -3,6 +3,7 @@ package com.example.teamapp.ui.ring
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,19 +14,41 @@ import com.example.teamapp.R
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.tr
 import com.example.teamapp.ui.i18n.rememberUiStrings
+import java.time.LocalDate
 
 /** Every row represents one physical object with a stable identity. */
 @Composable
 internal fun ProductInventoryDetail(product: CloudProduct, cloudMode: Boolean = true, knowledgeAvailable: Boolean = false,
     purchasePlanned: Boolean = false, onPlanPurchase: (() -> Unit)? = null, onOpenItem: ((StockItem) -> Unit)? = null,
+    actionPanelVisible: Boolean = false,
     action: (StockItem, String) -> Unit) {
     val s = rememberUiStrings()
     val summary = product.ringItem(s.english)
     var showEnded by remember(product.id) { mutableStateOf(false) }
-    val endedCount = product.batches.size - product.count
-    val records = if (showEnded) product.batches else product.activeItems
+    val activeItems = product.activeItems
+    val count = activeItems.size
+    val minimum = if (cloudMode) summary.minimum else product.localMinimum
+    val endedCount = product.batches.size - count
+    val records = if (showEnded) product.batches else activeItems
+    val listState = rememberLazyListState()
+    val quantity = count.toString()
+    val flip = remember(product.id) { StockQuantityFlip(quantity) }
+    val unit = if (cloudMode) s.get(if (count == 1) R.string.ui_detail_one_item else R.string.ui_detail_items)
+        else s.unit(product.baseUnit, quantity)
+    var returningFromAction by remember(product.id) { mutableStateOf(false) }
+    val today = LocalDate.now()
+    LaunchedEffect(quantity, actionPanelVisible) {
+        if (actionPanelVisible) {
+            returningFromAction = true
+        } else {
+            if (returningFromAction && flip.faces.second != quantity) listState.scrollToItem(0)
+            returningFromAction = false
+            flip.turnTo(quantity)
+        }
+    }
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
     LazyColumn(Modifier.fillMaxSize().testTag("product-inventory-detail"),
+        state = listState,
         contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -36,11 +59,13 @@ internal fun ProductInventoryDetail(product: CloudProduct, cloudMode: Boolean = 
                     Text(s.label(product.category), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Text(summary.stockCountText, style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary)
-            if (!cloudMode && product.localMinimum > 0) {
+            Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                StockQuantityPlate(flip, unit, Modifier.testTag("product-detail-quantity"))
+                if (flip.faces.second.toInt() < minimum) RestockDetailLabel()
+            }
+            if (!cloudMode && minimum > 0) {
                 Text(s.get(R.string.ui_minimum_stock) + (if (s.english) ": " else "：") +
-                    "${product.localMinimum.display()} ${product.baseUnit}", style = MaterialTheme.typography.bodySmall)
+                    "${minimum.display()} ${product.baseUnit}", style = MaterialTheme.typography.bodySmall)
             }
             if (onPlanPurchase != null) {
                 FilledTonalButton(onClick = onPlanPurchase, modifier = Modifier.testTag("product-purchase-plan")) {
@@ -65,11 +90,12 @@ internal fun ProductInventoryDetail(product: CloudProduct, cloudMode: Boolean = 
                     Text((if (s.english) "Location: " else "位置：") + batch.location)
                     Text((if (s.english) "Expiry: " else "有效期：") + batch.expiry.ifBlank { if (s.english) "Not recorded" else "未登记" })
                     Text((if (s.english) "Stocked on: " else "入库日期：") + batch.purchasedAt.ifBlank { if (s.english) "Not recorded" else "未登记" })
-                    Text((if (s.english) "Opening status: " else "开封状态：") +
-                        if (batch.openedAt.isBlank()) { if (s.english) "Unopened" else "未开封" }
-                        else { if (s.english) "Opened" else "已开封" })
-                    if (!cloudMode && batch.openedAt.isNotBlank()) {
-                        Text(s.get(R.string.ui_opened_on____quantity_unchanged_2, batch.openedAt))
+                    if (batch.openedAt.isBlank()) {
+                        Text(s.tr("开封状态：未开封", "Opening status: Unopened"))
+                    } else {
+                        OpeningSticker(batch.openedAt, today, Modifier.testTag("product-opening-${batch.id}"))
+                        Text(s.get(R.string.ui_preview_opened, batch.openedAt),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (batch.activeBatch) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

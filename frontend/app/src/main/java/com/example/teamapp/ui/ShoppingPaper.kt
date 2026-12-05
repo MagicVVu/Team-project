@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -20,7 +21,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +41,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -219,10 +225,48 @@ internal fun ShoppingPaperHeading(count: Int) {
     val strings = rememberUiStrings()
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(strings.get(R.string.ui_to_buy_3), Modifier.weight(1f),
-            fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = 26.sp)
+        Column(Modifier.weight(1f)) {
+            Text(strings.get(R.string.ui_to_buy_3),
+                fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = 26.sp)
+            ShoppingPencilUnderline()
+        }
         Text(strings.itemCount(count), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
     }
+}
+
+@Composable
+private fun ShoppingPencilUnderline() {
+    var drawn by rememberSaveable { mutableStateOf(false) }
+    val reveal = remember { Animatable(if (drawn) 1f else 0f) }
+    val ink = MaterialTheme.colorScheme.primary
+    LaunchedEffect(reveal) {
+        if (!drawn) {
+            reveal.animateTo(1f, tween(265, delayMillis = 140, easing = AppMotion.easing))
+            drawn = true
+        }
+    }
+    Spacer(Modifier.width(37.dp).height(5.dp).testTag("shopping-heading-underline").drawWithCache {
+        val w = size.width
+        val h = size.height
+        val stroke = Path().apply {
+            moveTo(w * .025f, h * .64f)
+            cubicTo(w * .32f, h * .49f, w * .68f, h * .36f, w * .965f, h * .42f)
+        }
+        val grain = Path().apply {
+            moveTo(w * .13f, h * .84f)
+            quadraticTo(w * .46f, h * .51f, w * .66f, h * .60f)
+            moveTo(w * .74f, h * .56f)
+            lineTo(w * .93f, h * .60f)
+        }
+        val mainStroke = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round)
+        val grainStroke = Stroke(.55.dp.toPx(), cap = StrokeCap.Round)
+        onDrawBehind {
+            clipRect(right = w * reveal.value) {
+                drawPath(stroke, ink.copy(alpha = .77f), style = mainStroke)
+                drawPath(grain, ink.copy(alpha = .40f), style = grainStroke)
+            }
+        }
+    })
 }
 
 @Composable

@@ -197,6 +197,7 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
                                             { initialQuestion = it; panel = "AI 智能管家" }, reminderDay = reminderDay)
                                         1 -> RingInventoryPage(store, { stockItem, route -> selected = stockItem.id; openPanel(route) },
                                             { panel = "手动添加" }, notify, active = page == tab,
+                                            actionPanelVisible = panel != null,
                                             onDetailVisibilityChanged = { inventoryDetailVisible = it },
                                             arrival = ringArrival.takeIf { page == tab },
                                             onArrivalFinished = { if (ringArrival === it) ringArrival = null })
@@ -275,9 +276,9 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
                         "批次操作" -> sheetItem?.let { BatchOperationsPanel(store.cloud, it, "ASK") }
                         "盘点修正" -> sheetItem?.let { QuantityAction(store, it, route, notify) { closePanel() } }
                         "加入采购清单", "调整采购数量", "购买入库", "增加库存", "消耗库存" -> sheetItem?.let {
-                            QuantityAction(store, it, route, notify, onPurchase = { stamp ->
-                                if (tab == 2) purchaseStamp = stamp
-                            }) { closePanel() }
+                            QuantityAction(store, it, route, notify,
+                                showSuccessNotice = route != "消耗库存" || !inventoryDetailVisible,
+                                onPurchase = { stamp -> if (tab == 2) purchaseStamp = stamp }) { closePanel() }
                         }
                         "提醒" -> if (v15.reminders) V15ReminderCenter(store.cloud, openItem,
                             openPreferences = { panel = "消息通知" }, changed = { reminderRevision++ }) else Attention(store, openItem)
@@ -367,7 +368,7 @@ internal fun Detail(store: InventoryStore, item: StockItem, open: (String) -> Un
 
 @Composable
 private fun QuantityAction(store: InventoryStore, item: StockItem, mode: String, notify: (String) -> Unit,
-    onPurchase: (StampedPurchase<Purchase>) -> Unit = {}, close: () -> Unit
+    showSuccessNotice: Boolean = true, onPurchase: (StampedPurchase<Purchase>) -> Unit = {}, close: () -> Unit
 ) {
     val strings = rememberUiStrings()
     if (store.cloud.signedIn && mode == "消耗库存") {
@@ -415,7 +416,15 @@ private fun QuantityAction(store: InventoryStore, item: StockItem, mode: String,
                         "盘点修正" -> store.changeQuantitySynced(item, java.math.BigDecimal.valueOf(amount).subtract(item.quantityText.toBigDecimal()).toDouble(), operationId)
                         else -> store.planSynced(item, amount, operationId)
                     }
-                    notify(if (mode == "盘点修正") strings.tr("盘点修正已保存，未计为消费", "Stock correction saved; not counted as consumption") else if (mode == "购买入库" || mode == "增加库存") strings.get(R.string.ui_added_to, item.name, amount.display(), item.unit) else if (mode == "消耗库存") strings.get(R.string.ui_recorded_use_of, amount.display(), item.unit) else strings.get(R.string.ui_shopping_plan_saved)); close()
+                    if (showSuccessNotice || store.storageError != null) {
+                        notify(when (mode) {
+                            "盘点修正" -> strings.tr("盘点修正已保存，未计为消费", "Stock correction saved; not counted as consumption")
+                            "购买入库", "增加库存" -> strings.get(R.string.ui_added_to, item.name, amount.display(), item.unit)
+                            "消耗库存" -> strings.get(R.string.ui_recorded_use_of, amount.display(), item.unit)
+                            else -> strings.get(R.string.ui_shopping_plan_saved)
+                        })
+                    }
+                    close()
                 } catch (failure: Exception) { error = failure.message ?: "保存失败" }
                 finally { submitting = false }
             }

@@ -37,6 +37,7 @@ private fun InventoryDetailBody(store: InventoryStore, item: StockItem, open: (S
     val colors = MaterialTheme.colorScheme
     val scope = store.inventoryPreviewScope
     val preview = store.inventoryPreviews.preview(scope, item)
+    val quantityFlip = rememberStockQuantityFlip(preview.total.previewText())
     val listState = rememberLazyListState()
     var firstAddedId by remember { mutableStateOf<String?>(null) }
     var expandedId by remember { mutableStateOf<String?>(null) }
@@ -72,8 +73,7 @@ private fun InventoryDetailBody(store: InventoryStore, item: StockItem, open: (S
         item(key = "summary") {
             Column(reveal(1).fillMaxWidth().padding(bottom = 12.dp).testTag("inventory-detail-stock"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(s.get(R.string.ui_preview_current), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-                Text("${preview.total.previewText()} ${preview.baseline.unit}", style = MaterialTheme.typography.headlineMedium,
-                    color = colors.primary, modifier = Modifier.testTag("inventory-detail-quantity"))
+                StockQuantityPlate(quantityFlip, preview.baseline.unit, Modifier.testTag("inventory-detail-quantity"))
                 Text(s.get(if (store.cloud.signedIn) R.string.ui_preview_server_stock else R.string.ui_preview_saved_stock,
                     item.quantityText, item.unit), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                     modifier = Modifier.testTag("inventory-detail-saved-quantity"))
