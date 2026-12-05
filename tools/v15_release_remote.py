@@ -190,7 +190,7 @@ def verify():
         old_env=dict(value.split('=',1) for value in original['Config']['Env'])
         new_env=dict(value.split('=',1) for value in current['Config']['Env'])
         changes={key for key in old_env.keys()|new_env.keys() if old_env.get(key)!=new_env.get(key)}
-        assert changes <= {'V15_ADVICE_ENABLED','V15_REMINDERS_ENABLED','V15_PROCUREMENT_ENABLED','V15_JEV_NODES','P2_DIALOGUE_ENABLED','P2_WORK_PLANS_ENABLED','P2_INLINE_CONFIRMATION_ENABLED','P2_HOUSEHOLD_ALLOWLIST','P3_PHOTO_ENABLED','P3_VOICE_ENABLED','P3_CLOUD_CONFIGURED','P3_HOUSEHOLD_ALLOWLIST','DASHSCOPE_API_KEY','BAILIAN_BASE_URL','BAILIAN_VISION_MODEL','BAILIAN_ASR_MODEL'},'Unrelated runtime environment changed'
+        assert changes <= {'V15_ADVICE_ENABLED','V15_REMINDERS_ENABLED','V15_PROCUREMENT_ENABLED','V15_JEV_NODES','JEV_MODE','TYPESAFE_API_KEY','P2_DIALOGUE_ENABLED','P2_WORK_PLANS_ENABLED','P2_INLINE_CONFIRMATION_ENABLED','P2_HOUSEHOLD_ALLOWLIST','P3_PHOTO_ENABLED','P3_VOICE_ENABLED','P3_CLOUD_CONFIGURED','P3_HOUSEHOLD_ALLOWLIST','DASHSCOPE_API_KEY','BAILIAN_BASE_URL','BAILIAN_VISION_MODEL','BAILIAN_ASR_MODEL'},'Unrelated runtime environment changed'
     cap=json.loads(run(['docker','exec',NAMES['backend'],'python','-B','-c',
         'import json;from app.routers.draft_execution import capabilities;print(json.dumps(capabilities(identity=None)))']))
     assert cap['maintenance_release']==RELEASE and cap['v15_advice'] and cap['v15_reminders']
@@ -254,14 +254,19 @@ def deploy():
             environment['V15_ADVICE_ENABLED']='true'
             if service=='backend':
                 environment['V15_REMINDERS_ENABLED']='true'
-                if RELEASE!='V1.5-P3': environment['V15_PROCUREMENT_ENABLED']='true'
-                else:
-                    environment.update(P3_PHOTO_ENABLED='true',P3_VOICE_ENABLED='true',P3_CLOUD_CONFIGURED='false',P3_HOUSEHOLD_ALLOWLIST=PAYLOAD.get('p2_households',''))
-                if RELEASE == 'V1.5-P2':
+                environment['V15_PROCUREMENT_ENABLED']='true'
+                if RELEASE=='V1.5-P3':
+                    environment.update(P3_PHOTO_ENABLED='true',P3_VOICE_ENABLED='true',P3_CLOUD_CONFIGURED='true',P3_HOUSEHOLD_ALLOWLIST=PAYLOAD.get('p2_households',''))
+                if RELEASE in {'V1.5-P2', 'V1.5-P3'}:
                     environment.update(P2_DIALOGUE_ENABLED='true', P2_WORK_PLANS_ENABLED='true', P2_INLINE_CONFIRMATION_ENABLED='true', P2_HOUSEHOLD_ALLOWLIST=PAYLOAD.get('p2_households',''))
             else:
                 if RELEASE!='V1.5-P3': environment['V15_JEV_NODES']=''
                 else:
+                    environment.update(JEV_MODE='assist', V15_JEV_NODES='risk_priority,reminder_decision,purchase_decision,knowledge_relevance')
+                    if (BASE/'.env.jev').is_file():
+                        env_files=config['services'][service].get('env_file',[])
+                        if isinstance(env_files,str): env_files=[env_files]
+                        config['services'][service]['env_file']=list(dict.fromkeys([*env_files,str(BASE/'.env.jev')]))
                     secret=BASE/'.env.p3.media'
                     if secret.is_file():
                         media_values=dict(line.split('=',1) for line in secret.read_text().splitlines() if '=' in line)

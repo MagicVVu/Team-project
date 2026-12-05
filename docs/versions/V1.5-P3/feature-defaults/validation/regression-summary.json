@@ -1,0 +1,17 @@
+{
+  "agent": {
+    "passed": 138,
+    "skipped": 1
+  },
+  "backend": {
+    "passed": 25,
+    "skipped": 2
+  },
+  "real_device_tests_run": false,
+  "postgres_concurrency_tests_run": false,
+  "formal_media_benchmark_run": false,
+  "runtime_revision": "99f7700cdceb",
+  "jev_actual_call_passed": false,
+  "jev_blocker": "provider_region_restriction_HTTP_451",
+  "credential_logged": false
+}

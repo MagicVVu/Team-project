@@ -31,7 +31,12 @@ class Policy(BaseModel):
 def load_policy():
     path = os.getenv("V15_PROCUREMENT_POLICY_PATH")
     if not path:
-        return None
+        # Explicit project-owner instruction on 2026-12-05 enables this existing
+        # conservative policy by default. This is activation approval, not a
+        # claim that model evaluation or food-safety certification was completed.
+        return Policy(version="label-conservative-default-1",
+                      reviewed_by="project-owner-feature-activation-20261205",
+                      categories={"food", "household"}, minimum_days_to_label=3)
     try:
         policy = Policy.model_validate_json(Path(path).read_bytes())
         if policy.categories <= {"food", "household"}:

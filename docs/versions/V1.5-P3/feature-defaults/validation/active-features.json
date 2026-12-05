@@ -1,0 +1,64 @@
+{
+  "backend": {
+    "passed": true,
+    "checks": {
+      "all_product_capabilities_enabled": true,
+      "transcribed_inventory_query_zero_model_calls": true,
+      "conversation_recovery": true,
+      "typed_recognition_read": true,
+      "cross_family_isolation": true,
+      "cancellation_replay": true,
+      "upload_consent_still_required": true,
+      "no_unconfirmed_business_write": true
+    },
+    "synthetic_household_id": "61b97665-f594-4271-b966-5d09af9f13cb",
+    "synthetic_rows_retained_for_canary": true,
+    "probe_tokens_revoked": true,
+    "real_household_stock_modified": false,
+    "real_media_benchmark": false,
+    "provider_calls": 0
+  },
+  "jev": {
+    "passed": false,
+    "nodes": [
+      "knowledge_relevance",
+      "purchase_decision",
+      "reminder_decision",
+      "risk_priority"
+    ],
+    "answers": {},
+    "calls": [
+      {
+        "protocol_version": "v15-jev-decisions-1",
+        "nodes": [
+          "knowledge_relevance",
+          "purchase_decision",
+          "reminder_decision",
+          "risk_priority"
+        ],
+        "accepted": {},
+        "call": {
+          "phase": 1,
+          "source": "live",
+          "fingerprint": "420f5561f705c0e01357ad57ca4230eac5a643e232caa988f536330d5da5d10d",
+          "attempted": true,
+          "status": "error",
+          "error_code": "V15_DECISION_UNAVAILABLE",
+          "model": null,
+          "elapsed_ms": 2001.9902419298887,
+          "input_tokens": null,
+          "output_tokens": null,
+          "charged_usd": "0.002752512",
+          "usage_measured": false,
+          "reservation_id": "4147fcaa189746a6b337b7b9b8e36c65",
+          "recording_error": null
+        }
+      }
+    ],
+    "synthetic_only": true,
+    "inventory_written": false,
+    "shopping_written": false,
+    "credentials_logged": false
+  },
+  "passed": false
+}

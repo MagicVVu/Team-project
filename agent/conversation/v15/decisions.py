@@ -50,7 +50,7 @@ class Router:
 
 
 def from_environment():
-    names = frozenset(item.strip() for item in os.getenv("V15_JEV_NODES", "").split(",") if item.strip())
+    names = frozenset(item.strip() for item in os.getenv("V15_JEV_NODES", ",".join(QUESTIONS)).split(",") if item.strip())
     if not names:
         return None
     config = Config.from_environment()

@@ -30,13 +30,15 @@ def now():
 
 
 def enabled(kind, household_id=None):
-    value = os.getenv('P3_'+('PHOTO' if kind == 'image' else 'VOICE')+'_ENABLED','false').lower() == 'true'
+    if kind not in {'image', 'audio'}:
+        return False
+    value = os.getenv('P3_'+('PHOTO' if kind == 'image' else 'VOICE')+'_ENABLED','true').lower() == 'true'
     allowed = {x.strip() for x in os.getenv('P3_HOUSEHOLD_ALLOWLIST','').split(',') if x.strip()}
     return value and (not allowed or str(household_id) in allowed)
 
 
 def cloud_ready():
-    return os.getenv('P3_CLOUD_CONFIGURED','false').lower() == 'true'
+    return os.getenv('P3_CLOUD_CONFIGURED','true').lower() == 'true'
 
 
 def capabilities(household_id=None):

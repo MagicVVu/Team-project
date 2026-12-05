@@ -54,7 +54,7 @@ class Profile(P85Profile):
 
 
 def create_app(*, jev_mode=None, jev_router=None, v15_knowledge=None, v15_decisions=None, **kwargs):
-    mode = jev_mode if jev_mode is not None else os.getenv("JEV_MODE", "off")
+    mode = jev_mode if jev_mode is not None else os.getenv("JEV_MODE", "assist")
     if mode not in {"off", "assist"}:
         raise RuntimeError("JEV_MODE must be off or assist")
     if mode == "off":
@@ -67,14 +67,16 @@ def create_app(*, jev_mode=None, jev_router=None, v15_knowledge=None, v15_decisi
             raise RuntimeError("Autonomous AI requires backend read configuration")
         kwargs["reader"] = RemoteReader(os.environ["BACKEND_BASE_URL"], os.environ["BACKEND_TOOL_TOKEN"])
     kwargs["catalog"] = HumanRuleCatalog.from_catalog(kwargs.get("catalog") or RuleCatalog.load(os.getenv("P2_RULES_PATH")))
-    if v15_knowledge is None and os.getenv("V15_ADVICE_ENABLED", "").lower() == "true":
+    if v15_knowledge is None and os.getenv("V15_ADVICE_ENABLED", "true").lower() == "true":
         v15_knowledge = KnowledgeAgent()
     if v15_knowledge is not None and v15_decisions is None:
         v15_decisions = v15_decisions_from_environment()
     profile = Profile(jev_router, v15_knowledge, v15_decisions)
+    jev_configured = jev_router is not None and bool(getattr(getattr(jev_router.provider, "config", None), "api_key", ""))
     profile.health = {**profile.health, "active_human_rule_count":len(kwargs["catalog"].list_rules()),
                       "jev_mode": "assist" if jev_router is not None else "off",
-                      "jev_status": "optional_enabled" if jev_router is not None else "disabled",
+                      "jev_configured": jev_configured,
+                      "jev_status": ("optional_enabled" if jev_configured else "not_configured") if jev_router is not None else "disabled",
                       "v15_advice": v15_knowledge is not None, "v15_knowledge": v15_knowledge is not None,
                       "v15_jev_nodes": sorted(v15_decisions.enabled) if v15_decisions else []}
     return base_app(profile=profile, **kwargs)

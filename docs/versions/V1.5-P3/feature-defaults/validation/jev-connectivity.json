@@ -1,0 +1,22 @@
+{
+  "passed": false,
+  "error_code": "MODEL_HTTP_451",
+  "elapsed_ms": 1894,
+  "call": {
+    "phase": 1,
+    "source": "live",
+    "fingerprint": "420f5561f705c0e01357ad57ca4230eac5a643e232caa988f536330d5da5d10d",
+    "attempted": true,
+    "status": "error",
+    "error_code": "MODEL_HTTP_451",
+    "model": null,
+    "elapsed_ms": 1891.6674870997667,
+    "input_tokens": null,
+    "output_tokens": null,
+    "charged_usd": "0.002752512",
+    "usage_measured": false,
+    "reservation_id": "d9237344748d42d3a9753ca5f91c26a3",
+    "recording_error": null
+  },
+  "credentials_logged": false
+}
