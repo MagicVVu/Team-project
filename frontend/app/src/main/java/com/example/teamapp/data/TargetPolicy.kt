@@ -23,6 +23,10 @@ object TargetPolicy {
         require(service == "magicvvu-backend") { "服务器身份校验失败，请核对服务地址" }
         require(isolated == expectedIsolated) { if (expectedIsolated) "显式隔离测试只能连接已验证的隔离服务" else "当前构建配置为共享云端，请勿连接隔离测试服务" }
     }
+    /** Source compatibility for callers that still pass the informational release version. */
+    @Suppress("UNUSED_PARAMETER")
+    fun health(expectedIsolated: Boolean, service: String, version: String, isolated: Boolean) =
+        health(expectedIsolated, service, isolated)
     fun capabilities(protocol: String, owner: String) {
         require(protocol == "draft-execution-1" && owner == "business_backend") { "后端执行协议不匹配，写入已停用" }
     }

@@ -304,3 +304,4 @@ from app.purchase_suggestion_models import PurchaseSuggestionDraft, ShoppingProd
 from app.reminder_models import Reminder, ReminderAction, ReminderPreference, ReminderScan  # noqa: E402,F401
 
 from app.work_plan_models import WorkPlan, WorkStep, WorkOperation
+from app.media_models import Recognition

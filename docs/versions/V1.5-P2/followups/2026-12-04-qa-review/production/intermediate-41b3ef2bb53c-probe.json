@@ -1,0 +1,59 @@
+{
+  "passed": true,
+  "dedicated_scope": true,
+  "real_user_data_modified": false,
+  "business_writes": false,
+  "overview_reply": "家里有5个苹果。",
+  "quantity_reply": "苹果共 5 个。",
+  "selection_reply": "找到了5个匹配的物品。刚才的汇总没有选定具体哪一个，请在下面选择要查看的物品。",
+  "selected_reply": "苹果：放在冰箱。",
+  "individual_reply": "苹果有1个。",
+  "candidates": 5,
+  "individual_differences_preserved": true,
+  "ordinal_bound_to_displayed_candidate": true,
+  "common_query_model_calls": 0,
+  "qa_cases": [
+    {
+      "question": "苹果在哪里",
+      "reply": "苹果：4个，放在储物柜。\n苹果：1个，放在冰箱。"
+    },
+    {
+      "question": "苹果什么时候到期",
+      "reply": "苹果：1个，标签日期2027-01-04。\n苹果：1个，标签日期2027-01-03。\n苹果：1个，标签日期2027-01-06。\n苹果：1个，标签日期2027-01-05。\n苹果：1个，标签日期2027-01-07。"
+    },
+    {
+      "question": "采购清单有什么",
+      "reply": "待购有问答验收苹果6个、问答验收苹果1盒。"
+    },
+    {
+      "question": "What is on the shopping list?",
+      "reply": "Shopping list: 问答验收苹果: 6 items, 问答验收苹果: 1 box.",
+      "model_calls": 0,
+      "status": "completed"
+    },
+    {
+      "question": "Where are the apples?",
+      "reply": "苹果: 4 items, location 储物柜.\n苹果: 1 item, location 冰箱.",
+      "model_calls": 2,
+      "status": "completed"
+    },
+    {
+      "question": "苹果为什么需要关注",
+      "reply": "苹果：待核对。没有与登记类别和条件匹配的已核对规则。 缺少：适用的已核对规则、物品类别。 信息或适用规则不足，请补充所列事实后重新评估。\n\n以上依据已登记事实，不代表实物已检测安全。",
+      "model_calls": 1,
+      "status": "needs_input"
+    },
+    {
+      "question": "苹果还能用几天",
+      "reply": "苹果：1个，还没登记开封日期，标签日期2027-01-04。\n苹果：1个，还没登记开封日期，标签日期2027-01-03。\n苹果：1个，还没登记开封日期，标签日期2027-01-06。\n苹果：1个，还没登记开封日期，标签日期2027-01-05。\n苹果：1个，还没登记开封日期，标签日期2027-01-07。\n苹果：待核对。没有与登记类别和条件匹配的已核对规则。 缺少：适用的已核对规则、物品类别。 信息或适用规则不足，请补充所列事实后重新评估。\n\n以上依据已登记事实，不代表实物已检测安全。",
+      "model_calls": 1,
+      "status": "needs_input"
+    },
+    {
+      "question": "谢谢",
+      "reply": "不客气，有需要随时叫我。",
+      "model_calls": 1,
+      "status": "completed"
+    }
+  ]
+}

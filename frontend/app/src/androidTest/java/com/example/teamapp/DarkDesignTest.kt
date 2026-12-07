@@ -92,9 +92,25 @@ class DarkDesignTest {
         screenshot("purchase-fixture")
         compose.onNodeWithText("确认入库").performClick()
         compose.onNodeWithText("请输入有效正数").assertExists()
+        compose.onNodeWithTag("purchase-received-stamp").assertDoesNotExist()
         compose.runOnIdle { Assert.assertEquals(1.0, store.items.first { it.id == milk.id }.quantity, 0.0) }
         compose.onNodeWithText("实际购入数量（盒）").performTextInput("1")
-        compose.onNodeWithText("确认入库").performClick()
+        val stamp = compose.onNodeWithTag("purchase-received-stamp")
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithText("确认入库").performClick()
+            for (frame in 1..20) {
+                if (stamp.isDisplayed()) break
+                compose.mainClock.advanceTimeBy(48)
+            }
+            compose.mainClock.advanceTimeBy(210)
+            stamp.assertIsDisplayed()
+            screenshot("shopping-stamp-dark")
+            compose.mainClock.advanceTimeBy(720)
+            stamp.assertDoesNotExist()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
         compose.runOnIdle {
             Assert.assertEquals(listOf(1.0, 1.0), store.items.filter { it.name == milk.name }.map(StockItem::quantity))
             Assert.assertTrue(store.purchases.isEmpty())

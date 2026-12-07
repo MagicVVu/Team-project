@@ -522,6 +522,13 @@
     <string name="ui_batch_terminal">批次已结束</string>
     <string name="ui_preview_receive">添加</string>
     <string name="ui_preview_current">当前库存（前端预览）</string>
+    <string name="ui_detail_one_item">件</string>
+    <string name="ui_detail_items">件</string>
+    <string name="ui_detail_time_to_restock">该补货了</string>
+    <string name="ui_opening_sticker_opened">已开封</string>
+    <string name="ui_opening_sticker_today">今日开封</string>
+    <string name="ui_opening_sticker_one_day">已开封 1 天</string>
+    <string name="ui_opening_sticker_days">已开封 %1$d 天</string>
     <string name="ui_preview_server_stock">服务器已保存：%1$s %2$s</string>
     <string name="ui_preview_saved_stock">本机已保存：%1$s %2$s</string>
     <string name="ui_preview_session_note">单件入库、编辑、开封和消耗仅用于本次会话预览，尚未保存或同步。</string>

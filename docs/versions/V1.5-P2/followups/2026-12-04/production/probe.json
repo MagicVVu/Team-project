@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "dedicated_scope": true,
+  "real_user_data_modified": false,
+  "business_writes": false,
+  "overview_reply": "家里有5个苹果。",
+  "quantity_reply": "苹果共 5 个。",
+  "selection_reply": "找到了5个匹配的物品。刚才的汇总没有选定具体哪一个，请在下面选择要查看的物品。",
+  "selected_reply": "苹果：位置 冰箱。",
+  "individual_reply": "苹果有1个。",
+  "candidates": 5,
+  "individual_differences_preserved": true,
+  "ordinal_bound_to_displayed_candidate": true,
+  "common_query_model_calls": 0
+}

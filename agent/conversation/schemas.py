@@ -108,6 +108,7 @@ from .quantity_summary import InventorySummary
 
 
 class AgentResult(BaseResult):
+    grouped_read: bool = Field(default=False, exclude_if=lambda value: not value)
     inventory_summary: InventorySummary | None = Field(default=None, exclude_if=lambda v: v is None)
     clarification: ReferenceContext | OldContext | None = None
     runtime: RuntimeInfo | OldRuntime | None = None
@@ -123,3 +124,9 @@ class AgentResult(BaseResult):
     product_planning: list[ProductPlanning] = Field(default_factory=list)
     planning_context: PlanningContext | None = None
     planning_review: PlanningReview | None = None
+
+    @model_validator(mode='after')
+    def mark_grouped_read(self):
+        if self.status == 'answered' and len(self.facts) > 1:
+            self.grouped_read = True
+        return self

@@ -30,7 +30,7 @@ EXECUTION_TTL = timedelta(minutes=15)
 
 def action_enabled(action):
     if action in {"OPEN", "DISCARD"}:
-        return os.getenv(f"MAGICVVU_{action}_EXECUTION", "false").lower() == "true"
+        return os.getenv(f"MAGICVVU_{action}_EXECUTION", "true").lower() == "true"
     return action in EDITABLE
 
 

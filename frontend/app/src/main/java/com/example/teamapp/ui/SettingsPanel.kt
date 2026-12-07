@@ -46,24 +46,42 @@ internal fun SettingsPanel(store: InventoryStore, page: String, notify: (String)
             }
             "库存检测规则" -> {
                 var days by rememberSaveable { mutableStateOf(store.reminderDays.toString()) }
-                val minimums = remember { mutableStateMapOf<String, String>().apply { store.items.forEach { put(it.id, it.minimum.display()) } } }
+                val cloudMode = store.cloud.signedIn
+                val localProducts = if (cloudMode) emptyList() else store.localProducts
+                val ruleItems = if (cloudMode) store.items else localProducts.map { product ->
+                    product.batches.first().copy(minimum = product.localMinimum)
+                }
+                val minimums = remember(store.cloud.scopeKey) {
+                    mutableStateMapOf<String, String>().apply { ruleItems.forEach { put(it.id, it.minimum.display()) } }
+                }
                 var error by remember { mutableStateOf("") }
                 ModeNotice(strings.get(R.string.ui_stock_is_low_when_the_quantity))
                 if (store.cloud.signedIn) ModeNotice(strings.tr("此处修改登记阈值。AI 补货偏好请到库存详情 → 资料与盘点核对；修改阈值后请重新读取偏好来源。", "This edits registered thresholds. Review AI preferences in Item details → Facts & verification, and refresh their source after changes."))
                 Field(strings.get(R.string.ui_days_before_expiry_to_alert__0_365), days, { days = it }, numeric = true)
-                store.items.forEach { item -> key(item.id) { Field(strings.get(R.string.ui_minimum_for, item.name, item.unit), minimums[item.id].orEmpty(), { minimums[item.id] = it }, numeric = true) } }
-                if (store.items.isEmpty()) Text(strings.get(R.string.ui_add_items_first_to_set_their))
+                ruleItems.forEach { item -> key(item.id) {
+                    Field(strings.get(R.string.ui_minimum_for, item.name, item.unit),
+                        minimums[item.id] ?: item.minimum.display(), { minimums[item.id] = it }, numeric = true)
+                } }
+                if (ruleItems.isEmpty()) Text(strings.get(R.string.ui_add_items_first_to_set_their))
                 MotionErrorText(error)
                 Button(onClick = {
                     val d = days.toIntOrNull()
                     val values = minimums.mapValues { nonNegativeNumber(it.value) }
                     if (d == null || d !in 0..365 || values.values.any { it == null }) error = "请核对天数与最低库存，不能填写负数或无效数字。" else scope.launch {
-                        runCatching { store.rulesSynced(d, values.mapValues { it.value!! }) }.onSuccess { notify(strings.get(R.string.ui_rules_saved_and_stock_status_updated)); close() }.onFailure { error = it.message ?: "保存失败，请刷新核对" }
+                        val amounts = values.mapValues { requireNotNull(it.value) }
+                        val itemMinimums = if (cloudMode) amounts else buildMap {
+                            for (product in localProducts) {
+                                val minimum = amounts[product.batches.first().id] ?: continue
+                                product.batches.forEach { put(it.id, minimum) }
+                            }
+                        }
+                        runCatching { store.rulesSynced(d, itemMinimums) }.onSuccess { notify(strings.get(R.string.ui_rules_saved_and_stock_status_updated)); close() }.onFailure { error = it.message ?: "保存失败，请刷新核对" }
                     }
                 }, enabled = !store.cloud.busy) { Text(strings.get(R.string.ui_save_rules)) }
             }
             "通用设置" -> {
                 LanguageSettings(store)
+                MediaSettings(store.cloud)
                 Choice(strings.get(R.string.ui_appearance), listOf("跟随系统", "浅色", "深色"), store.appearance, translateOptions = true) { store.updateAppearance(it); notify(strings.get(R.string.ui_appearance_saved)) }
                 ModeNotice(strings.get(R.string.ui_units_are_set_per_item_and_2))
             }
@@ -75,10 +93,11 @@ internal fun SettingsPanel(store: InventoryStore, page: String, notify: (String)
                 }
             }
             "隐私与安全" -> {
+                MediaSettings(store.cloud)
                 Text(strings.get(R.string.ui_data_and_permissions), fontWeight = FontWeight.Bold)
                 ModeNotice(strings.get(R.string.ui_guest_records_stay_on_this_device_2))
                 ModeNotice(strings.get(R.string.ui_camera__opened_only_when_you_choose))
-                ModeNotice(strings.get(R.string.ui_export_inventory_and_shopping_as_json))
+                ModeNotice(strings.tr("导出库存和采购 JSON，不包含密码、登录令牌或照片。选取联网识别时，仅临时发送该照片或录音。", "Export inventory and shopping as JSON without passwords, tokens or photos. Online recognition temporarily sends only your selected photo or recording."))
                 Button(onClick = { export.launch("Mewstow-backup.json") }) { Text(strings.get(R.string.ui_export_current_data)) }
                 if (!store.cloud.signedIn) {
                     TextButton(onClick = { clear = true }) { Text(strings.get(R.string.ui_clear_stock_and_shopping_records), color = Red) }

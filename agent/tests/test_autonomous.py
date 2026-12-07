@@ -52,8 +52,49 @@ def test_more_than_two_calls_shared_stock_and_verified_finish():
     assert result.model_calls == engine.calls == 4
     assert result.status == "completed" and result.stop_reason == "completed"
     assert reader.searches == result.tool_reads == 1
-    assert "登记数量" in result.reply and "位置" in result.reply and "开封日期" in result.reply
+    assert "牛奶有2盒" in result.reply and "冰箱" in result.reply and "开封日期" in result.reply
     assert len(result.verified_plans) == 3 and not result.inventory_writes
+
+
+@pytest.mark.parametrize('locale,text,reply',[
+    ('zh-CN','照片里看到了什么？','照片中有2盒牛奶，每盒250ml，还没有登记到库存。'),
+    ('en','What is in this photo?','The photo shows 2 milk cartons, 250ml each. They have not been added to inventory.')])
+def test_informational_photo_question_keeps_observed_answer(locale,text,reply):
+    body=req(text,flexible_dialogue=True)
+    body.context.locale=locale
+    body.media_observation={'kind':'image','items':[{'name':'Milk','quantity':'2','specification':'250ml'}],
+                            'authority':'unverified_observation_not_inventory'}
+    result,engine,reader=execute([{'action':'resolve','finish_after_resolve':True,
+        'plan':{'speech_act':'question','social_reply':reply}}],body)
+    assert result.reply==reply
+    assert result.model_calls==1 and not result.inventory_writes and not result.shopping_writes
+    assert reader.searches==0
+
+
+def test_provider_bare_plan_keeps_semantics_without_extra_model_repair():
+    from conversation.autonomous.engine import parse
+    decision=parse({'speech_act':'discuss','action':None,'fields':{},'reads':[],
+                    'social_reply':'照片里是2盒牛奶，还没有登记。','finish_after_resolve':True})
+    assert decision.action=='resolve' and decision.finish_after_resolve
+    assert decision.plan.social_reply=='照片里是2盒牛奶，还没有登记。'
+    assert decision.plan.action is None
+
+
+def test_bare_write_plan_only_gains_envelope_not_parameters_or_permission():
+    from conversation.autonomous.engine import parse
+    decision=parse({'speech_act':'request','action':'ADD','write_count':1,
+                    'fields':{'name':{'value':'Milk','quote':'Milk'}}})
+    assert decision.action=='resolve' and decision.plan.action=='ADD'
+    assert set(decision.plan.fields)=={'name'}
+    assert 'quantity' not in decision.plan.fields
+
+
+@pytest.mark.parametrize('data',[
+    {'speech_act':'discuss','action':'finish','social_reply':'Hello'},
+    {'speech_act':'discuss','business_id':'invented','social_reply':'Hello'}])
+def test_conflicting_or_unknown_bare_plan_fields_are_not_reinterpreted(data):
+    from conversation.autonomous.engine import parse
+    with pytest.raises(EngineError,match='AUTONOMOUS_DECISION_INVALID'):parse(data)
 
 
 @pytest.mark.parametrize("text", ["它在哪", "它在什么地方", "这批放在哪里", "它还有多少", "第一个在哪里"])
@@ -90,7 +131,7 @@ def test_multiple_batches_requires_user_choice_without_model_loop():
 def test_repeated_plan_and_alternating_cycle_stop_before_repeated_tool():
     result, engine, reader = execute([read("quantity"),read("location"),read("quantity")])
     assert engine.calls == 3 and result.stop_reason == "repeated_plan" and reader.searches == 1
-    assert "登记数量" in result.reply and "位置" in result.reply
+    assert "牛奶有2盒" in result.reply and "冰箱" in result.reply
 
 
 def test_different_plan_with_same_information_is_no_progress():
@@ -110,7 +151,7 @@ def test_semantic_error_can_be_corrected_but_fields_not_invented():
 def test_failed_model_returns_partial_results_without_retry():
     result, engine, _ = execute([read("quantity"),EngineError("MODEL_UNAVAILABLE")])
     assert result.stop_reason == "model_error" and engine.calls == result.model_calls == 2
-    assert "登记数量" in result.reply and result.fallback_used
+    assert "牛奶有2盒" in result.reply and result.fallback_used
 
 
 def test_deadline_preserves_original_and_does_not_retry():
@@ -156,7 +197,7 @@ def test_cross_household_rejected_before_model():
 def test_invalid_expression_uses_verified_reply_without_another_call():
     result,engine,_=execute([read("quantity"),{"action":"finish","expression":{
         "fact_order":["invented"],"opening":"none","layout":"lines","closing":"none"}}])
-    assert result.fallback_used and engine.calls==2 and "登记数量" in result.reply
+    assert result.fallback_used and engine.calls==2 and "牛奶有2盒" in result.reply
 
 
 def test_model_cannot_supply_arbitrary_tools_urls_or_claim_completion():
@@ -175,9 +216,9 @@ def test_auth_capabilities_and_legacy_factory_are_distinct(monkeypatch):
     client=TestClient(create_app(engine=owner.engine,reader=reader,now=lambda:NOW))
     legacy=TestClient(old(engine=owner.engine,reader=reader,now=lambda:NOW))
     health=client.get("/health").json()
-    assert health["maintenance_release"]=="V1.5-P2" and health["inventory_quantity_summary"]
-    assert health["release_version"]=="V1.5-P2" and health["version"]=="1.5.2"
-    assert client.get("/openapi.json").json()["info"]["version"]=="1.5.2"
+    assert health["maintenance_release"]=="V1.5-P3" and health["inventory_quantity_summary"]
+    assert health["release_version"]=="V1.5-P3" and health["version"]=="1.5.3"
+    assert client.get("/openapi.json").json()["info"]["version"]=="1.5.3"
     assert health["dialogue_max_model_calls"] is None and health["dialogue_deadline_seconds"]==60
     assert legacy.get("/health").json()["maintenance_release"]=="V1-P8.5"
     assert legacy.get("/health").json()["dialogue_max_model_calls"]==2
@@ -230,7 +271,7 @@ def test_lifecycle_reuses_exact_quantity_date_and_version(action,text,extra):
 
 def test_unknown_dates_stop_without_repeat_or_invented_date():
     result,engine,_=execute([read("dates")])
-    assert result.stop_reason=="data_unavailable" and engine.calls==1 and "未知" in result.reply
+    assert result.stop_reason=="data_unavailable" and engine.calls==1 and "还没登记开封日期" in result.reply
 
 
 def test_task_snapshot_is_not_renewed_during_long_loop():

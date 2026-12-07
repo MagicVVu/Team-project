@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "checks": {
+    "transcribed_inventory_query_zero_model_calls": true,
+    "conversation_recovery": true,
+    "typed_recognition_read": true,
+    "cross_family_isolation": true,
+    "cancellation_replay": true,
+    "unverified_provider_capability_remains_closed": true,
+    "no_unconfirmed_business_write": true
+  },
+  "synthetic_household_id": "58533a7a-0b59-4239-8a27-ee0edcb24a61",
+  "synthetic_rows_retained_for_canary": true,
+  "probe_tokens_revoked": true,
+  "real_household_stock_modified": false,
+  "real_media_benchmark": false,
+  "provider_calls": 0
+}

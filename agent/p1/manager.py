@@ -1,4 +1,5 @@
 import asyncio
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -69,7 +70,11 @@ class Manager:
             trace.append(TraceStep(step="inventory_read", outcome="ok", elapsed_ms=(time.perf_counter()-start)*1000))
             context.candidates = candidates
             if parsed.intent in {Intent.QUERY_INVENTORY, Intent.QUERY_LOCATION}:
-                summary = "；".join(f"{b.name}：{b.quantity} {b.unit}，位置 {b.location or '待定位'}，开封 {b.opened_at or '未知'}，状态 {b.status}（批次 {b.id}）" for b in candidates)
+                from conversation.presentation import object_lines, requested_date_fields
+                reads = {'location'} if parsed.intent == Intent.QUERY_LOCATION else {'quantity'}
+                if re.search(r'日期|开封|到期', context.original_text):
+                    reads.add('dates')
+                summary = '\n'.join(object_lines([b.model_dump(mode='json') for b in candidates], reads, dates=requested_date_fields(context.original_text)))
                 return self._result(context, "answered", summary or "没有找到匹配的库存记录。", facts=candidates)
             if len(candidates) != 1:
                 if candidates:
@@ -91,7 +96,8 @@ class Manager:
             start = time.perf_counter()
             facts = check_scope(scope, await self.reader.search(scope, None))
             trace.append(TraceStep(step="inventory_read", outcome="ok", elapsed_ms=(time.perf_counter()-start)*1000))
-            summary = "；".join(f"{b.name}：{b.quantity} {b.unit}，{b.location or '待定位'}，开封 {b.opened_at or '未知'}，状态 {b.status}" for b in facts)
+            from conversation.presentation import object_lines
+            summary = '\n'.join(object_lines([b.model_dump(mode='json') for b in facts], {'quantity'}))
             return self._result(context, "answered", summary or "当前没有库存记录。", facts=facts)
         if missing:
             return self._clarify(context, missing, "请补充或核对：" + "、".join(missing) + "。尚未写入。")

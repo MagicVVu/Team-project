@@ -1,5 +1,6 @@
 """Open the tested P2 capabilities after canary acceptance, preserving rollback."""
 import json
+import argparse
 from pathlib import Path
 import subprocess
 
@@ -37,10 +38,14 @@ print(json.dumps({'release':'V1.5-P2','canary_passed':True,'household_allowlist_
 '''
 
 if __name__=='__main__':
-    report=ROOT/'docs/versions/V1.5-P2/production'
-    deployed=json.loads((report/'deploy.json').read_text())
-    assert json.loads((report/'probe.json').read_text())['passed']
-    assert json.loads((ROOT/'docs/versions/V1.5-P2/validation/postgres.json').read_text())['tests_exit_code']==0
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--report-dir', default='docs/versions/V1.5-P2/production')
+    parser.add_argument('--validation-dir', default='docs/versions/V1.5-P2/validation')
+    args=parser.parse_args()
+    report=ROOT/args.report_dir
+    deployed=json.loads((report/'deploy.json').read_text(encoding='utf-8'))
+    assert json.loads((report/'probe.json').read_text(encoding='utf-8'))['passed']
+    assert json.loads((ROOT/args.validation_dir/'postgres.json').read_text(encoding='utf-8'))['tests_exit_code']==0
     source='SAVE='+repr(deployed['backup_directory'])+'\nTAG='+repr(deployed['tags']['backend'])+'\n'+REMOTE
     p=subprocess.run(['ssh','-o','BatchMode=yes','-o','ConnectTimeout=10','magicvvu','sudo -n python3 -'],input=source.encode(),capture_output=True,timeout=180)
     if p.returncode:

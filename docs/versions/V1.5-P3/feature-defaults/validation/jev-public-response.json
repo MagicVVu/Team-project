@@ -1,0 +1,6 @@
+{
+  "status": 451,
+  "server": "cloudflare",
+  "content_type": "application/json",
+  "public_response": "{\"title\":\"Typesafe is not available in your region.\",\"status\":451}"
+}

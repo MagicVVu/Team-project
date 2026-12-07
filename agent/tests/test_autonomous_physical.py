@@ -91,6 +91,6 @@ def test_count_projection_cannot_answer_missing_capacity_specification():
     plan={"speech_act":"question","selector":{"use_reference":True},"reads":[{"kind":"quantity"}]}
     value,engine,reader=execute(plan,"这份牛奶具体有多少毫升")
     assert value.status=="needs_input" and value.error_code=="SPECIFICATION_READ_UNAVAILABLE"
-    assert "登记数量 1" in value.reply
+    assert "牛奶有1盒" in value.reply
     assert Decimal(value.resolved.result["facts"][0]["quantity"])==1
     assert "没有提供重量或容量规格" in value.reply and engine.calls==1

@@ -1,0 +1,36 @@
+{
+  "vision": {
+    "ok": true,
+    "model": "qwen3-vl-plus",
+    "elapsed_ms": 578,
+    "usage": {
+      "prompt_tokens": 82,
+      "completion_tokens": 2,
+      "total_tokens": 84,
+      "completion_tokens_details": {
+        "text_tokens": 2
+      },
+      "prompt_tokens_details": {
+        "image_tokens": 66,
+        "text_tokens": 16,
+        "cached_tokens": 0
+      }
+    }
+  },
+  "asr": {
+    "ok": true,
+    "model": "qwen-audio-3.1-asr-flash",
+    "elapsed_ms": 1006,
+    "usage": {
+      "duration": 4,
+      "input_tokens": 54,
+      "output_tokens": 13,
+      "total_tokens": 67
+    },
+    "transcript": "There are five apples in the kitchen. Do not buy milk. "
+  },
+  "passed": true,
+  "credentials_logged": false,
+  "benchmark": false,
+  "inputs": "generated blank image and synthetic speech; connectivity only"
+}

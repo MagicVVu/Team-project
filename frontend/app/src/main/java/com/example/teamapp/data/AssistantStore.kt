@@ -226,7 +226,7 @@ class AssistantStore(
         } else recoverEntry(scope, api, id)
     }
 
-    suspend fun send(text: String) {
+    suspend fun send(text: String, recognition: JSONObject? = null, inputSource: String = "text") {
         require(text.isNotBlank() && text.length <= 1000) { "消息须为 1–1000 字" }
         val id = UUID.randomUUID().toString()
         val expectedScope = cloud.scopeKey
@@ -241,6 +241,11 @@ class AssistantStore(
                 val account = requireNotNull(cloud.account)
                 val body = JSONObject().put("household_id", account.householdId).put("request_id", id)
                     .put("conversation_id", conversationId).put("conversation_revision", conversationRevision).put("text", text)
+                if (recognition != null) {
+                    require(JSONObject(capabilities).optString("media_protocol") == "recognition-1") { "This server does not support photo attachments yet." }
+                    body.put("recognition", recognition)
+                }
+                if (inputSource != "text" && JSONObject(capabilities).optString("media_protocol")=="recognition-1") body.put("input_source",inputSource)
                 if (JSONObject(capabilities).optBoolean("assistant_work_plans")) body.put("client_capabilities", JSONArray().put("work_plan_v1"))
                 if (JSONObject(capabilities).optString("assistant_language_protocol") == AssistantLanguage.PROTOCOL)
                     body.put("locale", cloud.assistantLocale)

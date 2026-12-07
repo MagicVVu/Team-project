@@ -69,7 +69,10 @@ internal fun AssistantComposer(
     onVoiceError: (String) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    sending: Boolean = false
+    sending: Boolean = false,
+    cloud: com.example.teamapp.data.CloudStore? = null,
+    onPhoto: (() -> Unit)? = null,
+    onVoiceApplied: (() -> Unit)? = null
 ) {
     val strings = rememberUiStrings()
     val colors = MaterialTheme.colorScheme
@@ -83,17 +86,14 @@ internal fun AssistantComposer(
     val currentChange by rememberUpdatedState(onValueChange)
     val currentEnabled by rememberUpdatedState(enabled && !sending)
     var voiceDraft by remember { mutableStateOf<TextFieldValue?>(null) }
-    // The system owns recording, waveform, stop and cancel. A launched intent is not
-    // evidence of recording, so this composer never presents a recording animation.
-    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    var showVoice by remember { mutableStateOf(false) }
+    if (showVoice) VoiceInputDialog(cloud, dismiss = { showVoice = false; voiceDraft = null }, result = { text ->
         val original = voiceDraft
-        voiceDraft = null
-        if (result.resultCode == Activity.RESULT_OK && original != null && currentEnabled && currentValue == original) {
-            result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let {
-                currentChange(TextFieldValue(it, selection = TextRange(it.length)))
-            }
+        if (original != null && currentEnabled && currentValue == original) {
+            currentChange(insertVoiceText(original, text))
+            onVoiceApplied?.invoke()
         }
-    }
+    })
     val background by animateColorAsState(
         if (focused) lerp(colors.surfaceContainerLowest, colors.primaryContainer, .08f) else colors.surfaceContainerLowest,
         tween(ComposerMotion.Focus), label = "composer-background"
@@ -155,25 +155,19 @@ internal fun AssistantComposer(
             )
             ComposerIconButton(
                 onClick = {
-                    if (voiceDraft == null) {
-                        voiceDraft = currentValue
-                        try {
-                            voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, strings.language))
-                        } catch (_: Exception) {
-                            voiceDraft = null
-                            onVoiceError(strings.tr("系统语音识别不可用，请手动输入。", "Speech recognition is unavailable. Type your message instead."))
-                        }
-                    }
+                    if (voiceDraft == null) { voiceDraft = currentValue; showVoice = true }
                 },
                 enabled = enabled && !sending && voiceDraft == null && value.composition == null,
                 motionEnabled = motionEnabled,
                 modifier = Modifier.testTag("ai-voice")
             ) {
-                Icon(ComposerMicrophone, strings.tr("系统语音输入", "System voice input"),
+                Icon(ComposerMicrophone, strings.tr("语音输入", "Voice input"),
                     Modifier.size(22.dp), tint = colors.onSurfaceVariant.copy(alpha = if (enabled && !sending) 1f else .45f))
             }
+            if (onPhoto != null) ComposerIconButton(onClick = onPhoto, enabled = enabled && !sending,
+                motionEnabled = motionEnabled, modifier = Modifier.testTag("ai-photo").semantics {
+                    contentDescription = strings.tr("拍照或附图", "Take or attach photo")
+                }) { Text("＋", style = MaterialTheme.typography.headlineSmall, color = colors.onSurfaceVariant) }
             ComposerIconButton(
                 onClick = { if (canSend) onSend() }, enabled = canSend, motionEnabled = motionEnabled,
                 modifier = Modifier.testTag("ai-send").semantics {
@@ -198,6 +192,20 @@ internal fun AssistantComposer(
             }
         }
     }
+}
+
+/** Dictation edits the selected range; photo observations and other draft text survive. */
+internal fun insertVoiceText(original: TextFieldValue, transcript: String): TextFieldValue {
+    val start=original.selection.min.coerceIn(0,original.text.length)
+    val end=original.selection.max.coerceIn(start,original.text.length)
+    val before=original.text.substring(0,start)
+    val after=original.text.substring(end)
+    val speech=transcript.trim()
+    if(speech.isBlank())return original
+    val left=if(before.isNotEmpty()&&!before.last().isWhitespace()) "\n" else ""
+    val right=if(after.isNotEmpty()&&!after.first().isWhitespace()) "\n" else ""
+    val inserted=left+speech+right
+    return TextFieldValue(before+inserted+after,TextRange(before.length+inserted.length))
 }
 
 @Composable

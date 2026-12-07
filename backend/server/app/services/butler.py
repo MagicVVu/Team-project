@@ -1,5 +1,6 @@
 """A bounded household overview built from the same business facts as the app."""
 from collections import Counter
+from decimal import Decimal
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
@@ -10,6 +11,7 @@ from app.product_models import ProductBatch
 from app.routers.households import membership_or_404
 from app.services.planning_facts import business_zone
 from app.services.product_grouping import lock_household
+from app.services import p2_flags
 
 
 def overview(db, household_id, user_id):
@@ -51,8 +53,21 @@ def overview(db, household_id, user_id):
             attention.append({**base, 'reason': 'LOW_STOCK', 'priority': 2})
             low_seen.add(key)
     attention.sort(key=lambda row: (row['priority'], row['label_date'] or '', row['name'], row['id']))
-    return {'scope': {'user_id': str(user_id), 'household_id': str(household_id)}, 'checked_at': at.isoformat(),
+    # Presentation totals do not merge object IDs, dates or product membership.
+    inventory_counts = Counter((item.name, item.unit) for item, _ in rows)
+    value = {'scope': {'user_id': str(user_id), 'household_id': str(household_id)}, 'checked_at': at.isoformat(),
         'total_count': len(rows), 'expired_count': expired, 'near_count': near, 'missing_date_count': missing,
         'low_stock_count': len(low), 'pending_count': len(pending), 'attention': attention[:5], 'inventory': inventory[:5],
         'shopping': [{'id': str(row.id), 'name': row.name, 'quantity': format(row.quantity, 'f'), 'unit': row.unit}
                      for row in pending[:5]]}
+    if p2_flags.enabled('dialogue', household_id):
+        value['inventory_counts'] = [{'name': name, 'unit': unit, 'count': count}
+                                     for (name, unit), count in inventory_counts.items()]
+        shopping_counts = {}
+        for row in pending:
+            entry = shopping_counts.setdefault((row.name, row.unit), {'quantity': Decimal(0), 'entries': 0})
+            entry['quantity'] += row.quantity
+            entry['entries'] += 1
+        value['shopping_counts'] = [{'name': name, 'unit': unit, 'quantity': format(entry['quantity'], 'f'), 'entries': entry['entries']}
+                                   for (name, unit), entry in shopping_counts.items()]
+    return value

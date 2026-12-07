@@ -24,6 +24,7 @@ import com.example.teamapp.R
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.AppMotion
 import com.example.teamapp.ui.i18n.rememberUiStrings
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 /** A reveal menu, never swipe-to-dismiss. Horizontal touch slop leaves vertical scrolling to LazyColumn. */
@@ -118,6 +119,9 @@ internal fun InventoryPreviewRow(
                             style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                         Text(s.get(R.string.ui_preview_opened, record.openedAt ?: s.get(R.string.ui_preview_not_recorded)),
                             style = MaterialTheme.typography.bodyMedium, color = if (record.openedAt == null) colors.onSurfaceVariant else colors.primary)
+                        if (record.openedAt != null) {
+                            OpeningSticker(record.openedAt, LocalDate.now(), Modifier.testTag("preview-opening-${record.id}"))
+                        }
                     }
                 }
             }

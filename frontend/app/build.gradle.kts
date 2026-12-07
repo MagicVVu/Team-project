@@ -24,8 +24,8 @@ android {
         applicationId = "com.example.teamapp"
         minSdk = 24
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.5.2"
+        versionCode = 13
+        versionName = "1.5.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -87,5 +87,7 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // Match the FlowRow ABI packaged by the debug runtime.
+    debugImplementation("androidx.compose.foundation:foundation-layout:1.9.2")
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

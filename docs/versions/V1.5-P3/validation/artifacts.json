@@ -1,0 +1,17 @@
+{
+  "version": "1.5.3",
+  "version_code": 13,
+  "device_tests_run": false,
+  "artifacts": [
+    {
+      "file": "Mewstow-1.5.3-20261205-debug.apk",
+      "sha256": "6360c50f8a1871ec5c4ac7e2f44f2b23b2395ce6bdbdd92f34fcba06fd5be669",
+      "bytes": 68105751
+    },
+    {
+      "file": "Mewstow-1.5.3-20261205-androidTest.apk",
+      "sha256": "056fba738cd9655be2c596a1ff67b17c11790e05c2ac97a977f3828b796cecb6",
+      "bytes": 1352530
+    }
+  ]
+}

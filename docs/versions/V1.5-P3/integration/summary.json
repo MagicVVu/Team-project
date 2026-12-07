@@ -1,0 +1,38 @@
+{
+  "android_unit_tests": {
+    "passed": 92,
+    "device_tests_run": false
+  },
+  "backend_current": {
+    "passed": 34,
+    "skipped": 1
+  },
+  "isolated_postgresql": {
+    "passed": 26,
+    "production_database_accessed": false
+  },
+  "legacy_checks": {
+    "backend_old_batch_fixture_setup_errors": 26,
+    "ai_historical_contract_snapshot_failures": 1,
+    "reports_retained": true
+  },
+  "real_media_benchmark": false,
+  "human_photos_reviewed": 0,
+  "real_audio_clips_reviewed": 0,
+  "device_count": 0,
+  "ai_current": {
+    "passed": 201,
+    "deselected_historical_contract_export": 1
+  },
+  "real_connected_flow_passed": true,
+  "voice_response_quality_passed": true,
+  "manager_model_calls_per_turn": [
+    1,
+    1,
+    1,
+    0,
+    1
+  ],
+  "cloud_client_capabilities_enabled": false,
+  "apk_build_passed": true
+}

@@ -118,6 +118,32 @@ open class CloudApi(val address: String, private val token: String = "") {
         finally { connection.disconnect() }
     }
 
+    /** Bounded streaming upload; the public gateway owns credentials and paid calls. */
+    open suspend fun uploadRecognition(path: String, file: java.io.File, mime: String): JSONObject = withContext(Dispatchers.IO) {
+        verifiedCapabilities()
+        validateAddress(address)
+        require(file.length() in 1..(if(mime.startsWith("image/")) 8L*1024*1024 else 2L*1024*1024))
+        val connection = URI(address.trim().trimEnd('/') + path).toURL().openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"; connection.connectTimeout = 5000; connection.readTimeout = 35000
+            connection.instanceFollowRedirects = false; connection.doOutput = true
+            connection.setRequestProperty("Accept","application/json")
+            connection.setRequestProperty("Accept-Language",localeProvider())
+            connection.setRequestProperty(TeamApiAccess.HEADER,TeamApiAccess.KEY)
+            connection.setRequestProperty("Authorization","Bearer $token")
+            connection.setRequestProperty("Content-Type",mime)
+            connection.setFixedLengthStreamingMode(file.length())
+            connection.outputStream.use { output -> file.inputStream().use { it.copyTo(output,32*1024) } }
+            val status = connection.responseCode
+            val value = (if(status in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = runCatching { JSONObject(value) }.getOrElse { JSONObject() }
+            if(status !in 200..299) throw CloudFailure(status,
+                if(localeProvider()=="en") "Recognition did not finish. Your details are preserved." else "识别没有完成，原有内容已保留。",
+                json.optJSONObject("detail")?.optString("code").orEmpty())
+            json
+        } finally { connection.disconnect() }
+    }
+
     suspend fun login(phone: String, password: String): CloudAccount {
         val result = request("POST", "/api/v1/auth/login", JSONObject().put("phone", phone).put("password", password))
         val secret = result.getString("access_token")

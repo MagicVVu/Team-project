@@ -53,7 +53,7 @@ def test_multiple_writes_answer_reads_then_ask_priority():
     frame=resolution("牛奶还有多少？移到厨房然后丢弃",dict(speech_act="request",write_count=2,
         action="MOVE",selector={"name":"牛奶"},reads=[{"kind":"quantity"}]))
     assert frame.result is None and frame.error_code=="MULTIPLE_WRITES"
-    assert "登记数量" in frame.reply and "先处理" in frame.reply
+    assert "牛奶有2盒" in frame.reply and "先处理" in frame.reply
 
 
 @pytest.mark.parametrize("field,value,quote",[("quantity","20","两盒"),("to_location","历史厨房","移到书房"),("opened_at","2026-10-01","昨天")])

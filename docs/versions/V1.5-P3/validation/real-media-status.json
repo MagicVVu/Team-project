@@ -1,0 +1,13 @@
+{
+  "required_real_photos": 160,
+  "required_real_recordings": 120,
+  "verified_real_photos": 0,
+  "verified_real_recordings": 0,
+  "device_count_required": 2,
+  "device_count_connected": 0,
+  "one_device_without_google_services_required": true,
+  "accuracy_benchmark_run": false,
+  "latency_p95_verified": false,
+  "cost_benchmark_verified": false,
+  "reason": "No connected Android device or human-reviewed domain media corpus; synthetic fixtures and connectivity probes are not counted as real-media acceptance."
+}

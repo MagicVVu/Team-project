@@ -1,0 +1,7 @@
+{
+  "release": "V1.5-P2",
+  "canary_passed": true,
+  "household_allowlist_cleared": true,
+  "work_plans_require_client_capability": true,
+  "rollback_configuration_retained": true
+}

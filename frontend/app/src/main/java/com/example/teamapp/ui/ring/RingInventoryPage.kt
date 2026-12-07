@@ -43,16 +43,16 @@ import androidx.compose.ui.unit.lerp
 import com.example.teamapp.R
 import com.example.teamapp.data.InventoryStore
 import com.example.teamapp.data.StockItem
-import com.example.teamapp.data.CloudProduct
-import com.example.teamapp.data.localInventoryProducts
+import com.example.teamapp.data.localMinimum
+import com.example.teamapp.data.localPurchaseSource
 import com.example.teamapp.ui.AppMotion
 import com.example.teamapp.ui.AssistantMascotWidth
 import com.example.teamapp.ui.Detail
 import com.example.teamapp.ui.i18n.rememberUiStrings
 import com.example.teamapp.ui.motionInput
+import com.example.teamapp.ui.theme.LocalLightDesign
 import com.example.teamapp.ui.tr
 import kotlinx.coroutines.CancellationException
-import com.example.teamapp.ui.theme.LocalLightDesign
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -68,6 +68,7 @@ internal fun RingInventoryPage(
     onAdd: () -> Unit,
     notify: (String) -> Unit,
     active: Boolean = true,
+    actionPanelVisible: Boolean = false,
     onDetailVisibilityChanged: (Boolean) -> Unit = {},
     arrival: RingArrival? = null,
     onArrivalFinished: (RingArrival) -> Unit = {}
@@ -88,14 +89,19 @@ internal fun RingInventoryPage(
     var actionBatch by remember { mutableStateOf<StockItem?>(null) }
     var consumingItemId by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val products = if (store.cloud.signedIn) store.cloud.products else localInventoryProducts(store.items)
-    val ringItems = products.filter { it.count > 0 }.map { it.ringItem(strings.english) }
+    val cloudMode = store.cloud.signedIn
+    val products = if (cloudMode) store.cloud.products else store.localProducts
+    val ringItems = products.filter { it.count > 0 }.map { product ->
+        val projection = product.ringItem(strings.english)
+        if (cloudMode) projection else projection.copy(minimum = product.localMinimum, unit = product.baseUnit)
+    }
     val product = products.firstOrNull { "product:${it.id}" == detailId }
     val expansion = remember { Animatable(0f) }
     val ringFocus = remember { Animatable(0f) }
     val groups = remember { List(4) { Animatable(0f) } }
     val currentAction by rememberUpdatedState(onItemAction)
     val item = ringItems.firstOrNull { it.id == detailId }
+        ?: product?.takeIf { it.batches.isNotEmpty() }?.ringItem(strings.english)
     val showing = phase != InventoryDetailPhase.Idle && active && item != null
     val visibilityCallback by rememberUpdatedState(onDetailVisibilityChanged)
     DisposableEffect(showing) {
@@ -122,7 +128,7 @@ internal fun RingInventoryPage(
     fun consume(batch: StockItem, operationId: String) {
         if (consumingItemId != null || store.cloud.expired) return
         val openedDetail = detailId
-        val remainingGuestItem = if (store.cloud.signedIn) null
+        val remainingGuestItem = if (cloudMode) null
             else product?.activeItems?.firstOrNull { it.id != batch.id }
         consumingItemId = batch.id
         scope.launch {
@@ -130,7 +136,7 @@ internal fun RingInventoryPage(
                 store.deleteItemSynced(batch, operationId)
                 if (remainingGuestItem != null && detailId == openedDetail) {
                     // Guest groups use their first item's ID, so deleting that item can change the group ID.
-                    val remainingGroup = localInventoryProducts(store.items).firstOrNull { group ->
+                    val remainingGroup = store.localProducts.firstOrNull { group ->
                         group.batches.any { it.id == remainingGuestItem.id }
                     }
                     if (remainingGroup != null) detailId = "product:${remainingGroup.id}"
@@ -155,6 +161,7 @@ internal fun RingInventoryPage(
             detailId = null
             sectorOrigin = null
             pendingAction = null
+            actionBatch = null
             phase = InventoryDetailPhase.Idle
             return@LaunchedEffect
         }
@@ -194,7 +201,7 @@ internal fun RingInventoryPage(
         }
     }
 
-    BackHandler(showing) { close() }
+    BackHandler(showing && !actionPanelVisible) { close() }
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().testTag("ring-inventory-page")
         .onGloballyPositioned { hostBounds = it.boundsInRoot() }
         .semantics { stateDescription = phase.name }) {
@@ -303,11 +310,36 @@ internal fun RingInventoryPage(
                         }
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().motionInput(phase == InventoryDetailPhase.Expanded)) {
-                        if (product != null) ProductInventoryDetail(product, cloudMode = store.cloud.signedIn,
-                            knowledgeAvailable = store.cloud.v15.flags.advice, consumingItemId = consumingItemId,
-                            consumeEnabled = !store.cloud.expired, consume = ::consume) { batch, action ->
-                            actionBatch = batch
-                            close(action)
+                        if (product != null) {
+                            val purchases = store.purchases
+                            val source = if (cloudMode) null else product.localPurchaseSource(purchases)
+                            val onList = source != null && purchases.any { it.itemId == source.id }
+                            ProductInventoryDetail(product, cloudMode = cloudMode,
+                                knowledgeAvailable = store.cloud.v15.flags.advice,
+                                consumingItemId = consumingItemId,
+                                consumeEnabled = !store.cloud.expired,
+                                consume = ::consume,
+                                purchasePlanned = onList,
+                                actionPanelVisible = actionPanelVisible,
+                                onPlanPurchase = source?.let { target ->
+                                    {
+                                        actionBatch = target
+                                        close(if (onList) "调整采购数量" else "加入采购清单")
+                                    }
+                                },
+                                onOpenItem = if (cloudMode) null else { batch ->
+                                    runCatching { store.openLocalItem(batch.id) }
+                                        .onFailure { notify(it.message ?: strings.tr("开封保存失败", "Could not save opening date")) }
+                                }
+                            ) { batch, action ->
+                                if (action == "批次操作") {
+                                    focus.clearFocus()
+                                    currentAction(batch, action)
+                                } else {
+                                    actionBatch = batch
+                                    close(action)
+                                }
+                            }
                         } else Detail(store, item, { close(it) }, notify, { close() },
                             reveal = { index ->
                                 Modifier.graphicsLayer {

@@ -14,6 +14,8 @@ sys.path.insert(0, str(ROOT / 'agent'))
 from integration.source_manifest import manifest
 
 BACKEND_RUNTIME_PATHS = (
+    'alembic/versions/20261205_0017_media_recognitions.py', 'app/media_models.py',
+    'app/routers/media.py', 'app/services/media.py', 'app/media_schemas.py', 'requirements.txt',
     'alembic/versions/20261130_0016_assistant_work_plans.py',
     'app/work_plan_models.py', 'app/routers/work_plans.py', 'app/services/work_plans.py',
     'app/services/p2_flags.py', 'app/memory_schemas.py',
@@ -99,7 +101,7 @@ if __name__ == '__main__':
     parser.add_argument('stage', choices=['audit','prepare','deploy','verify','capture','rollback'])
     parser.add_argument('--report-dir')
     parser.add_argument('--read-only-audit', action='store_true')
-    parser.add_argument('--release', choices=['V1.5', 'V1.5-P1', 'V1.5-P2'], default='V1.5')
+    parser.add_argument('--release', choices=['V1.5', 'V1.5-P1', 'V1.5-P2', 'V1.5-P3'], default='V1.5')
     parser.add_argument('--p2-households', default='')
     args = parser.parse_args()
     invoke(args.stage, args.report_dir, args.read_only_audit, args.release, args.p2_households)

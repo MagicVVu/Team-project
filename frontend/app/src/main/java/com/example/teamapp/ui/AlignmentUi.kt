@@ -50,14 +50,10 @@ internal fun stockSelectionOptions(items: List<StockItem>, strings: UiStrings): 
     }
 }
 
-internal fun UiStrings.stockLifecycle(status: String): String = when (status) {
-    "ACTIVE" -> tr("库存中", "In stock")
-    "FINISHED" -> tr("已用完", "Used up")
-    "DISCARDED" -> tr("已丢弃", "Discarded")
-    else -> tr("状态待核对", "Status unavailable")
-}
+internal fun UiStrings.stockLifecycle(status: String): String =
+    com.example.teamapp.data.ChatMessages.inventoryState(status, language)
 
-private val opaqueReasonCode = Regex("[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+")
+private val opaqueReasonCode = Regex("(?:[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+|[A-Z][A-Z0-9_]*)(?::[^\\s]*)?")
 
 internal fun alignmentReason(code: String, english: Boolean): String {
     val planning = mapOf(

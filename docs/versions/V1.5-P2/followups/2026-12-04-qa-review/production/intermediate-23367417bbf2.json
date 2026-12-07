@@ -1,0 +1,15 @@
+{
+  "release": "V1.5-P2",
+  "stage": "prepared",
+  "source_sha256": "23367417bbf2",
+  "tags": {
+    "agent": "magicvvu/agent:v1.5-p2-23367417bbf2",
+    "backend": "magicvvu/backend:v1.5-p2-23367417bbf2"
+  },
+  "backup_directory": "/home/magicvvu_ai/workspace/agent/.releases/v15-p2-20261130-23367417bbf2",
+  "schema_before": "20261130_0016",
+  "source_files": {
+    "agent": 124,
+    "backend": 35
+  }
+}

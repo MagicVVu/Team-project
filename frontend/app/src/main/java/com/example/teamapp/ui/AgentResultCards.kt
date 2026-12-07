@@ -34,7 +34,7 @@ internal fun AgentResultCards(result: JSONObject, facts: (String, String) -> Uni
         "current_zero" -> s.tr("登记库存为零", "Recorded stock is zero")
         "no_recorded_consumption" -> s.tr("缺少已记录消费", "No recorded consumption")
         "needs_review", "insufficient_data", "unknown" -> s.tr("资料不足，需核对", "Insufficient data; review required")
-        else -> missing("")
+        else -> s.tr("状态待核对", "Status needs checking")
     }
     fun sectionFor(fields: List<String>): String {
         val names = fields.joinToString(" ").lowercase()
@@ -47,7 +47,7 @@ internal fun AgentResultCards(result: JSONObject, facts: (String, String) -> Uni
     }
     @Composable fun reasons(row: JSONObject) {
         val codes = row.optJSONArray("reason_codes")
-        if (codes != null && codes.length() > 0) Text(s.tr("原因：", "Reasons: ") + (0 until codes.length()).joinToString { alignmentReason(codes.getString(it), s.english) }, style = MaterialTheme.typography.bodySmall)
+        if (codes != null && codes.length() > 0) Text(s.tr("原因：", "Reasons: ") + (0 until codes.length()).map { alignmentReason(codes.getString(it), s.english) }.distinct().joinToString(), style = MaterialTheme.typography.bodySmall)
     }
     Column(Modifier.fillMaxWidth().testTag("ai-structured-results"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         result.optJSONObject("household_overview")?.let { overview ->
@@ -81,22 +81,27 @@ internal fun AgentResultCards(result: JSONObject, facts: (String, String) -> Uni
             var expanded by rememberSaveable(summary.getString("checked_at")) { mutableStateOf(false) }
             AlignmentCard(summary.getString("query") + " · " + s.tr("在库总数", "Total in stock")) {
                 Text(displayTotal, style = MaterialTheme.typography.titleLarge)
-                (if (expanded) groups else groups.take(4)).forEach { group ->
-                    val name = group.stringOrEmpty("name").ifBlank { s.tr("未分组", "Ungrouped") }
+                (if (expanded) groups else emptyList()).forEach { group ->
+                    val name = group.stringOrEmpty("name").ifBlank { s.tr("其他同名物品", "Other matching items") }
                     val label = if (group.optString("match_scope") == "matching_members")
                         s.tr("组内匹配 ", "matching items ") else ""
                     Text("$name · $label${quantities(group.getJSONObject("units"))}")
                 }
-                if (groups.size > 4) TextButton(onClick = { expanded = !expanded }) {
+                if (groups.isNotEmpty()) TextButton(onClick = { expanded = !expanded }) {
                     Text(if (expanded) s.tr("收起", "Show less")
-                        else s.tr("展开全部 ${groups.size} 组", "Show all ${groups.size} groups"))
+                        else s.tr("查看数量明细", "View count details"))
                 }
             }
         }
         val groupedBatches = rows("product_planning").flatMap { it.optJSONObject("product")?.optJSONArray("batches")?.objects().orEmpty() }
             .map { it.stringOrEmpty("batch_id") }.toSet()
-        rows("facts").filter { it.stringOrEmpty("id") !in groupedBatches }.forEach { row ->
-            AlignmentCard(s.tr("批次资料 · ", "Batch · ") + row.stringOrEmpty("name")) {
+        val objectFacts = rows("facts").filter { it.stringOrEmpty("id") !in groupedBatches }
+        var objectDetails by rememberSaveable(result.toString()) { mutableStateOf(false) }
+        if (objectFacts.isNotEmpty()) TextButton(onClick = { objectDetails = !objectDetails }) {
+            Text(if (objectDetails) s.tr("收起物品详情", "Hide item details") else s.tr("查看物品详情（${objectFacts.size}）", "View item details (${objectFacts.size})"))
+        }
+        if (objectDetails) objectFacts.forEach { row ->
+            AlignmentCard(s.tr("物品详情 · ", "Item · ") + row.stringOrEmpty("name")) {
                 Text(s.tr("登记数量：", "Recorded quantity: ") + missing(row.stringOrEmpty("quantity")) + " " + s.unit(row.stringOrEmpty("unit"), row.stringOrEmpty("quantity")))
                 Text(s.tr("存放位置：", "Location: ") + missing(row.stringOrEmpty("location").ifBlank { row.stringOrEmpty("storage_location") }))
                 Text(s.tr("标示到期日：", "Label expiry: ") + missing(row.stringOrEmpty("label_expiry")))
@@ -118,7 +123,12 @@ internal fun AgentResultCards(result: JSONObject, facts: (String, String) -> Uni
                 Text(s.tr("预计还能用：", "Reference days remaining: ") + missing(row.stringOrEmpty("remaining_days")))
                 Text(s.tr("建议补货量：", "Suggested quantity: ") + missing(row.stringOrEmpty("suggested_quantity")))
                 reasons(row)
-                product.optJSONArray("batches")?.objects()?.forEach { batch ->
+                var productItemsExpanded by rememberSaveable(product.stringOrEmpty("product_id"), row.stringOrEmpty("as_of")) { mutableStateOf(false) }
+                val productItems = product.optJSONArray("batches")?.objects().orEmpty()
+                if (productItems.isNotEmpty()) TextButton(onClick = { productItemsExpanded = !productItemsExpanded }) {
+                    Text(if (productItemsExpanded) s.tr("收起逐件依据", "Hide item evidence") else s.tr("查看逐件依据", "View item evidence"))
+                }
+                if (productItemsExpanded) productItems.forEach { batch ->
                     HorizontalDivider()
                     val batchState = s.stockLifecycle(batch.stringOrEmpty("status"))
                     Text("${missing(batch.stringOrEmpty("quantity"))} ${s.unit(batch.stringOrEmpty("unit"), batch.stringOrEmpty("quantity"))} · ${missing(batch.stringOrEmpty("location"))} · $batchState")
@@ -128,7 +138,8 @@ internal fun AgentResultCards(result: JSONObject, facts: (String, String) -> Uni
                 }
             }
         }
-        result.optJSONObject("planning_context")?.let { context -> AlignmentCard(s.tr("待购与资料状态", "Pending purchases & facts")) {
+        val showPurchaseContext = result.stringOrEmpty("intent").let { it.isBlank() || it in setOf("SUGGEST_PURCHASE", "QUERY_OVERVIEW") }
+        if (showPurchaseContext) result.optJSONObject("planning_context")?.let { context -> AlignmentCard(s.tr("待购与资料状态", "Pending purchases & facts")) {
             Text(when (context.stringOrEmpty("pending_state")) {
                 "none" -> s.tr("没有登记的待购条目", "No recorded pending items")
                 "linked_complete" -> s.tr("待购来源已完整关联", "Pending sources are fully linked")

@@ -50,6 +50,15 @@ _MOVE_DESTINATION = re.compile(rf"(?:{_MOVE_MARKER})\s*([^，,。！？!?、；;
 
 def inventory_question(text, context):
     """Recognize only literal, single-object requests for current inventory facts."""
+    named_ordinal = re.fullmatch(r'第[一二两三四五六七八九十0-9]+(?:个|件|盒|瓶|袋)([^，,。！？!?\s]{1,40})[。！？?!]?', text.strip())
+    if named_ordinal and context.reference_error == 'SUMMARY_OBJECT_SELECTION_REQUIRED' and not context.choices:
+        # A summary did not number physical objects. Fetch real candidates;
+        # never invent an ordering or silently choose an arbitrary object.
+        return Plan(speech_act='question', selector=Selector(name=named_ordinal[1]), reads=[Read(kind='location')])
+    dated = re.fullmatch(r'(?:请|帮我|请帮我)?(?:核对|查询|看看)?([^，,。！？!?\s]{1,40}?)(?:的(?:开封日期|标签日期|到期日|日期)|(?:什么时候|哪天)(?:到期|过期))[。！？?!]?', text.strip())
+    if (dated and not actions(dated[1]) and not re.search(r'第|如果|假如|为什么|和|以及|分别|逐个|每个|各自', dated[1])
+            and (dated[1] in _BARE_REFERENCE or not re.match(r'这|那|所有|全部|每|哪', dated[1]))):
+        return Plan(speech_act='question', selector=Selector(use_reference=True) if dated[1] in _BARE_REFERENCE else Selector(name=dated[1]), reads=[Read(kind='dates')])
     reference_fields = re.fullmatch(r'(?:请|帮我|请帮我)?(?:核对|查看|查询|查一下)?(?:它|这件物品|这件)(?:的)?((?:位置|日期|数量)(?:(?:和|、|以及)(?:位置|日期|数量))*)[。！？?!]?', text.strip())
     if reference_fields and (context.reference or context.reference_error):
         fields = reference_fields[1]
@@ -304,14 +313,51 @@ async def _resolve(owner, body, scope):
     result.filled_fields = values.copy()
     selector = plan.selector
     referenced_name = None
+    media_lookup=False
+    observed=context.media_observation or {}
+    photo_items=observed.get('items',[]) if observed.get('kind')=='image' and observed.get('authority')=='unverified_observation_not_inventory' else []
+    photo_named=bool(re.search(r'照片|图片|图里|图中|\b(?:photo|picture|image)\b',body.text,re.I))
+    photo_referred=photo_named or bool(re.search(r'这些|这个|这件|这盒|它|\b(?:these|those|this|that|it)\b',body.text,re.I))
+    readonly_photo=(getattr(owner,'flexible_dialogue',False) and photo_items and photo_referred and plan.reads
+        and plan.speech_act in {'question','request'} and not plan.action and not plan.fields and not plan.write_count)
+    if readonly_photo:
+        names={str(item.get('name','')).casefold() for item in photo_items if item.get('name')}
+        from p0.language import ordinal_evidence
+        indices=ordinal_evidence(body.text) if photo_named else set()
+        if photo_named:
+            from p0.text import number as photo_number
+            indices.update(int(n) for match in re.finditer(r'第([一二两三四五六七八九十0-9]+)(?:个|项|件|盒|种)',body.text) if (n:=photo_number(match[1])) is not None)
+        if indices:
+            if len(indices)!=1 or not 0<=next(iter(indices))-1<len(photo_items):
+                raise DomainError('INVALID_CANDIDATE','请核对照片里的物品序号。')
+            selected_photo=photo_items[next(iter(indices))-1]
+            selector=selector.model_copy(update={'name':selected_photo['name'],'use_reference':False,'choice_index':None})
+            media_lookup=True
+        elif selector.name and selector.name.casefold() in names:
+            media_lookup=True
+            selector=selector.model_copy(update={'use_reference':False,'choice_index':None})
+        elif not selector.name and (photo_named or not context.reference and not context.choices):
+            selected_photo=None
+            if selected_photo is None and len(photo_items)==1:selected_photo=photo_items[0]
+            if selected_photo and selected_photo.get('name'):
+                selector=selector.model_copy(update={'name':selected_photo['name'],'use_reference':False,'choice_index':None})
+                media_lookup=True
+        if media_lookup:
+            result.field_sources['object']={'source':'photo_observation_search_term','recognition_id':observed.get('recognition_id','')}
+            plan=plan.model_copy(update={'selector':selector})
     literal_read = inventory_question(body.text, context)
     literal_read = literal_read is not None and literal_read == plan
+    broad_read = (plan.speech_act == 'question' and not plan.action and plan.reads
+                  and {r.kind for r in plan.reads} <= {'quantity', 'location', 'dates'}
+                  and not plan.selector.use_reference and plan.selector.choice_index is None
+                  and not re.search(r'第[一二两三四五六七八九十0-9]|\b(?:first|second|selected|this one|that one)\b', body.text, re.I))
     if literal_read and selector.name and selector.use_reference:
         referenced_name = selector.name
         selector = selector.model_copy(update={"name": None})
     for key in ("name", "location"):
         value = getattr(selector, key)
         if value and value.casefold() not in body.text.casefold():
+            if key=='name' and media_lookup:continue
             if key=="name" and selector.use_reference and context.reference:
                 referenced_name=value
                 selector=selector.model_copy(update={"name":None})
@@ -325,7 +371,7 @@ async def _resolve(owner, body, scope):
     if (getattr(owner, "inventory_model", None) == "single-object-1" and query_name
             and plan.speech_act in {"question", "request"} and not plan.action and not plan.write_count
             and [read.kind for read in plan.reads] == ["quantity"]
-            and query_name.casefold() in body.text.casefold() and not RESTRICTED.search(body.text)
+            and (query_name.casefold() in body.text.casefold() or media_lookup) and (media_lookup or not RESTRICTED.search(body.text))
             and not selector.use_reference and selector.choice_index is None and not selector.location
             and not set(values).difference({"name"})):
         method = getattr(owner.reader, "quantity_summary", None)
@@ -390,7 +436,9 @@ async def _resolve(owner, body, scope):
             return finish("我记得之前讨论过这个对象，但引用已过期，请重新确认当前批次。", kind="needs_input", error_code="REFERENCE_EXPIRED")
         result.reference = reference.model_dump(mode="json")
     if not reference and not target and not (selector.name or values.get("name")) and context.reference_error:
-        return finish("之前讨论的对象需要重新确认，请重新选择当前批次。", kind="needs_input", error_code=context.reference_error)
+        reply = ('刚才展示的是库存汇总，还没有选中具体物品。告诉我要看什么，比如“看看苹果”，我会列出可选的物品。'
+                 if context.reference_error == 'SUMMARY_OBJECT_SELECTION_REQUIRED' else '之前选择的物品需要重新核对，请重新查询或在库存中选择。')
+        return finish(reply, kind="needs_input", error_code=context.reference_error)
     if (reference and not target and selector.choice_index is None and len(context.choices)>1
             and (not (PRONOUN.search(body.text) or re.search(r"\b(?:it|this item|that item|this batch|that batch|this one|that one)\b",body.text,re.I))
                  or re.search(r"让我选|让我选择|\blet me (?:select|choose|pick)\b",body.text,re.I))):
@@ -412,7 +460,7 @@ async def _resolve(owner, body, scope):
             rows,matching=await resolve_name(owner.reader,scope,name,selector.search_terms)
             for row in rows:reader.rows[row.id]=row
             result.evidence.append({'kind':'name_resolution',**matching,'batch_ids':[r.id for r in rows]})
-            if rows and matching['match_kind']!='original' and (matching['match_kind']=='model_translation' or len(rows)!=1):
+            if rows and matching['match_kind']!='original' and (matching['match_kind']=='model_translation' or len(rows)!=1 and not broad_read):
                 domain=clarification(owner,body,scope,rows,action,values,matching)
                 result.result=domain.model_dump(mode='json');result.kind='task';return finish(domain.reply)
         else:
@@ -430,9 +478,12 @@ async def _resolve(owner, body, scope):
         if any(not r.issued_at <= owner.now() < r.expires_at for r in context.choices):
             return finish("候选引用已过期，请重新查询。", kind="needs_input", error_code="REFERENCE_EXPIRED")
         rows = [await reader.get_batch(scope, r.batch_id) for r in context.choices]
-    if literal_read and len(rows) > 1:
+    if literal_read and len(rows) > 1 and not broad_read:
         from .language.names import clarification
         domain = clarification(owner, body, scope, rows, None, {}, {"query": selector.name or rows[0].name})
+        if context.reference_error == 'SUMMARY_OBJECT_SELECTION_REQUIRED':
+            domain.reply = (f'I found {len(rows)} matching items. The summary did not select an individual item; choose one below to see its details.'
+                            if context.locale == 'en' else f'找到了{len(rows)}个匹配的物品。刚才的汇总没有选定具体哪一个，请在下面选择要查看的物品。')
         result.result = domain.model_dump(mode="json")
         return finish(domain.reply, kind="task", reference=None)
     if literal_read and not rows:
@@ -466,14 +517,16 @@ async def _resolve(owner, body, scope):
                 fact(line)
             result.evidence.append({"kind": "v15_advice",
                 "result": {"v15_advice": advice.model_dump(mode="json", exclude_none=True)}})
+    from .presentation import object_lines, requested_date_fields
+    for kind in dict.fromkeys(r.kind for r in plan.reads if r.kind in {'quantity', 'location', 'dates'}):
+        for line in object_lines([r.model_dump(mode='json') for r in rows], {kind}, dates=requested_date_fields(body.text),
+                                 detailed=bool(re.search(r'分别|逐个|每个|明细|各自|\b(?:each|individually|separately)\b', body.text, re.I))):
+            fact(line)
     for read in plan.reads:
         if advice and (read.kind in {"risk", "forecast"} or read.kind == "purchase" and advice.procurement):
             continue
         if read.kind in {"quantity", "location", "dates"}:
-            for row in rows:
-                if read.kind == "quantity": fact(f"{row.name}：登记数量 {row.quantity} {row.unit}，状态 {row.status}。")
-                elif read.kind == "location": fact(f"{row.name}：位置 {row.location or '尚未登记'}。")
-                else: fact(f"{row.name}：开封日期 {row.opened_at or '未知'}，标示到期日 {row.label_expiry or '未知'}。")
+            continue
         else:
             from p3.schemas import Query
             intent = {"risk":"QUERY_RISK", "consumption":"QUERY_CONSUMPTION", "forecast":"QUERY_FORECAST", "purchase":"SUGGEST_PURCHASE"}[read.kind]
@@ -514,7 +567,8 @@ async def _resolve(owner, body, scope):
         if rows:
             result.kind = "task"
             result.result = AgentResult(status="answered", original_text=body.text, reply="\n".join(result.facts.values()),
-                                       trace_id=new_id("trace"), intent="QUERY_INVENTORY", facts=rows).model_dump(mode="json")
+                                       trace_id=new_id("trace"), intent="QUERY_INVENTORY", facts=rows,
+                                       grouped_read=bool(broad_read and len(rows) > 1)).model_dump(mode="json")
             if advice:
                 result.result["v15_advice"] = advice.model_dump(mode="json", exclude_none=True)
             if reference:

@@ -105,11 +105,14 @@ class Manager:
         if not items:
             result.reply = "没有匹配商品的可核验规划数据，请核对名称或由后端补充资料。"
         elif parsed.intent == "QUERY_CONSUMPTION":
-            result.reply = "\n".join(f"{s.name}：完整覆盖 {s.observed_days} 天，记录有效消耗 {s.effective_quantity} {s.unit}；状态 {s.status}。" for s in result.consumption_summary) + "\n只统计已确认消费，排除丢弃等事件；没有记录不代表没有实际消耗。尚未写入。"
+            from conversation.presentation import calculation_lines
+            result.reply = '\n'.join(calculation_lines({'consumption_summary': [s.model_dump(mode='json') for s in result.consumption_summary]}))
         elif parsed.intent == "QUERY_FORECAST":
-            result.reply = "\n".join(f"{f.name}：" + (f"参考剩余 {f.remaining_days} 天，参考日期 {f.reference_date}。{f.conditions}" if f.status == "estimated" else f"状态 {f.status}；暂不提供未来耗尽日期。") for f in result.forecast) + "\n依据已登记库存和消费记录，尚未写入。"
+            from conversation.presentation import calculation_lines
+            result.reply = '\n'.join(calculation_lines({'forecast': [f.model_dump(mode='json') for f in result.forecast]}))
         elif result.status == "answered":
-            result.reply = "\n".join(f"{r.name}：" + (f"建议新增待购 {r.suggested_quantity} {r.unit}，依据 {r.source}。" if r.status == "suggested" else f"状态 {r.status}，原因 {'、'.join(r.reason_codes)}。") for r in result.recommendations) + "\n尚未写入库存或购物清单。"
+            from conversation.presentation import calculation_lines
+            result.reply = '\n'.join(calculation_lines({'recommendations': [r.model_dump(mode='json') for r in result.recommendations]}))
         return result
 
     async def handle(self, message, scope):

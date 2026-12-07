@@ -77,12 +77,12 @@ class Manager:
         lines = []
         for result in results:
             reasons = "；".join(e.explanation for e in result.evidence if e.reason_code not in {"LABEL_DATE_CURRENT", "STORAGE_RECORDED_MATCH", "INFORMATION_INCOMPLETE"})
-            line = f"{result.name}（批次 {result.batch_id}）：{labels[result.level]}。{reasons or '当前登记事实未触发关注条件。'}"
+            line = f"{result.name}：{labels[result.level]}。{reasons or '当前登记事实未触发关注条件。'}"
             if result.missing_information:
                 line += " 缺少：" + "、".join(field_labels.get(field, "待补充资料") for field in result.missing_information) + "。"
             line += " " + result.recommended_action
             lines.append(line)
-        return "\n\n".join(lines) + "\n\n以上依据已登记事实与本地规则，不代表实物已检测安全；本次没有修改库存。"
+        return "\n\n".join(dict.fromkeys(lines)) + "\n\n以上依据已登记事实，不代表实物已检测安全。"
 
     async def handle(self, message, scope):
         start, trace_id = time.perf_counter(), new_id("trace")

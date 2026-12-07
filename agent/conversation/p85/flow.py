@@ -266,7 +266,18 @@ async def resolve(owner, body, scope):
         if body.flexible_dialogue:
             owner = copy.copy(owner)
             owner.flexible_dialogue = True
+        # Providers sometimes label an informational answer as "question" while
+        # supplying prose and no business read. Normalize that harmless shape
+        # before both validation and localization; receipt/stock assertions still
+        # pass through the same prose validation as ordinary discussion.
+        informational = (body.flexible_dialogue and body.plan.speech_act=='question'
+            and body.plan.social_reply and not body.plan.reads and not body.plan.action
+            and not body.plan.fields and not body.plan.write_count)
+        if informational:
+            body=body.model_copy(update={'plan':body.plan.model_copy(update={'speech_act':'discuss'})})
         frame=await _resolve(owner,body,scope)
+        if informational:
+            frame.memory.summary['plan_normalizations'].append('informational_question_without_business_read')
         localize_frame(frame,body)
         frame.memory_delta=delta(body,frame)
         return frame

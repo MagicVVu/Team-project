@@ -180,7 +180,7 @@ def test_chinese_mode_can_query_english_name_without_english_reply():
     owner,_,reader=service();owner.inventory_model='single-object-1'
     owner.engine=Script([{'action':'resolve','finish_after_resolve':True,'plan':{'speech_act':'question','selector':{'name':'milk'},'reads':[{'kind':'location'}]}}])
     value=run(process(owner,RunRequest(text='milk在哪里',request_id='mixed',context=context()),SCOPE))
-    assert value.locale=='zh-CN' and '位置' in value.reply and value.resolved.result['facts'][0]['name']=='牛奶'
+    assert value.locale=='zh-CN' and '冰箱' in value.reply and value.resolved.result['facts'][0]['name']=='牛奶'
 
 
 def test_ended_item_is_not_reported_as_already_at_destination():

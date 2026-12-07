@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-05",
+  "timezone": "Asia/Shanghai",
+  "latest_retest": {
+    "vision": "success",
+    "asr": "success; synthetic English speech transcribed correctly including negation",
+    "connectivity_passed": true,
+    "human_media_acceptance": false,
+    "models_or_credentials_changed": false,
+    "account_updates": "User reported recharge; UI balance positive. A separate AI Guardrails activation was also reported. Exact recovery cause not established.",
+    "report": "provider-connectivity.json",
+    "cloud_client_capabilities_enabled": false
+  },
+  "inference_result": {
+    "vision": "403 AccessDenied.Unpurchased",
+    "asr": "403 AccessDenied.Unpurchased"
+  },
+  "credential_checks": {
+    "type": "standard_model_studio",
+    "whitespace": false,
+    "mask_characters": false,
+    "plaintext_logged": false
+  },
+  "model_catalog": {
+    "generic_http_status": 200,
+    "workspace_http_status": 200,
+    "returned_model_count": 195,
+    "vision_listed": true,
+    "asr_listed_in_openai_compatible_catalog": false,
+    "note": "ASR absence from OpenAI-compatible catalog alone does not establish native ASR unavailability."
+  },
+  "endpoint_comparison": {
+    "generic": "same inference rejection",
+    "console_workspace_host": "same inference rejection",
+    "diagnostic_file": "provider-workspace-diagnostic.json"
+  },
+  "account_evidence": {
+    "realname_ui_label": "个人认证",
+    "specific_unmet_activation_condition": "not established",
+    "billing_cause_proven": false
+  },
+  "official_error_category": "Model Studio activation or model-use eligibility",
+  "excluded_as_sufficient_fixes": [
+    "changing only to the console-issued workspace API Host",
+    "removing key whitespace or masked characters",
+    "using a different subscription-key endpoint"
+  ],
+  "conclusion": "Earlier requests were rejected at inference eligibility despite catalog authentication. Later both fixed-model real provider calls succeeded after user-reported account updates, without credential/model/endpoint changes. Exact recovery cause remains unconfirmed. Earlier fields below/above describe the failed diagnostic stage, not current connectivity.",
+  "official_reference": "https://help.aliyun.com/zh/model-studio/error-code-start",
+  "runtime_configuration_changed": false
+}

@@ -31,8 +31,8 @@ internal object PhotoDraftParser {
         // For an unfamiliar package, offer a prominent observed line, not a guessed product.
         val name = known ?: clean.sortedByDescending { it.height }.firstOrNull {
             val value = it.text
-            value.length in 2..40 && value.any { ch -> ch in '\u4e00'..'\u9fff' } &&
-                !Regex("日期|保质期|有效期|生产|配料|营养|净含量|执行标准|贮存|储存|许可证|电话|地址|公司|有限公司|蛋白质|脂肪|碳水|能量|含量|生牛乳|百分|100%|[0-9]{3,}").containsMatchIn(value)
+            value.length in 2..40 && value.any { ch -> ch in '\u4e00'..'\u9fff' || ch in 'A'..'Z' || ch in 'a'..'z' } &&
+                !Regex("(?i)nutrition|ingredients|best before|use by|expiry|manufactur|net (?:weight|content)|storage|keep refrigerated|日期|保质期|有效期|生产|配料|营养|净含量|执行标准|贮存|储存|许可证|电话|地址|公司|有限公司|蛋白质|脂肪|碳水|能量|含量|生牛乳|百分|100%|[0-9]{3,}").containsMatchIn(value)
         }?.text.orEmpty()
         val specs = specification.findAll(fullText).map { match ->
             val unit = InventoryContract.unit(match.groupValues[2]) ?: when (match.groupValues[2].lowercase()) {
