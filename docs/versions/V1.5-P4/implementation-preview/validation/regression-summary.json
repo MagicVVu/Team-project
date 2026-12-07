@@ -1,0 +1,20 @@
+{
+  "agent_tests": {
+    "passed": 32,
+    "skipped": 0
+  },
+  "backend_tests": {
+    "passed": 18,
+    "skipped": 1
+  },
+  "android_unit_tests": {
+    "passed": 98,
+    "skipped": 0
+  },
+  "android_main_build": "passed",
+  "android_instrumentation_build": "passed",
+  "device_tests_run": false,
+  "device_blocker": "adb devices returned no connected devices",
+  "formal_160_photo_benchmark_run": false,
+  "input_samples": "two attributed public real photos, one synthetic label, one composed multi-item image"
+}

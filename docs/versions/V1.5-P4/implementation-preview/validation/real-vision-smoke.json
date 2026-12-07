@@ -1,0 +1,159 @@
+{
+  "passed": true,
+  "cases": [
+    {
+      "id": "apple",
+      "status": "completed",
+      "passed": true,
+      "items": [
+        {
+          "candidate_id": "3b51292e-b3c8-4a7d-a3b0-a0d4a0ad39e8",
+          "name": "苹果",
+          "quantity": "1",
+          "unit": "",
+          "specification": "",
+          "category": "food",
+          "expiry": "",
+          "production_date": "",
+          "date_candidates": [],
+          "evidence": {
+            "name": "一个红黄相间的带梗苹果，表皮光滑有光泽",
+            "quantity": "1个清晰可见的完整苹果",
+            "specification": "",
+            "expiry": "",
+            "production_date": ""
+          },
+          "source": "cloud_vision",
+          "review_fields": [
+            "quantity"
+          ]
+        }
+      ],
+      "elapsed_ms": 4652,
+      "provider_calls": 1
+    },
+    {
+      "id": "soap",
+      "status": "completed",
+      "passed": true,
+      "items": [
+        {
+          "candidate_id": "b798dbdc-5bd7-4e02-9dc9-74f41241dce7",
+          "name": "洗洁精",
+          "quantity": "1",
+          "unit": "",
+          "specification": "",
+          "category": "household",
+          "expiry": "",
+          "production_date": "",
+          "date_candidates": [],
+          "evidence": {
+            "name": "绿色塑料瓶，标签含 'AFWAS'、'LIQUIDE VAISSELLE'、'K' 字样",
+            "quantity": "1瓶（手持）",
+            "specification": "绿色透明瓶身，蓝色按压式瓶盖",
+            "expiry": "",
+            "production_date": ""
+          },
+          "source": "cloud_vision",
+          "review_fields": [
+            "quantity"
+          ]
+        }
+      ],
+      "elapsed_ms": 5442,
+      "provider_calls": 1
+    },
+    {
+      "id": "label",
+      "status": "completed",
+      "passed": true,
+      "items": [
+        {
+          "candidate_id": "8d17cb28-a4ec-4742-9a27-efc6ed034f9c",
+          "name": "燕麦奶",
+          "quantity": "1",
+          "unit": "carton",
+          "specification": "NET 250 ml",
+          "category": "food",
+          "expiry": "2027-03-01",
+          "production_date": "2026-12-01",
+          "date_candidates": [
+            "2027-03-01"
+          ],
+          "evidence": {
+            "name": "OAT MILK",
+            "quantity": "1 carton",
+            "specification": "NET 250 ml",
+            "expiry": "EXP 2027-03-01",
+            "production_date": "MFG 2026-12-01"
+          },
+          "source": "cloud_vision",
+          "review_fields": [
+            "quantity",
+            "expiry"
+          ]
+        }
+      ],
+      "elapsed_ms": 5795,
+      "provider_calls": 1
+    },
+    {
+      "id": "multiple",
+      "status": "completed",
+      "passed": true,
+      "items": [
+        {
+          "candidate_id": "4f4effaf-3140-47c4-91d2-37d0d3d92274",
+          "name": "苹果",
+          "quantity": "2",
+          "unit": "个",
+          "specification": "",
+          "category": "food",
+          "expiry": "",
+          "production_date": "",
+          "date_candidates": [],
+          "evidence": {
+            "name": "两个红黄相间的完整苹果，带果梗，置于白色背景上",
+            "quantity": "图像左侧和中间各一个清晰可见的苹果，共2个",
+            "specification": "",
+            "expiry": "",
+            "production_date": ""
+          },
+          "source": "cloud_vision",
+          "review_fields": [
+            "quantity"
+          ]
+        },
+        {
+          "candidate_id": "4f4b4bc8-5bd9-475f-b872-90014951b180",
+          "name": "洗洁精",
+          "quantity": "1",
+          "unit": "",
+          "specification": "",
+          "category": "household",
+          "expiry": "",
+          "production_date": "",
+          "date_candidates": [],
+          "evidence": {
+            "name": "绿色塑料瓶装洗洁精，蓝色按压头，正在倾倒液体至水槽中",
+            "quantity": "1瓶（手持中）",
+            "specification": "瓶身有蓝绿标签，含俄文/西里尔字母（如'К'），但无清晰可见净含量或规格文字",
+            "expiry": "",
+            "production_date": ""
+          },
+          "source": "cloud_vision",
+          "review_fields": [
+            "quantity"
+          ]
+        }
+      ],
+      "elapsed_ms": 8358,
+      "provider_calls": 1
+    }
+  ],
+  "real_household_modified": false,
+  "inventory_written": false,
+  "shopping_written": false,
+  "probe_tokens_revoked": true,
+  "formal_benchmark": false
+}

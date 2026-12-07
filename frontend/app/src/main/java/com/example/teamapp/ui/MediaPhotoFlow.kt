@@ -45,6 +45,8 @@ internal fun MediaPhotoFlow(store: InventoryStore?, cloud: CloudStore, notify:(S
     val initial=remember(bound) {persistence.load()}
     var uri by rememberSaveable(bound) {mutableStateOf(initial.optString("uri"))}
     var pendingPhotoUri by rememberSaveable(bound) {mutableStateOf("")}
+    var captureRequested by remember(bound) {mutableStateOf(false)}
+    var initialUriAccepted by rememberSaveable(bound,initialUri) {mutableStateOf(false)}
     var candidatesJson by rememberSaveable(bound) {mutableStateOf(initial.optJSONArray("items")?.toString() ?: "[]")}
     val candidates=remember(candidatesJson) {JSONArray(candidatesJson).objects().map(MediaCandidate::from).map {row->
         if(row.imageUri.isBlank())row.copy(imageUri=initial.optString("uri")) else row}}
@@ -57,6 +59,9 @@ internal fun MediaPhotoFlow(store: InventoryStore?, cloud: CloudStore, notify:(S
     var consent by remember(bound) {mutableStateOf(consentStore.consent())}
     var askConsent by remember {mutableStateOf(false)}
     var cloudAvailable by remember(bound) {mutableStateOf(false)}
+    var capabilityLoaded by remember(bound) {mutableStateOf(!cloud.signedIn)}
+    var autoPhoto by remember(bound) {mutableStateOf<Pair<String,String>?>(null)}
+    var consentPhoto by remember(bound) {mutableStateOf<Pair<String,String>?>(null)}
     var working by remember {mutableStateOf(false)}
     var activeJob by remember {mutableStateOf<Job?>(null)}
     var generation by remember {mutableIntStateOf(0)}
@@ -75,9 +80,10 @@ internal fun MediaPhotoFlow(store: InventoryStore?, cloud: CloudStore, notify:(S
     LaunchedEffect(uri,candidatesJson,cloudRequest,referenceJson) {persist()}
     LaunchedEffect(bound) {
         if(cloud.signedIn) cloudAvailable=runCatching {cloud.householdRequest(cloud.scopeKey) {api,home->api.householdCapabilities(home).optBoolean("photo_cloud_enhancement")}}.getOrDefault(false)
+        capabilityLoaded=true
     }
     DisposableEffect(bound) {onDispose {generation++; activeJob?.cancel()}}
-    fun acceptPhoto(value:String) {if(activeScope!=bound)return;pendingPhotoUri=value; if(labelTarget.isBlank()){cloudRequest="";referenceJson=""};stage="adjust"; selected=""; message=""}
+    fun acceptPhoto(value:String) {if(activeScope!=bound)return;generation++;activeJob?.cancel();working=false;autoPhoto=null;pendingPhotoUri=value;captureRequested=true;cloudRequest="";currentRecognition=null;if(labelTarget.isBlank()){referenceJson="";uri=value};stage=if(labelTarget.isBlank())"captured" else "adjust";selected="";message=""}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
         if(picked!=null && pickerScope==bound) scope.launch {
             try {
@@ -95,60 +101,83 @@ internal fun MediaPhotoFlow(store: InventoryStore?, cloud: CloudStore, notify:(S
     }
     fun localRecognize(value:String) {
         generation++; val token=generation; working=true; stage="review"; message=""
+        val target=labelTarget
         activeJob=scope.launch {
             try {
-                val result=local.recognize(value,labelTarget.isNotBlank())
+                val result=local.recognize(value,target.isNotBlank())
                 if(token!=generation || activeScope!=bound)return@launch
                 val draft=result.draft
                 val incoming=MediaCandidate(name=draft.name,specification=draft.specification,category=draft.category,
                     expiry=draft.expiry,dates=draft.dateCandidates,imageUri=value)
-                if(labelTarget.isNotBlank()) {
-                    currentCandidates().firstOrNull {it.id==labelTarget}?.let {update(MediaMerge.supplement(it,incoming).copy(labelUri=value))}
-                    selected=labelTarget; labelTarget=""
+                if(target.isNotBlank()) {
+                    currentCandidates().firstOrNull {it.id==target}?.let {update(MediaMerge.supplement(it,incoming).copy(labelUri=value))}
+                    selected=target; labelTarget=""
                 } else if(currentCandidates().isEmpty()) save(listOf(incoming))
                 else save(MediaMerge.reconcile(currentCandidates(),listOf(incoming)))
                 if(draft.name.isBlank()) message=s.tr("已保留照片，可以填写名称或使用联网识物。", "Your photo is preserved. Enter a name or use online recognition.")
             } catch(cancelled:CancellationException) {throw cancelled}
             catch(_:Exception) {
                 if(token==generation) {if(currentCandidates().isEmpty())save(listOf(MediaCandidate()));message=s.tr("本地识别未完成，可以手动填写或联网识别。", "Local recognition did not finish. Edit manually or use online recognition.")}
-            } finally {if(token==generation)working=false}
+            } finally {if(token==generation){working=false;if(cloud.signedIn)autoPhoto=value to target}}
         }
     }
-    LaunchedEffect(initialUri) {if(initialUri.isNotBlank() && candidates.isEmpty()) {uri=initialUri;localRecognize(initialUri)}}
-    fun enhance() {
-        if(!cloudAvailable) {message=s.tr("联网识别暂未开启，仍可使用本地结果或手动填写。", "Online recognition is unavailable. Use local results or edit manually.");return}
-        if(!consent) {askConsent=true;return}
+    LaunchedEffect(pendingPhotoUri,stage){if(captureRequested && stage=="captured" && pendingPhotoUri.isNotBlank()){captureRequested=false;localRecognize(pendingPhotoUri)}}
+    LaunchedEffect(initialUri) {if(!initialUriAccepted && initialUri.isNotBlank() && candidates.isEmpty()) {initialUriAccepted=true;uri=initialUri;localRecognize(initialUri)}}
+    fun enhance(photo:String=uri,target:String="") {
+        if(!cloudAvailable) {
+            if(!cloud.signedIn){message=s.tr("登录后可自动识物，本地结果已保留。", "Sign in for automatic item recognition. Local results are preserved.");return}
+            generation++;val token=generation;working=true
+            activeJob=scope.launch {
+                try {
+                    val available=cloud.householdRequest(bound){api,home->api.householdCapabilities(home).optBoolean("photo_cloud_enhancement")}
+                    if(token!=generation || activeScope!=bound)return@launch
+                    cloudAvailable=available
+                    if(available){working=false;enhance(photo,target)}
+                    else message=s.tr("联网识物暂不可用，本地结果已保留。", "Online recognition is unavailable. Local results are preserved.")
+                } catch(cancelled:CancellationException){throw cancelled}
+                catch(_:Exception){if(token==generation)message=s.tr("暂时连不上识别服务，可以稍后重试，照片已保留。", "Could not reach recognition. Retry later; your photo is preserved.")}
+                finally{if(token==generation)working=false}
+            }
+            return
+        }
+        if(!consent) {consentPhoto=photo to target;askConsent=true;return}
         generation++;val token=generation;working=true;message=""
         if(cloudRequest.isBlank())cloudRequest=UUID.randomUUID().toString()
         activeJob=scope.launch {
             var file:File?=null
             try {
-                file=uploadPhotoFile(context,uri)
-                val response=cloud.mediaUpload(cloudRequest,file,"image",if(attachment==null) "inventory" else "assistant",expectedScope=bound) {currentRecognition=it}
+                file=uploadPhotoFile(context,photo)
+                val response=cloud.mediaUpload(cloudRequest,file,"image",if(target.isNotBlank()) "label" else if(attachment==null) "inventory" else "assistant",expectedScope=bound) {currentRecognition=it}
                 if(token!=generation || activeScope!=bound)return@launch
                 if(response.optString("status")!="completed") {
                     message=response.optString("message")
                     if(response.optBoolean("can_retry"))cloudRequest=""
                     return@launch
                 }
-                val rows=response.getJSONObject("result").getJSONArray("items").objects().map {row->MediaCandidate(
-                    id=row.getString("candidate_id"),name=row.optString("name"),quantity=row.optString("quantity"),
-                    specification=row.optString("specification"),category=when(row.optString("category")) {"food"->"食品";"household"->"日用品";"medicine"->"药品";else->"其他"},
-                    dates=row.optJSONArray("date_candidates")?.let {a->(0 until a.length()).map {a.getString(it)}}.orEmpty(),source="cloud_vision",
-                    imageUri=uri,recognitionCandidateId=row.getString("candidate_id"))}
-                val merged=MediaMerge.reconcile(currentCandidates(),rows)
+                val rows=response.getJSONObject("result").getJSONArray("items").objects().map {row->
+                    MediaCandidate.fromRecognition(row,photo).withHouseholdDefaults(store?.items.orEmpty(),store?.locations.orEmpty())}
+                val merged=if(target.isBlank())MediaMerge.reconcile(currentCandidates(),rows) else currentCandidates().map {old->
+                    if(old.id!=target)old else rows.singleOrNull()?.let {label->
+                        MediaMerge.supplement(old,label.copy(name="",quantity="",category="其他")).copy(labelUri=photo)
+                    } ?: old}
                 if(merged.isNotEmpty())save(merged)
-                referenceJson=JSONObject().put("recognition_id",response.getString("id")).put("revision",response.getInt("revision"))
+                if(target.isNotBlank())cloudRequest=""
+                if(target.isBlank())referenceJson=JSONObject().put("recognition_id",response.getString("id")).put("revision",response.getInt("revision"))
                     .put("candidate_ids",JSONArray(rows.map {it.id})).toString()
+                if(attachment==null && target.isBlank() && rows.size==1)selected=merged.singleOrNull { !it.completed&&!it.skipped }?.id.orEmpty()
                 message=if(rows.isEmpty()) s.tr("没有识别出物品，原有内容已保留。", "No items were recognized. Your existing details are preserved.")
-                    else s.tr("识别好了，请核对名称、数量和标签。", "Please review the names, counts and labels.")
+                    else s.tr("已自动填写识别信息，请核对后确认。", "Recognized details are filled in. Review and confirm.")
             } catch(cancelled:CancellationException) {throw cancelled}
             catch(_:Exception) {if(token==generation)message=s.tr("联网识别未完成，照片和修改已保留。重试会先查询原请求。", "Online recognition did not finish. Your photo and edits are preserved. Retry checks the original request first.")}
             finally {file?.delete();if(token==generation)working=false}
         }
     }
+    LaunchedEffect(autoPhoto,capabilityLoaded,working) {
+        val pending=autoPhoto
+        if(pending!=null && capabilityLoaded && !working){autoPhoto=null;if(cloudAvailable && (consent || !consentStore.hasConsentChoice()))enhance(pending.first,pending.second)}
+    }
     fun cancelRecognition() {
-        generation++;activeJob?.cancel();working=false
+        generation++;autoPhoto=null;activeJob?.cancel();working=false
         currentRecognition?.let {r->scope.launch {runCatching {cloud.cancelMedia(r.getString("id"),r.getInt("revision"))}}}
         message=s.tr("已停止识别，已有内容保留。", "Recognition stopped. Existing details are preserved.")
     }
@@ -165,7 +194,15 @@ internal fun MediaPhotoFlow(store: InventoryStore?, cloud: CloudStore, notify:(S
             "camera" -> PhotoCamera(labelTarget.isNotBlank(),{pickerScope=bound;picker.launch(arrayOf("image/*"))},::acceptPhoto,{
                 if(candidates.isEmpty())save(listOf(MediaCandidate()));stage="review"
             },flashControl,flashOn)
-            "adjust" -> PhotoAdjustment(pendingPhotoUri,labelTarget.isNotBlank(),cancel={stage="review"},apply={value->if(labelTarget.isBlank())uri=value;localRecognize(value)})
+            "adjust" -> PhotoAdjustment(pendingPhotoUri,labelTarget.isNotBlank(),cancel={stage="review"},apply={value->
+                cloudRequest="";currentRecognition=null
+                if(labelTarget.isBlank()){
+                    val previous=uri
+                    save(currentCandidates().map {if(it.imageUri==previous && !it.completed && !it.skipped)it.copy(imageUri=value) else it})
+                    uri=value;referenceJson=""
+                }
+                localRecognize(value)
+            })
             else -> {
                 val current=candidates.firstOrNull {it.id==selected}
                 if(current!=null && attachment==null && store!=null) key(current.id) {
@@ -199,8 +236,12 @@ internal fun MediaPhotoFlow(store: InventoryStore?, cloud: CloudStore, notify:(S
                         }
                     }}}
                     OutlinedButton(onClick={save(currentCandidates()+MediaCandidate(imageUri=uri))},enabled=!working){Text(s.tr("补充一个物品", "Add missing item"))}
-                    if(uri.isNotBlank())OutlinedButton(onClick={enhance()},enabled=!working&&cloudAvailable){Text(s.tr("联网识别物品和数量", "Recognize items and counts online"))}
-                    if(!cloudAvailable)Text(s.tr("当前可使用本地识别和手动修改，联网识物暂未开放。", "Local recognition and editing are available. Online item recognition is not enabled yet."),style=MaterialTheme.typography.bodySmall)
+                    if(uri.isNotBlank())OutlinedButton(onClick={
+                        if(currentRecognition?.optString("status") in setOf("completed","cancelled","failed","interrupted"))cloudRequest=""
+                        enhance()
+                    },enabled=!working&&cloud.signedIn){Text(s.tr("重新识别并补全信息", "Recognize and fill again"))}
+                    if(uri.isNotBlank())TextButton(onClick={pendingPhotoUri=uri;labelTarget="";stage="adjust"},enabled=!working){Text(s.tr("裁剪或旋转照片", "Crop or rotate photo"))}
+                    if(!cloudAvailable)Text(if(cloud.signedIn)s.tr("正在连接识物能力；连接失败时可点击上方重试，照片和填写内容都会保留。", "Connecting to item recognition. If it fails, retry above; your photo and edits are preserved.") else s.tr("登录后可自动识物，游客可使用本地文字识别。", "Sign in for automatic item recognition. Guests can use local text recognition."),style=MaterialTheme.typography.bodySmall)
                     if(attachment!=null)Button(onClick={
                         val text=candidates.filter {!it.skipped&&it.name.isNotBlank()}.joinToString(if(s.english) "; " else "；") {row->
                             listOf(row.name,row.quantity.takeIf {it.isNotBlank()}?.let {s.tr("数量待核对 $it", "suggested count $it")}.orEmpty(),row.specification).filter {it.isNotBlank()}.joinToString(" ")}
@@ -219,7 +260,7 @@ internal fun MediaPhotoFlow(store: InventoryStore?, cloud: CloudStore, notify:(S
             }
         }
     }}
-    if(askConsent)MediaConsentDialog(dismiss={askConsent=false},agree={consentStore.consent(true);consent=true;askConsent=false;enhance()})
+    if(askConsent)MediaConsentDialog(dismiss={consentStore.consent(false);askConsent=false;consentPhoto=null},agree={consentStore.consent(true);consent=true;askConsent=false;consentPhoto?.let {enhance(it.first,it.second)};consentPhoto=null})
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -296,6 +337,7 @@ private fun MediaItemEditor(store:InventoryStore,initial:MediaCandidate,image:St
         OutlinedTextField(row.specification,{edit("specification",it)},label={Text(s.tr("每件规格，例如250ml", "Size per item, e.g. 250ml"))},modifier=Modifier.fillMaxWidth().testTag("photo-specification"),enabled=!busy&&recovery==null)
         OutlinedTextField(location,{location=it;row=row.copy(location=it,edited=row.edited+"location");change(row);review=null;reviewedBody=""},label={Text(s.tr("存放位置", "Location"))},modifier=Modifier.fillMaxWidth().testTag("photo-location"),enabled=!busy&&recovery==null)
         OutlinedTextField(row.expiry,{edit("expiry",it)},label={Text(s.tr("有效期，可留空（YYYY-MM-DD）", "Expiry, optional (YYYY-MM-DD)"))},modifier=Modifier.fillMaxWidth().testTag("photo-expiry"),enabled=!busy&&recovery==null)
+        if(row.productionDate.isNotBlank())Text(s.tr("生产日期：", "Production date: ")+row.productionDate)
         if(row.dates.isNotEmpty())Text(s.tr("标签日期候选：", "Label date candidates: ")+row.dates.joinToString("、")+s.tr("；请核对其含义后填写。", "; check their meaning before using."))
         if(row.labelUri.isNotBlank())ScanPhoto(row.labelUri,Modifier.fillMaxWidth().height(100.dp))
         FlowRow {TextButton(onClick=label,enabled=!busy&&recovery==null){Text(s.tr("补拍此物品标签", "Photograph this item's label"))};TextButton(onClick={voice=true},enabled=!busy&&recovery==null){Text(s.tr("语音补充", "Add by voice"))}}

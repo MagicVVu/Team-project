@@ -1,0 +1,21 @@
+{
+  "release": "V1.5-P4",
+  "version_name": "1.5.4",
+  "version_code": 15,
+  "debug": true,
+  "device_tests_run": false,
+  "files": {
+    "Mewstow-1.5.4-20261207-v15-debug.apk": {
+      "delivery_path": "../V1.5-P4/Mewstow-1.5.4-20261207-v15-debug.apk",
+      "source_path": "frontend/app/build/outputs/apk/debug/app-debug.apk",
+      "bytes": 68479273,
+      "sha256": "e9f5b2e7f4ff0b6cb42135d1b6838d8a76344b21e373c736734e8c79666ff23b"
+    },
+    "Mewstow-1.5.4-20261207-v15-androidTest.apk": {
+      "delivery_path": "../V1.5-P4/Mewstow-1.5.4-20261207-v15-androidTest.apk",
+      "source_path": "frontend/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk",
+      "bytes": 1751979,
+      "sha256": "e6eacd5ec508173129641d120940623bdfb7ac77bf31bfc8d320eac35d7027fe"
+    }
+  }
+}

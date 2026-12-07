@@ -1,0 +1,29 @@
+{
+  "release": "V1.5-P4",
+  "version": "1.5.4",
+  "android_version_code": 15,
+  "agent_tests": {
+    "passed": 33,
+    "skipped": 0
+  },
+  "backend_tests": {
+    "passed": 19,
+    "skipped": 1
+  },
+  "android_unit_tests": {
+    "passed": 98,
+    "skipped": 0
+  },
+  "android_main_build": "passed",
+  "android_instrumentation_build": "passed",
+  "device_tests_run": false,
+  "formal_160_photo_benchmark_run": false,
+  "runtime_smoke_evidence": "real-vision-smoke.json",
+  "source_baseline": "88193a0",
+  "original_server_source": "20fc8c45b264",
+  "real_vision_smoke_passed": true,
+  "real_vision_cases": 4,
+  "runtime_source_sha256": "881bbc289645",
+  "server_release": "V1.5-P4",
+  "server_version": "1.5.4"
+}

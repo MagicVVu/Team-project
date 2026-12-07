@@ -40,6 +40,32 @@ def upload(client,route,request_id=None,content=None,**params):
         'request_id':request_id or uuid4().hex,'kind':'image','consent':'true',**params},content=content or photo())
 
 
+def test_release_identity_matches_health_and_capability_contract(execution_state):
+    client,_,ids=execution_state
+    health=client.get('/api/v1/health',headers=headers()).json()
+    capabilities=client.get('/api/v1/agent/execution-capabilities',headers=headers(),params={'household_id':str(ids['home'])}).json()
+    assert health['version']=='1.5.4' and health['maintenance_release']=='V1.5-P4'
+    assert capabilities['maintenance_release']==capabilities['ai_adapter_release']=='V1.5-P4'
+    assert capabilities['protocol_version']=='draft-execution-1' and capabilities['media_protocol']=='recognition-1'
+
+
+def test_visible_expiry_survives_job_storage_and_public_recovery(execution_state,monkeypatch,tmp_path):
+    client,Session,ids=execution_state
+    route,_=configure(execution_state,monkeypatch,tmp_path)
+    async def provider(row,data):
+        return {'items':[{'name':'牛奶','quantity':'1','category':'food','expiry':'2027-03-01',
+            'production_date':'2026-12-01','evidence':{'expiry':'EXP 2027-03-01'},'source':'cloud_vision'}]}
+    monkeypatch.setattr(media,'call_provider',provider)
+    request=uuid4().hex
+    assert upload(client,route,request).status_code==202
+    result=client.get(route+'/by-request/'+request,headers=headers()).json()
+    assert result['status']=='completed'
+    item=result['result']['items'][0]
+    assert item['expiry']=='2027-03-01' and item['production_date']=='2026-12-01'
+    assert item['evidence']['expiry']=='EXP 2027-03-01'
+    assert result['inventory_written'] is False and result['shopping_written'] is False
+
+
 def test_upload_recovery_deduplicates_and_never_writes_inventory(execution_state,monkeypatch,tmp_path):
     client,Session,ids=execution_state;route,calls=configure(execution_state,monkeypatch,tmp_path)
     request=uuid4().hex

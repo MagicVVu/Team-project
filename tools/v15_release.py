@@ -101,7 +101,7 @@ if __name__ == '__main__':
     parser.add_argument('stage', choices=['audit','prepare','deploy','verify','capture','rollback'])
     parser.add_argument('--report-dir')
     parser.add_argument('--read-only-audit', action='store_true')
-    parser.add_argument('--release', choices=['V1.5', 'V1.5-P1', 'V1.5-P2', 'V1.5-P3'], default='V1.5')
+    parser.add_argument('--release', choices=['V1.5', 'V1.5-P1', 'V1.5-P2', 'V1.5-P3', 'V1.5-P4'], default='V1.5')
     parser.add_argument('--p2-households', default='')
     args = parser.parse_args()
     invoke(args.stage, args.report_dir, args.read_only_audit, args.release, args.p2_households)

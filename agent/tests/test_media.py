@@ -7,12 +7,32 @@ import pytest
 from media.provider import MediaRequest, ProviderFailure, normalize, recognize
 
 
-def test_observations_do_not_turn_volume_or_dates_into_inventory_facts():
+def test_visible_label_prefills_draft_date_but_volume_is_not_item_count():
     rows=normalize({'items':[{'name':'Milk','quantity':'250','unit':'ml','specification':'250ml',
         'expiry':'2026-12-20','date_candidates':['2026-02-30'], 'evidence':{'expiry':'EXP 2026-12-20'}}]})
     assert rows[0]['quantity']=='' and rows[0]['specification']=='250ml'
-    assert rows[0]['expiry']=='' and rows[0]['date_candidates']==['2026-12-20']
+    assert rows[0]['expiry']=='2026-12-20' and rows[0]['date_candidates']==['2026-12-20']
     assert 'expiry' in rows[0]['review_fields'] and rows[0]['source']=='cloud_vision'
+
+
+@pytest.mark.parametrize('evidence',['', 'MFG 2026-12-20','shelf life 12 months',
+    'EXP 2026-12-21','EXP 2026-12-20 / EXP 2026-12-21'])
+def test_unknown_production_or_conflicting_label_never_autofills_expiry(evidence):
+    row=normalize({'items':[{'name':'Milk','expiry':'2026-12-20','evidence':{'expiry':evidence}}]})[0]
+    assert row['expiry']==''
+    assert row['date_candidates']==['2026-12-20']
+
+
+@pytest.mark.parametrize('evidence',['有效期至：2026年12月20日','EXP: 2026/12/20','Best before 2026.12.20'])
+def test_chinese_english_explicit_label_dates_fill_without_manual_retyping(evidence):
+    row=normalize({'items':[{'name':'Milk','expiry':'2026-12-20','evidence':{'expiry':evidence}}]})[0]
+    assert row['expiry']=='2026-12-20'
+
+
+@pytest.mark.parametrize('specification',['green plastic bottle','KIA AFWAS LIQUIDE VAISSELLE','blue cap'])
+def test_appearance_and_brand_are_not_prefilled_as_package_specifications(specification):
+    row=normalize({'items':[{'name':'洗洁精','specification':specification}]})[0]
+    assert row['specification']==''
 
 
 @pytest.mark.parametrize('quantity',['NaN','Infinity','-1','0','1.5','10001','unknown'])

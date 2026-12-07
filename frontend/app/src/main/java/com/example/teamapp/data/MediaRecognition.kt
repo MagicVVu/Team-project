@@ -21,39 +21,58 @@ internal data class MediaCandidate(
     val edited: Set<String> = emptySet(), val completed: Boolean = false, val skipped: Boolean = false,
     val itemId: String = UUID.randomUUID().toString(), val location: String = "", val labelUri: String = "",
     val imageUri: String = "", val recognitionCandidateId: String = "",
-    val handoffRequests: List<String> = emptyList(), val removed: Boolean = false
+    val handoffRequests: List<String> = emptyList(), val removed: Boolean = false,
+    val productionDate: String = "", val evidence: Map<String,String> = emptyMap()
 ) {
     fun json() = JSONObject().put("id", id).put("name", name).put("quantity", quantity).put("unit", unit)
         .put("specification", specification).put("category", category).put("expiry", expiry)
         .put("dates", JSONArray(dates)).put("source", source).put("edited", JSONArray(edited.toList()))
         .put("completed", completed).put("skipped", skipped).put("item_id", itemId).put("location",location).put("label_uri",labelUri)
         .put("image_uri",imageUri).put("recognition_candidate_id",recognitionCandidateId).put("handoff_requests",JSONArray(handoffRequests))
-        .put("removed",removed)
+        .put("removed",removed).put("production_date",productionDate).put("evidence",JSONObject(evidence))
     companion object {
         fun from(value: JSONObject) = MediaCandidate(value.optString("id", UUID.randomUUID().toString()), value.optString("name"),
             value.optString("quantity"), value.optString("unit", "件"), value.optString("specification"),
             value.optString("category", "其他"), value.optString("expiry"), strings(value.optJSONArray("dates")),
             value.optString("source", "local_ocr"), strings(value.optJSONArray("edited")).toSet(),
             value.optBoolean("completed"), value.optBoolean("skipped"), value.optString("item_id", UUID.randomUUID().toString()),value.optString("location"),value.optString("label_uri"),
-            value.optString("image_uri"),value.optString("recognition_candidate_id"),strings(value.optJSONArray("handoff_requests")),value.optBoolean("removed"))
+            value.optString("image_uri"),value.optString("recognition_candidate_id"),strings(value.optJSONArray("handoff_requests")),value.optBoolean("removed"),
+            value.optString("production_date"), value.optJSONObject("evidence")?.let {e->e.keys().asSequence().associateWith {e.optString(it)}}.orEmpty())
+        fun fromRecognition(value: JSONObject, photo: String) = MediaCandidate(
+            id=value.getString("candidate_id"), name=value.optString("name"), quantity=value.optString("quantity"),
+            specification=value.optString("specification"), expiry=value.optString("expiry"),
+            category=when(value.optString("category")){"food"->"食品";"household"->"日用品";"medicine"->"药品";else->"其他"},
+            dates=strings(value.optJSONArray("date_candidates")), source="cloud_vision", imageUri=photo,
+            recognitionCandidateId=value.getString("candidate_id"), productionDate=value.optString("production_date"),
+            evidence=value.optJSONObject("evidence")?.let {e->e.keys().asSequence().associateWith {e.optString(it)}}.orEmpty())
         private fun strings(a: JSONArray?) = if(a == null) emptyList() else (0 until a.length()).map { a.getString(it) }
     }
 }
 
 internal object MediaMerge {
+    private fun field(old:MediaCandidate, incoming:MediaCandidate, key:String, current:String, proposed:String):String {
+        if(key in old.edited || proposed.isBlank())return current
+        return if(current.isBlank() || incoming.source=="cloud_vision" && old.source in setOf("local_ocr","cloud_vision") && !old.completed && !old.skipped)proposed else current
+    }
     /** Re-recognition is an additive proposal; explicit user edits always win. */
     fun supplement(old: MediaCandidate, incoming: MediaCandidate): MediaCandidate = old.copy(
-        name = if("name" in old.edited || old.name.isNotBlank()) old.name else incoming.name,
-        quantity = if("quantity" in old.edited || old.quantity.isNotBlank()) old.quantity else incoming.quantity,
-        specification = if("specification" in old.edited || old.specification.isNotBlank()) old.specification else incoming.specification,
-        expiry = if("expiry" in old.edited || old.expiry.isNotBlank()) old.expiry else incoming.expiry,
-        category = if("category" in old.edited || old.category != "其他") old.category else incoming.category,
-        dates = (old.dates + incoming.dates).distinct())
+        name = field(old,incoming,"name",old.name,incoming.name),
+        quantity = field(old,incoming,"quantity",old.quantity,incoming.quantity),
+        specification = field(old,incoming,"specification",old.specification,incoming.specification),
+        expiry = field(old,incoming,"expiry",old.expiry,incoming.expiry),
+        category = field(old,incoming,"category",old.category.takeUnless {it=="其他"}.orEmpty(),incoming.category.takeUnless {it=="其他"}.orEmpty()).ifBlank {"其他"},
+        dates = (old.dates + incoming.dates).distinct(),
+        productionDate = field(old,incoming,"production_date",old.productionDate,incoming.productionDate),
+        evidence = old.evidence + incoming.evidence)
 
     /** Match only an unambiguous observation from the same photo; never merge physical counts. */
     fun reconcile(existing: List<MediaCandidate>, incoming: List<MediaCandidate>): List<MediaCandidate> {
-        val result=existing.filterNot {old -> incoming.isNotEmpty() && old.name.isBlank() && old.quantity.isBlank() &&
-            old.specification.isBlank() && old.dates.isEmpty() && old.edited.isEmpty() && !old.completed && !old.skipped }.toMutableList()
+        val replacesOcr=incoming.any {it.source=="cloud_vision"}
+        val result=existing.filterNot {old -> replacesOcr && incoming.size>1 && old.source=="local_ocr" &&
+            incoming.any {it.imageUri==old.imageUri} && old.edited.isEmpty() && !old.completed && !old.skipped ||
+            incoming.isNotEmpty() && old.name.isBlank() && old.quantity.isBlank() &&
+            old.specification.isBlank() && old.dates.isEmpty() && old.edited.isEmpty() && !old.completed && !old.skipped &&
+            incoming.any {old.imageUri.isBlank() || it.imageUri==old.imageUri} }.toMutableList()
         val originalIds=result.map {it.id}.toSet()
         val used=mutableSetOf<String>()
         incoming.forEach { proposal ->
@@ -63,10 +82,11 @@ internal object MediaMerge {
                 (old.recognitionCandidateId==proposal.recognitionCandidateId && proposal.recognitionCandidateId.isNotBlank() ||
                     old.name.trim().equals(proposal.name.trim(),true) &&
                     (old.specification.isBlank() || proposal.specification.isBlank() || old.specification==proposal.specification)) }
-            val old=matches.singleOrNull() ?: result.singleOrNull()?.takeIf { candidate ->
-                incoming.size==1 && candidate.name.isBlank() && !candidate.completed && !candidate.skipped &&
+            val old=matches.singleOrNull() ?: result.filter { candidate ->
+                candidate.id in originalIds && candidate.id !in used && incoming.size==1 &&
+                    (candidate.name.isBlank() || candidate.source in setOf("local_ocr","cloud_vision") && proposal.source=="cloud_vision") && !candidate.completed && !candidate.skipped &&
                     (candidate.imageUri.isBlank() || candidate.imageUri==proposal.imageUri)
-            }
+            }.singleOrNull()
             if(old==null)result.add(proposal)
             else {
                 used.add(old.id)
@@ -79,6 +99,16 @@ internal object MediaMerge {
     }
 }
 
+/** Reuse only unambiguous household preferences; never copy old counts or expiry. */
+internal fun MediaCandidate.withHouseholdDefaults(stock:List<StockItem>, locations:List<String>):MediaCandidate {
+    val matches=stock.filter {it.activeBatch && it.name.trim().equals(name.trim(),true) &&
+        (specification.isBlank() || it.specification.isBlank() || specification==it.specification)}
+    val previousLocation=matches.map {it.location.trim()}.filter {it.isNotBlank()}.distinct().singleOrNull()
+    val previousCategory=matches.map {it.category}.distinct().singleOrNull()
+    return copy(location=if("location" in edited)location else location.ifBlank {previousLocation ?: locations.firstOrNull().orEmpty()},
+        category=if("category" !in edited && category=="其他")previousCategory ?: category else category)
+}
+
 internal class MediaDrafts(context: Context, scope: String) {
     private val prefs = context.getSharedPreferences("mewstow_media_drafts_v1", Context.MODE_PRIVATE)
     private val key = MessageDigest.getInstance("SHA-256").digest(scope.toByteArray()).joinToString("") { "%02x".format(it) }
@@ -86,6 +116,7 @@ internal class MediaDrafts(context: Context, scope: String) {
     fun save(value: JSONObject) { check(prefs.edit().putString(key,value.toString()).commit()) }
     fun clear() { prefs.edit().remove(key).apply() }
     fun consent(): Boolean = prefs.getBoolean("$key|cloud_consent",false)
+    fun hasConsentChoice(): Boolean = prefs.contains("$key|cloud_consent")
     fun consent(value: Boolean) { prefs.edit().putBoolean("$key|cloud_consent",value).apply() }
 }
 
