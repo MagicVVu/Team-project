@@ -66,13 +66,13 @@ class InventoryRecordActionsTest {
         compose.onNodeWithTag(actionTag("edit", id)).assertIsEnabled()
     }
     private fun top() = compose.onNodeWithTag("inventory-detail-content").performScrollToIndex(0)
-    private fun chooseDate(date: LocalDate) {
-        // All callers in this test open an empty date field.
-        compose.onNodeWithTag("inventory-receive-date-confirm").assertIsNotEnabled()
+    private fun chooseOpenedDate(date: LocalDate) {
+        compose.onNodeWithTag("inventory-opened-date-confirm").assertIsNotEnabled()
         val months = ChronoUnit.MONTHS.between(YearMonth.now(), YearMonth.from(date)).toInt()
-        repeat(abs(months)) { compose.onNodeWithTag(if (months >= 0) "inventory-expiry-next" else "inventory-expiry-previous").performClick() }
-        compose.onNodeWithTag("inventory-expiry-$date").performScrollTo().performClick()
-        compose.onNodeWithTag("inventory-receive-date-confirm").performClick()
+        val monthControl = if (months >= 0) "inventory-opened-next" else "inventory-opened-previous"
+        repeat(abs(months)) { compose.onNodeWithTag(monthControl).performClick() }
+        compose.onNodeWithTag("inventory-opened-$date").performScrollTo().performClick()
+        compose.onNodeWithTag("inventory-opened-date-confirm").performClick()
     }
 
     @Test fun leftSwipeRevealsFixedActionsAndRightSwipeOrBodyTapClosesThem() {
@@ -118,11 +118,11 @@ class InventoryRecordActionsTest {
         compose.onNodeWithTag(actionTag("edit", ids[1])).assertDoesNotExist()
         compose.onNodeWithTag("inventory-preview-record-location").onChildren().filter(hasClickAction()).onFirst().performClick()
         compose.onNodeWithText("阳台").performClick()
-        compose.onNodeWithTag("inventory-preview-record-clear-expiry").performScrollTo().performClick()
-        compose.onNodeWithTag("inventory-preview-record-expiry").performScrollTo().performClick()
-        chooseDate(LocalDate.parse("2026-12-01"))
+        compose.onNodeWithTag("expiry-wheel-clear").performScrollTo().performClick()
+        compose.onNodeWithTag("inventory-preview-record-expiry").performScrollTo()
+        chooseExpiryOnWheel(compose, LocalDate.parse("2026-12-01"))
         compose.onNodeWithTag("inventory-preview-record-opened").performScrollTo().performClick()
-        chooseDate(LocalDate.parse("2026-10-27"))
+        chooseOpenedDate(LocalDate.parse("2026-10-27"))
         compose.onNodeWithTag("inventory-preview-record-save").performClick()
         compose.onNodeWithTag("inventory-preview-record-editor").assertDoesNotExist()
         compose.runOnIdle {
@@ -137,12 +137,12 @@ class InventoryRecordActionsTest {
         val before = preview().records
         show()
         swipe(ids[1]); compose.onNodeWithTag(actionTag("edit", ids[1])).performClick()
-        compose.onNodeWithTag("inventory-preview-record-clear-expiry").performScrollTo().performClick()
+        compose.onNodeWithTag("expiry-wheel-clear").performScrollTo().performClick()
         compose.onNodeWithTag("inventory-preview-record-cancel").performClick()
         compose.runOnIdle { Assert.assertEquals(before, preview().records) }
         store.inventoryPreviews.markOpened("local", item.id, ids[1])
         swipe(ids[1]); compose.onNodeWithTag(actionTag("edit", ids[1])).performClick()
-        compose.onNodeWithTag("inventory-preview-record-clear-expiry").performScrollTo().performClick()
+        compose.onNodeWithTag("expiry-wheel-clear").performScrollTo().performClick()
         compose.onNodeWithTag("inventory-preview-record-clear-opened").performScrollTo().performClick()
         compose.onNodeWithTag("inventory-preview-record-save").performClick()
         compose.runOnIdle { Assert.assertNull(preview().records[1].expiryDate); Assert.assertNull(preview().records[1].openedAt) }
@@ -240,7 +240,7 @@ class InventoryRecordActionsTest {
         val persisted = names.associateWith { context.getSharedPreferences(it, 0).all.toMap() }
         show()
         swipe(ids[0]); compose.onNodeWithTag(actionTag("edit", ids[0])).performClick()
-        compose.onNodeWithTag("inventory-preview-record-clear-expiry").performScrollTo().performClick()
+        compose.onNodeWithTag("expiry-wheel-clear").performScrollTo().performClick()
         compose.onNodeWithTag("inventory-preview-record-save").performClick()
         swipe(ids[0]); compose.onNodeWithTag(actionTag("open", ids[0])).performClick()
         swipe(ids[0]); compose.onNodeWithTag(actionTag("consume", ids[0])).performClick()

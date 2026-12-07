@@ -66,7 +66,7 @@ class PhotoScanFlowTest {
         context.getSharedPreferences("magicvvu_v1", 0).edit().clear().commit()
     }
 
-    private fun recognized() = PhotoRecognitionResult(uri, uri, PhotoDraft("纯牛奶", "250ml", "瓶", "食品"), "纯牛奶\n净含量250ml", false, true)
+    private fun recognized(expiry: String = "") = PhotoRecognitionResult(uri, uri, PhotoDraft("纯牛奶", "250ml", "瓶", "食品", expiry), "纯牛奶\n净含量250ml", false, true)
     private fun launch(service: PhotoRecognizer = PhotoRecognizer { _, _ -> recognized() }, closed: () -> Unit = {}) {
         compose.setContent { TeamAppTheme(dark.value) { PhotoScanFlow(store, {}, closed, service, uri) } }
         awaitReview()
@@ -153,23 +153,29 @@ class PhotoScanFlowTest {
 
     @Test fun editedDraftAndDateSurviveRestoreWithoutDuplicateWrites() {
         val restorer = StateRestorationTester(compose)
-        restorer.setContent { TeamAppTheme { PhotoScanFlow(store, {}, {}, PhotoRecognizer { _, _ -> recognized() }, uri) } }
+        restorer.setContent { TeamAppTheme { PhotoScanFlow(store, {}, {}, PhotoRecognizer { _, _ -> recognized("2026-10-28") }, uri) } }
         awaitReview()
         compose.onNodeWithTag("photo-name").performTextReplacement("核对后的纯牛奶")
         compose.onNodeWithTag("photo-quantity").performScrollTo().performTextReplacement("2")
         Espresso.closeSoftKeyboard()
-        compose.onNodeWithTag("photo-expiry").performScrollTo().performClick()
-        compose.onNodeWithTag("photo-date-input").performTextInput("2026-10-30")
-        compose.onNodeWithText("使用此日期").performClick()
+        compose.onNodeWithTag("photo-expiry").performScrollTo()
+        compose.onNodeWithTag("expiry-wheel-day-29").performClick()
+        compose.onNodeWithTag("expiry-wheel-day-30").performClick()
         restorer.emulateSavedInstanceStateRestore()
         awaitReview()
         compose.onNodeWithTag("photo-name").performScrollTo().assertTextContains("核对后的纯牛奶")
         compose.onNodeWithTag("photo-quantity").performScrollTo().assertTextContains("2")
-        compose.onNodeWithTag("photo-expiry").performScrollTo().assertTextContains("2026-10-30", substring = true)
+        compose.onNodeWithTag("photo-expiry").performScrollTo()
+        compose.onNodeWithTag("expiry-wheel-year-2026").assertIsSelected()
+        compose.onNodeWithTag("expiry-wheel-month-10").assertIsSelected()
+        compose.onNodeWithTag("expiry-wheel-day-30").assertIsSelected()
         compose.runOnIdle { assertTrue(store.items.isEmpty()) }
         compose.onNodeWithTag("photo-confirm").performClick()
-        compose.waitUntil(5_000) { store.items.size == 1 }
-        compose.runOnIdle { assertEquals("2026-10-30", store.items.single().expiry); assertEquals(2.0, store.items.single().quantity, 0.0) }
+        compose.waitUntil(5_000) { store.items.size == 2 }
+        compose.runOnIdle {
+            assertEquals(listOf("2026-10-30", "2026-10-30"), store.items.map { it.expiry })
+            assertEquals(listOf(1.0, 1.0), store.items.map { it.quantity })
+        }
     }
 
     @Test fun incompatibleLocalBatchNeverSilentlyMerges() {

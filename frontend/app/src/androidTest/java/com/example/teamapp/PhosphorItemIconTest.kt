@@ -117,15 +117,14 @@ class PhosphorItemIconTest {
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("item-photo-photo").fetchSemanticsNodes().size == 1 }
             compose.onNodeWithTag("item-photo-photo").assertIsDisplayed()
             val carrots = compose.onAllNodesWithTag("phosphor-item-carrot", useUnmergedTree = true).assertCountEquals(3)
-            for (index in 0..2) {
-                val rendered = carrots[index].captureToImage().asAndroidBitmap()
-                assertTrue("Carrot outline should be visible", (0 until rendered.width).any { x ->
+            val packageIcon = compose.onNodeWithTag("phosphor-item-package", useUnmergedTree = true).assertIsDisplayed()
+            val outlines = (0..2).map { carrots[it] } + packageIcon
+            outlines.forEach { outline ->
+                val rendered = outline.captureToImage().asAndroidBitmap()
+                assertTrue("Stock outline should use the theme color", (0 until rendered.width).any { x ->
                     (0 until rendered.height).any { y -> rendered.getPixel(x, y) == 0xFF9BA78B.toInt() }
                 })
             }
-            val missing = compose.onNodeWithTag("sample-missing-icon").captureToImage().asAndroidBitmap()
-            val background = missing.getPixel(0, 0)
-            assertTrue("The existing box should be visible", missing.getPixel(missing.width / 2, missing.height / 2) != background)
         } finally {
             photo.delete()
         }
@@ -171,5 +170,24 @@ class PhosphorItemIconTest {
         } }
         val brushes = compose.onAllNodesWithTag("item-icon-toothbrush", useUnmergedTree = true).assertCountEquals(2)
         for (index in 0..1) brushes[index].assertIsDisplayed()
+    }
+
+    @Test fun supplementalOutlinesCoverItemsMissingFromPhosphor() {
+        compose.setContent {
+            TeamAppTheme(darkTheme = true) {
+                Row {
+                    listOf("苹果", "红苹果", "Green Apples", "香蕉", "纯牛奶", "保温瓶", "抽纸", "卫生纸", "Apple logo").forEach { name ->
+                        RingItemIllustration(StockItem(name = name, quantity = 1.0, unit = "件"), Modifier.size(32.dp))
+                    }
+                }
+            }
+        }
+        val apples = compose.onAllNodesWithTag("item-icon-apple", useUnmergedTree = true).assertCountEquals(3)
+        for (index in 0..2) apples[index].assertIsDisplayed()
+        listOf("banana", "milk", "bottle", "tissue").forEach { id ->
+            compose.onNodeWithTag("item-icon-$id", useUnmergedTree = true).assertIsDisplayed()
+        }
+        compose.onNodeWithTag("phosphor-item-toilet-paper", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("phosphor-item-apple-logo", useUnmergedTree = true).assertIsDisplayed()
     }
 }

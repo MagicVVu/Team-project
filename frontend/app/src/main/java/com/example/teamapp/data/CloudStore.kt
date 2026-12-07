@@ -345,7 +345,42 @@ class CloudStore(context: Context, private val apiFactory: (String, String) -> C
     }
     suspend fun delete(item: StockItem, operationId: String) = mutate {
         it.request("DELETE", "$root/inventory-items/${item.id}", versionBody(item, operationId))
+        applyInventoryDeletion(item.id)
     }
+
+    private fun applyInventoryDeletion(itemId: String) {
+        // The DELETE has committed. Keep the list and cached catalogue correct even if the refresh fails.
+        items = items.filterNot { it.id == itemId }
+        products = products.mapNotNull { product ->
+            val remaining = product.batches.filterNot { it.id == itemId }
+            when {
+                remaining.size == product.batches.size -> product
+                remaining.isEmpty() -> null
+                else -> product.copy(batches = remaining)
+            }
+        }
+
+        val key = cacheKey(requireNotNull(account))
+        val saved = cache.getString(key, null) ?: return
+        val updated = runCatching {
+            val snapshot = JSONObject(saved)
+            val stock = snapshot.getJSONArray("inventory").objects().filterNot { it.getString("id") == itemId }
+            snapshot.put("inventory", JSONArray(stock))
+            snapshot.optJSONArray("products")?.objects()?.mapNotNull { product ->
+                val batches = product.getJSONArray("inventory_items").objects()
+                val remaining = batches.filterNot { it.getString("id") == itemId }
+                when {
+                    remaining.size == batches.size -> product
+                    remaining.isEmpty() -> null
+                    else -> product.put("inventory_items", JSONArray(remaining))
+                        .put("count", remaining.count { it.optString("status", "ACTIVE") == "ACTIVE" })
+                }
+            }?.let { snapshot.put("products", JSONArray(it)) }
+            cache.edit().putString(key, snapshot.toString()).commit()
+        }.getOrDefault(false)
+        if (!updated) cache.edit().remove(key).apply()
+    }
+
     suspend fun plan(item: StockItem, quantity: Double, requestId: String) = mutate { api ->
         require(item.name.length <= 80 && InventoryContract.amount(BigDecimal.valueOf(quantity).toPlainString(), 3, true) != null && InventoryContract.unit(item.unit) != null) { "采购名称最多 80 字、数量最多三位小数，请核对单位" }
         val existing = shopping.firstOrNull { !it.purchased && it.sourceId == item.id }

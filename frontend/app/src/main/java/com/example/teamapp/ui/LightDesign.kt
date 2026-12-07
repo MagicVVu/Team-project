@@ -128,7 +128,7 @@ internal fun DesignInventory(store: InventoryStore, open: (StockItem) -> Unit, a
         item(key = "inventory-summary") {
             SharedCard(DesignSoft) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    DesignGlyph("box", Modifier.size(39.dp))
+                    StockPackageIcon(Modifier.size(39.dp))
                     Column(Modifier.padding(start = 14.dp)) {
                         Text(strings.get(R.string.ui_keep_track_of_home), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                         Text(strings.get(R.string.ui_items___quantities__dates_and_locations, store.items.size), fontSize = 11.sp, color = DesignMuted, modifier = Modifier.padding(top = 5.dp))
@@ -205,7 +205,7 @@ private fun InventoryRing(items: List<StockItem>, days: Int, open: (StockItem) -
                     .background(selectionColor).motionClickable { selected = item.id }, horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                StockIllustration(item, Modifier.size(24.dp))
+                StockItemImage(item, Modifier.size(24.dp))
                 Text(item.name, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${item.quantity.display()} ${item.unit}", fontSize = 9.sp, lineHeight = 12.sp, color = DesignOlive)
             }
@@ -231,7 +231,7 @@ internal fun StockRow(item: StockItem, days: Int, action: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Card(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).semantics { role = Role.Button }.motionClickable(onClick = action), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, colors.outlineVariant), colors = CardDefaults.cardColors(containerColor = colors.surface)) {
         Row(Modifier.fillMaxWidth().background(colors.primaryContainer).padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(46.dp).background(colors.surface, RoundedCornerShape(11.dp)).border(1.dp, colors.outlineVariant, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) { StockIllustration(item, Modifier.size(34.dp)) }
+            Box(Modifier.size(46.dp).background(colors.surface, RoundedCornerShape(11.dp)).border(1.dp, colors.outlineVariant, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) { StockItemImage(item, Modifier.size(34.dp)) }
             Column(Modifier.weight(1f)) {
                 Text(item.name, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
                 Text(item.location, fontSize = 11.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 3.dp))
@@ -272,7 +272,7 @@ internal fun GuestShoppingPage(store: InventoryStore, action: (String, String) -
         items(planned, key = { "purchase-${it.first.itemId}" }) { (task, item) ->
             ShoppingPaperRow(Modifier.animateItem()) {
                 CompactPurchaseRow(item, task.quantity,
-                    illustration = { StockIllustration(item, Modifier.size(24.dp)) },
+                    illustration = { StockItemImage(item, Modifier.size(24.dp)) },
                     adjust = { action(item.id, "调整采购数量") },
                     remove = { store.removePlan(item.id); notify(strings.get(R.string.ui_removed_from_shopping_list)) },
                     purchase = { action(item.id, "购买入库") })
@@ -413,19 +413,6 @@ private fun DesignFact(label: String, value: String, color: Color = MaterialThem
 }
 
 @Composable
-private fun StockIllustration(item: StockItem, modifier: Modifier) {
-    StockItemImage(item, modifier) { artwork ->
-        val kind = when {
-            item.name.contains("奶") -> "milk"
-            item.name.contains("面包") -> "bread"
-            item.name.contains("苹果") -> "apple"
-            else -> "box"
-        }
-        DesignGlyph(kind, artwork)
-    }
-}
-
-@Composable
 internal fun DesignGlyph(kind: String, modifier: Modifier = Modifier.size(24.dp), color: Color = DesignOlive) {
     Canvas(modifier) {
         withTransform({ scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) }) {
@@ -559,25 +546,6 @@ internal fun DesignGlyph(kind: String, modifier: Modifier = Modifier.size(24.dp)
                 }
                 "plus" -> { line(12f, 4f, 12f, 20f); line(4f, 12f, 20f, 12f) }
                 "search" -> { drawCircle(color, 7f, Offset(10f, 10f), style = stroke); line(15f, 15f, 22f, 22f) }
-                "milk" -> {
-                    val path = Path().apply { moveTo(6f, 3f); lineTo(15f, 3f); lineTo(19f, 8f); lineTo(19f, 22f); lineTo(5f, 22f); lineTo(5f, 8f); close() }
-                    drawPath(path, Color(0xFFFFFEED)); drawPath(path, color, style = stroke)
-                    drawRect(Color(0xFFAFCFD0), Offset(6f, 11f), Size(12f, 7f)); line(5f, 8f, 19f, 8f); line(15f, 3f, 15f, 8f)
-                    val drop = Path().apply { moveTo(12f, 12f); cubicTo(7f, 17f, 17f, 18f, 12f, 12f); close() }
-                    drawPath(drop, color, style = Stroke(1f))
-                }
-                "bread" -> {
-                    val path = Path().apply { moveTo(5f, 10f); cubicTo(0f, 4f, 7f, 1f, 9f, 4f); cubicTo(12f, 0f, 18f, 2f, 19f, 5f); cubicTo(24f, 6f, 23f, 10f, 19f, 11f); lineTo(18f, 22f); lineTo(6f, 22f); close() }
-                    drawPath(path, Color(0xFFE5C889)); drawPath(path, color, style = stroke); line(10f, 10f, 11f, 19f); line(15f, 10f, 14f, 19f)
-                }
-                "apple" -> {
-                    val path = Path().apply { moveTo(12f, 7f); cubicTo(3f, 0f, 0f, 16f, 8f, 22f); cubicTo(11f, 24f, 13f, 20f, 16f, 22f); cubicTo(24f, 16f, 22f, 0f, 12f, 7f); close() }
-                    drawPath(path, Color(0xFFD99A88)); drawPath(path, color, style = stroke); line(12f, 7f, 13f, 2f)
-                }
-                else -> {
-                    val path = Path().apply { moveTo(3f, 7f); lineTo(12f, 3f); lineTo(21f, 7f); lineTo(21f, 18f); lineTo(12f, 22f); lineTo(3f, 18f); close() }
-                    drawPath(path, Color(0xFFE3D6A9)); drawPath(path, color, style = stroke); line(3f, 7f, 12f, 12f); line(12f, 12f, 21f, 7f); line(12f, 12f, 12f, 22f)
-                }
             }
         }
     }

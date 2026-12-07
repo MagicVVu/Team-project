@@ -18,6 +18,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -26,10 +27,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.theme.appearanceFade
@@ -122,6 +125,8 @@ internal fun Editor(
 ) {
     val strings = rememberUiStrings()
     val scope = rememberCoroutineScope()
+    val editing = initial != null
+    val showIntakeGuidance = showGuidance && !editing
     var submitting by remember { mutableStateOf(false) }
     val saveInteractions = remember { MutableInteractionSource() }
     val canSave = !submitting && !store.cloud.busy && !store.cloud.expired
@@ -155,27 +160,32 @@ internal fun Editor(
         }
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (showGuidance) {
-            Text(if (initial == null) strings.get(R.string.ui_review_item) else strings.get(R.string.ui_edit_item), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (showIntakeGuidance) {
+            Text(strings.get(R.string.ui_review_item), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
         if (sourceText.isNotBlank()) Text(strings.get(R.string.ui_original_transcript, sourceText), style = MaterialTheme.typography.bodySmall)
         Photo(initial?.image ?: image)
-        if (showGuidance) {
+        if (showIntakeGuidance) {
             if (store.cloud.signedIn) Text(strings.get(R.string.ui_save_to_the_current_household__items), style = MaterialTheme.typography.bodySmall)
             else ModeNotice(strings.get(R.string.ui___required__inventory_changes_only_after))
         }
         Field(strings.get(R.string.ui_item_name), name, { name = it }, errors["name"], enabled = !submitting)
         if (initial?.individualRecord != true) {
-            Field(if (store.cloud.signedIn) strings.tr("入库件数（最多10000件）", "Items to add (up to 10,000)") else strings.get(R.string.ui_quantity), quantity, { quantity = it }, errors["quantity"], numeric = true, enabled = !submitting)
+            Field(if (store.cloud.signedIn && !editing) strings.tr("入库件数（最多10000件）", "Items to add (up to 10,000)") else strings.get(R.string.ui_quantity), quantity, { quantity = it }, errors["quantity"], numeric = true, enabled = !submitting)
         }
-        Field(strings.get(R.string.ui_optional_specification), specification, { specification = it }, errors["specification"], enabled = !submitting)
-        if (showGuidance && store.cloud.signedIn) Text(strings.tr("每件物品单独保存；重量或容量作为一份的规格。", "Each object has its own record. Weight or volume describes one portion."), style = MaterialTheme.typography.bodySmall)
+        Field(if (editing) strings.tr("规格", "Specification") else strings.get(R.string.ui_optional_specification),
+            specification, { specification = it }, errors["specification"], enabled = !submitting)
+        if (showIntakeGuidance && store.cloud.signedIn) Text(strings.tr("每件物品单独保存；重量或容量作为一份的规格。", "Each object has its own record. Weight or volume describes one portion."), style = MaterialTheme.typography.bodySmall)
         Text(strings.get(R.string.ui_category), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("食品", "日用品", "药品", "其他").forEach { c -> FilterChip(selected = category == c, onClick = { category = c }, enabled = !submitting, label = { Text(if (c == "药品") strings.tr("药品", "Medicine") else strings.label(c)) }) } }
-        StorageLocationChoice(store, location, enabled = !submitting) { location = it }
+        StorageLocationChoice(store, location, enabled = !submitting, showButtons = editing) { location = it }
         MotionErrorText(errors["location"])
-        Field(strings.get(R.string.ui_minimum_stock__optional__default_0), minimum, { minimum = it }, errors["minimum"], numeric = true, enabled = !submitting)
-        Field(strings.get(R.string.ui_expiry_date__optional__yyyy_mm_dd), expiry, { expiry = it }, errors["expiry"], enabled = !submitting)
+        Field(strings.get(if (editing) R.string.ui_minimum_stock else R.string.ui_minimum_stock__optional__default_0),
+            minimum, { minimum = it }, errors["minimum"], numeric = true, enabled = !submitting)
+        ExpiryDateField(expiry, {
+            expiry = it
+            errors = errors - "expiry"
+        }, modifier = Modifier.testTag("inventory-editor-expiry"), enabled = !submitting, error = errors["expiry"])
         MotionErrorText(generalError)
         Button(onClick = {
             val q = if (initial?.individualRecord == true) initial.quantity else if (initial == null) positiveNumber(quantity) else nonNegativeNumber(quantity)
@@ -191,7 +201,7 @@ internal fun Editor(
                 if (expiry.isNotBlank() && runCatching { LocalDate.parse(expiry) }.isFailure) put("expiry", "请填写有效日期，如 2026-10-20")
             }
             if (errors.isEmpty()) {
-                val item = StockItem(itemId, name.trim(), q!!, InventoryContract.unit(unit)!!, category, location.trim(), m!!, expiry, initial?.image ?: image,
+                val item = StockItem(itemId, name.trim(), q!!, unit, category, location.trim(), m!!, expiry, initial?.image ?: image,
                     purchasedAt = initial?.purchasedAt ?: LocalDate.now().toString(), version = initial?.version ?: 1,
                     openedAt = initial?.openedAt.orEmpty(), lifecycleStatus = initial?.lifecycleStatus ?: "ACTIVE", quantityExact = if (initial?.individualRecord == true) "" else quantity.trim(),
                     specification = specification.trim(), individualRecord = initial?.individualRecord ?: false)
@@ -225,10 +235,12 @@ internal fun Editor(
 }
 
 @Composable
-internal fun Field(label: String, value: String, change: (String) -> Unit, error: String? = null, numeric: Boolean = false, enabled: Boolean = true) {
+internal fun Field(label: String, value: String, change: (String) -> Unit, error: String? = null,
+    numeric: Boolean = false, enabled: Boolean = true, placeholder: String? = null) {
     OutlinedTextField(value, change, label = { Text(label) }, singleLine = true,
         modifier = Modifier.fillMaxWidth().animateContentSize(tween(AppMotion.Duration, easing = AppMotion.easing)),
         isError = error != null, enabled = enabled, supportingText = { MotionErrorText(error) },
+        placeholder = placeholder?.let { hint -> @Composable { Text(hint) } },
         keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text))
 }
 
@@ -254,7 +266,8 @@ internal fun Choice(label: String, options: List<String>, selected: String, tran
 }
 
 @Composable
-internal fun StorageLocationChoice(store: InventoryStore, selected: String, enabled: Boolean = true, change: (String) -> Unit) {
+internal fun StorageLocationChoice(store: InventoryStore, selected: String, enabled: Boolean = true,
+    showButtons: Boolean = false, change: (String) -> Unit) {
     val strings = rememberUiStrings()
     val inventory = store.items
     val options = remember(store.locations, inventory) {
@@ -262,8 +275,43 @@ internal fun StorageLocationChoice(store: InventoryStore, selected: String, enab
     }
     var entering by rememberSaveable { mutableStateOf(false) }
     val custom = strings.tr("自定义位置", "Custom location")
-    Choice(strings.get(R.string.ui_location), options, selected, enabled = enabled,
-        extraOption = custom to { entering = true }, change = change)
+    val label = strings.get(R.string.ui_location)
+    if (showButtons) {
+        val current = selected.trim()
+        val choices = if (current.isNotEmpty() && current !in options) options + current else options
+        val colors = MaterialTheme.colorScheme
+        val chipColors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = colors.primary, selectedLabelColor = colors.onPrimary)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+            BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+                val gap = 8.dp
+                val minimumWidth = 90.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val columns = ((maxWidth + gap) / (minimumWidth + gap)).toInt().coerceIn(1, 3)
+                Column {
+                    (choices + null).chunked(columns).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            row.forEach { location ->
+                                if (location == null) {
+                                    AssistChip(onClick = { entering = true }, enabled = enabled,
+                                        label = { Text(custom, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+                                        modifier = Modifier.weight(1f).testTag("storage-location-custom-action"))
+                                } else {
+                                    FilterChip(selected = location == current, onClick = { change(location) },
+                                        enabled = enabled, colors = chipColors, modifier = Modifier.weight(1f),
+                                        label = { Text(location, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) })
+                                }
+                            }
+                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        Choice(label, options, selected, enabled = enabled,
+            extraOption = custom to { entering = true }, change = change)
+    }
     if (entering) {
         var text by rememberSaveable { mutableStateOf(selected.takeUnless { it in options }.orEmpty()) }
         val location = text.trim()

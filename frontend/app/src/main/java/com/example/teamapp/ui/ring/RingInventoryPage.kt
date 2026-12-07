@@ -50,6 +50,8 @@ import com.example.teamapp.ui.AssistantMascotWidth
 import com.example.teamapp.ui.Detail
 import com.example.teamapp.ui.i18n.rememberUiStrings
 import com.example.teamapp.ui.motionInput
+import com.example.teamapp.ui.tr
+import kotlinx.coroutines.CancellationException
 import com.example.teamapp.ui.theme.LocalLightDesign
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
@@ -84,6 +86,8 @@ internal fun RingInventoryPage(
     var hostBounds by remember { mutableStateOf(Rect.Zero) }
     var pendingAction by remember { mutableStateOf<String?>(null) }
     var actionBatch by remember { mutableStateOf<StockItem?>(null) }
+    var consumingItemId by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     val products = if (store.cloud.signedIn) store.cloud.products else localInventoryProducts(store.items)
     val ringItems = products.filter { it.count > 0 }.map { it.ringItem(strings.english) }
     val product = products.firstOrNull { "product:${it.id}" == detailId }
@@ -113,6 +117,33 @@ internal fun RingInventoryPage(
         sectorOrigin = origin
         detailId = selected.id
         phase = InventoryDetailPhase.Expanding
+    }
+
+    fun consume(batch: StockItem, operationId: String) {
+        if (consumingItemId != null || store.cloud.expired) return
+        val openedDetail = detailId
+        val remainingGuestItem = if (store.cloud.signedIn) null
+            else product?.activeItems?.firstOrNull { it.id != batch.id }
+        consumingItemId = batch.id
+        scope.launch {
+            try {
+                store.deleteItemSynced(batch, operationId)
+                if (remainingGuestItem != null && detailId == openedDetail) {
+                    // Guest groups use their first item's ID, so deleting that item can change the group ID.
+                    val remainingGroup = localInventoryProducts(store.items).firstOrNull { group ->
+                        group.batches.any { it.id == remainingGuestItem.id }
+                    }
+                    if (remainingGroup != null) detailId = "product:${remainingGroup.id}"
+                }
+                notify(strings.tr("已消耗 ${batch.name}", "Used ${batch.name}"))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                notify(failure.message ?: strings.get(R.string.ui_could_not_delete))
+            } finally {
+                consumingItemId = null
+            }
+        }
     }
 
     // Cancellation on tab changes, family changes/deletion and composition disposal is automatic.
@@ -273,7 +304,8 @@ internal fun RingInventoryPage(
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().motionInput(phase == InventoryDetailPhase.Expanded)) {
                         if (product != null) ProductInventoryDetail(product, cloudMode = store.cloud.signedIn,
-                            knowledgeAvailable = store.cloud.v15.flags.advice) { batch, action ->
+                            knowledgeAvailable = store.cloud.v15.flags.advice, consumingItemId = consumingItemId,
+                            consumeEnabled = !store.cloud.expired, consume = ::consume) { batch, action ->
                             actionBatch = batch
                             close(action)
                         } else Detail(store, item, { close(it) }, notify, { close() },

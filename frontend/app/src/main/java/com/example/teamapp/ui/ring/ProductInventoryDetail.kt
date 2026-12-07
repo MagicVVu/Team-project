@@ -5,17 +5,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.teamapp.R
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.tr
 import com.example.teamapp.ui.i18n.rememberUiStrings
+import java.util.UUID
 
 /** Every row has a durable server identity and represents one physical object. */
 @Composable
 internal fun ProductInventoryDetail(product: CloudProduct, cloudMode: Boolean = true, knowledgeAvailable: Boolean = false,
+    consumingItemId: String?, consumeEnabled: Boolean,
+    consume: (StockItem, String) -> Unit,
     action: (StockItem, String) -> Unit) {
     val s = rememberUiStrings()
     val summary = product.ringItem(s.english)
@@ -58,9 +63,14 @@ internal fun ProductInventoryDetail(product: CloudProduct, cloudMode: Boolean = 
                         if (batch.openedAt.isBlank()) { if (s.english) "Unopened" else "未开封" }
                         else { if (s.english) "Opened" else "已开封" })
                     if (batch.activeBatch) {
+                        val operationId = rememberSaveable(batch.id, batch.version) { UUID.randomUUID().toString() }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { action(batch, "编辑物品") }) { Text(if (s.english) "Edit" else "编辑") }
-                            TextButton(onClick = { action(batch, "消耗库存") }, modifier = Modifier.testTag("consume-item-${batch.id}")) { Text(if (s.english) "Use this item" else "消耗这件") }
+                            TextButton(onClick = { consume(batch, operationId) },
+                                enabled = consumeEnabled && consumingItemId == null,
+                                modifier = Modifier.testTag("consume-item-${batch.id}")) {
+                                Text(if (consumingItemId == batch.id) s.get(R.string.ui_saving) else s.get(R.string.ui_preview_consume))
+                            }
                             if (cloudMode) TextButton(onClick = { action(batch, "批次操作") }) { Text(if (s.english) "More" else "更多") }
                         }
                     }

@@ -205,6 +205,9 @@
     <string name="ui_location_3">Location</string>
     <string name="ui_minimum_stock">Minimum stock</string>
     <string name="ui_expiry_date">Expiry date</string>
+    <string name="ui_date_wheel_year">Year</string>
+    <string name="ui_date_wheel_month">Month</string>
+    <string name="ui_date_wheel_day">Day</string>
     <string name="ui_not_set">Not set</string>
     <string name="ui_edit">Edit</string>
     <string name="ui_add_stock">Add stock</string>

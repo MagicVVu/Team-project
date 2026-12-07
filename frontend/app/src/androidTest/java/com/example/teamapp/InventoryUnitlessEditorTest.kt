@@ -52,6 +52,62 @@ class InventoryUnitlessEditorTest {
         Assert.assertEquals(item.id, store.items.single().id)
         Assert.assertEquals("2026-10-01", store.items.single().purchasedAt)
     }
+
+    @Test fun inlineExpiryWheelSnapsToValidDatesAndSavesWithTheForm() {
+        val store = InventoryStore(context)
+        store.saveItem(StockItem(name = "牛奶", quantity = 1.0, unit = "瓶", location = "冰箱", expiry = "2028-01-31"))
+        show(store, initial = store.items.single())
+        val field = compose.onNodeWithTag("inventory-editor-expiry")
+
+        field.performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("expiry-wheel-day-31").assertIsSelected()
+        compose.onNodeWithTag("expiry-wheel-month").performTouchInput {
+            swipeUp(startY = height * .55f, endY = height * .21f, durationMillis = 600)
+        }
+        compose.onNodeWithTag("expiry-wheel-month-2").assertIsSelected()
+        compose.onNodeWithTag("expiry-wheel-day-29").assertIsSelected()
+        compose.runOnIdle { Assert.assertEquals("2028-01-31", store.items.single().expiry) }
+        val save = compose.onNodeWithTag("inventory-editor-confirm")
+        save.performScrollTo().performClick()
+        compose.waitUntil(5_000) { store.items.single().expiry == "2028-02-29" }
+
+        compose.onNodeWithTag("expiry-wheel-clear").performScrollTo().performClick()
+        compose.onNodeWithText("未设置").assertIsDisplayed()
+        save.performScrollTo().performClick()
+        compose.waitUntil(5_000) { store.items.single().expiry.isEmpty() }
+    }
+
+    @Test fun editingShowsStorageLocationButtonsAndSavesACustomSelection() {
+        val store = InventoryStore(context)
+        store.saveItem(StockItem(name = "牙刷", quantity = 1.0, unit = "支", location = "  旧书房  "))
+        val initial = store.items.single()
+        show(store, initial = initial)
+
+        listOf("物品名称 *", "规格", "类别", "存放位置 *", "最低库存", "有效期").forEach { label ->
+            compose.onNodeWithText(label).assertExists()
+        }
+        compose.onNodeWithText("编辑物品信息").assertDoesNotExist()
+        compose.onNodeWithText("未确认前不会更改库存", substring = true).assertDoesNotExist()
+
+        fun location(name: String) = compose.onNode(hasText(name) and hasClickAction())
+        location("旧书房").performScrollTo().assertIsSelected()
+        location("阳台").performScrollTo().assertIsNotSelected().performClick().assertIsSelected()
+        location("旧书房").assertIsNotSelected()
+        location("自定义位置").performScrollTo().performClick()
+        compose.onNodeWithText("使用此位置").assertIsNotEnabled()
+        compose.onNodeWithTag("custom-storage-location").performTextInput("  浴室置物架  ")
+        compose.onNodeWithText("使用此位置").performClick()
+        location("浴室置物架").performScrollTo().assertIsSelected()
+        location("阳台").assertIsNotSelected()
+
+        compose.onNodeWithTag("inventory-editor-confirm").performScrollTo().performClick()
+        compose.waitUntil(5_000) { store.items.single().location == "浴室置物架" }
+        val saved = InventoryStore(context).items.single()
+        Assert.assertEquals(initial.id, saved.id)
+        Assert.assertEquals("支", saved.unit)
+        Assert.assertEquals("浴室置物架", saved.location)
+    }
+
     @Test fun measuredVoiceInputBecomesOneObjectWithSpecification() {
         val store = InventoryStore(context)
         show(store, draft = VoiceDraft("肉", "500", "克", "冰箱"))

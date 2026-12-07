@@ -10,13 +10,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.teamapp.R
 import com.example.teamapp.data.*
+import com.example.teamapp.ui.ExpiryDateField
 import com.example.teamapp.ui.StorageLocationChoice
 import com.example.teamapp.ui.i18n.rememberUiStrings
+import java.time.LocalDate
+import java.time.YearMonth
 
 /** Edits the selected preview record only. No parent item save or location persistence. */
 @Composable
@@ -28,7 +32,7 @@ internal fun InventoryRecordEditor(store: InventoryStore, item: StockItem, recor
     var location by rememberSaveable(scope, item.id, record.id) { mutableStateOf(record.location) }
     var expiry by rememberSaveable(scope, item.id, record.id) { mutableStateOf(record.expiryDate) }
     var opened by rememberSaveable(scope, item.id, record.id) { mutableStateOf(record.openedAt) }
-    var dateField by remember { mutableStateOf<String?>(null) }
+    var pickingOpened by rememberSaveable(scope, item.id, record.id) { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -41,11 +45,12 @@ internal fun InventoryRecordEditor(store: InventoryStore, item: StockItem, recor
                         Box(Modifier.testTag("inventory-preview-record-location")) {
                             StorageLocationChoice(store, location) { location = it }
                         }
-                        OutlinedButton(onClick = { focus.clearFocus(); dateField = "expiry" }, modifier = Modifier.fillMaxWidth().testTag("inventory-preview-record-expiry")) {
-                            Text(s.get(R.string.ui_preview_expiry, expiry ?: s.get(R.string.ui_not_set)))
-                        }
-                        TextButton(onClick = { expiry = null }, modifier = Modifier.testTag("inventory-preview-record-clear-expiry")) { Text(s.get(R.string.ui_preview_no_expiry)) }
-                        OutlinedButton(onClick = { focus.clearFocus(); dateField = "opened" }, modifier = Modifier.fillMaxWidth().testTag("inventory-preview-record-opened")) {
+                        ExpiryDateField(
+                            value = expiry.orEmpty(),
+                            onValueChange = { expiry = it.takeIf(String::isNotBlank) },
+                            modifier = Modifier.testTag("inventory-preview-record-expiry"),
+                        )
+                        OutlinedButton(onClick = { focus.clearFocus(); pickingOpened = true }, modifier = Modifier.fillMaxWidth().testTag("inventory-preview-record-opened")) {
                             Text(s.get(R.string.ui_preview_opened, opened ?: s.get(R.string.ui_preview_not_recorded)))
                         }
                         TextButton(onClick = { opened = null }, modifier = Modifier.testTag("inventory-preview-record-clear-opened")) { Text(s.get(R.string.ui_preview_clear_opened)) }
@@ -62,11 +67,59 @@ internal fun InventoryRecordEditor(store: InventoryStore, item: StockItem, recor
             }
         }
     }
-    dateField?.let { field ->
-        InventoryExpiryDateDialog(if (field == "expiry") expiry else opened, dismiss = { dateField = null },
-            fieldLabel = s.get(if (field == "expiry") R.string.ui_preview_expiry_label else R.string.ui_preview_opened_label)) {
-            if (field == "expiry") expiry = it.toString() else opened = it.toString()
-            dateField = null
+    if (pickingOpened) {
+        InventoryOpenedDateDialog(opened, dismiss = { pickingOpened = false }) {
+            opened = it.toString()
+            pickingOpened = false
         }
     }
+}
+
+@Composable
+private fun InventoryOpenedDateDialog(current: String?, dismiss: () -> Unit, selected: (LocalDate) -> Unit) {
+    val s = rememberUiStrings()
+    val initial = remember(current) { current?.let { runCatching { LocalDate.parse(it) }.getOrNull() } }
+    var month by remember { mutableStateOf(YearMonth.from(initial ?: LocalDate.now())) }
+    var selection by remember { mutableStateOf(initial) }
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(onDismissRequest = dismiss,
+        title = { Text(s.get(R.string.ui_preview_opened_label)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { month = month.minusMonths(1) }, modifier = Modifier.testTag("inventory-opened-previous")) { Text(s.get(R.string.ui_preview_previous_month)) }
+                    Text(month.toString(), modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                    TextButton(onClick = { month = month.plusMonths(1) }, modifier = Modifier.testTag("inventory-opened-next")) { Text(s.get(R.string.ui_preview_next_month)) }
+                }
+                Row(Modifier.fillMaxWidth()) {
+                    s.get(R.string.ui_preview_weekdays).split(",").forEach { label ->
+                        Text(label, modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                val leading = month.atDay(1).dayOfWeek.value % 7
+                repeat((leading + month.lengthOfMonth() + 6) / 7) { week ->
+                    Row(Modifier.fillMaxWidth()) {
+                        repeat(7) { weekday ->
+                            val day = week * 7 + weekday - leading + 1
+                            if (day !in 1..month.lengthOfMonth()) Spacer(Modifier.weight(1f).height(40.dp))
+                            else {
+                                val date = month.atDay(day)
+                                OutlinedButton(onClick = { selection = date }, modifier = Modifier.weight(1f).height(40.dp)
+                                    .testTag("inventory-opened-$date"), contentPadding = PaddingValues(0.dp),
+                                    shape = androidx.compose.foundation.shape.CircleShape,
+                                    border = if (selection == date) androidx.compose.foundation.BorderStroke(1.dp, colors.primary) else null,
+                                    colors = ButtonDefaults.outlinedButtonColors(containerColor = if (selection == date) colors.primaryContainer else colors.surface)) {
+                                    Text(day.toString(), style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+                Text(selection?.toString() ?: s.get(R.string.ui_not_set), style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = { selection?.let(selected) }, enabled = selection != null,
+            modifier = Modifier.testTag("inventory-opened-date-confirm")) { Text(s.get(R.string.ui_preview_choose_date)) } },
+        dismissButton = { TextButton(onClick = dismiss) { Text(s.get(R.string.ui_cancel)) } })
 }

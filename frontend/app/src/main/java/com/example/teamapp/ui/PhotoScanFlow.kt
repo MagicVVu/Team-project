@@ -78,10 +78,8 @@ internal fun PhotoScanFlow(
     val result = remember(resultJson) { decodePhotoResult(resultJson) }
     var error by rememberSaveable { mutableStateOf("") }
     var importing by remember { mutableStateOf(false) }
-    var dateDialog by rememberSaveable { mutableStateOf(false) }
-    var dateHint by rememberSaveable { mutableStateOf("") }
-    var dateUpdate by rememberSaveable { mutableStateOf("") }
-    var dateVersion by rememberSaveable { mutableIntStateOf(0) }
+    var dateUpdate by rememberSaveable { mutableStateOf<String?>(null) }
+    val expiry = dateUpdate ?: result?.draft?.expiry.orEmpty()
     val flashControl = remember { mutableStateOf<(() -> Unit)?>(null) }
     val flashOn = remember { mutableStateOf(false) }
     val reviewState = rememberSaveableStateHolder()
@@ -102,6 +100,16 @@ internal fun PhotoScanFlow(
         error = ""
         requestVersion++
         stage = "PROCESSING"
+    }
+    fun startReview(recognized: PhotoRecognitionResult) {
+        resultJson = encodePhotoResult(recognized)
+        dateUpdate = null
+        reviewState.removeState("review")
+        stage = "REVIEW"
+    }
+    fun finishDateCapture() {
+        dateOnly = false
+        stage = "REVIEW"
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) pickerResult@{ uri ->
         if (stage != "CAMERA") return@pickerResult
@@ -138,14 +146,13 @@ internal fun PhotoScanFlow(
         try {
             val recognized = service.recognize(processingUri, dateOnly)
             if (dateOnly && result != null) {
-                dateHint = recognized.draft.expiry
-                dateDialog = true
+                val date = runCatching { LocalDate.parse(recognized.draft.expiry) }.getOrNull()
+                if (date != null) dateUpdate = date.toString()
+                else error = strings.tr("未识别到有效期，请核对包装后选择日期。", "Expiry date unreadable. Check the package and select the date.")
+                finishDateCapture()
             } else {
-                resultJson = encodePhotoResult(recognized)
-                dateUpdate = ""; dateVersion = 0
-                reviewState.removeState("review")
+                startReview(recognized)
             }
-            stage = "REVIEW"
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) {
             error = strings.tr("这张照片暂时无法识别，照片已保留。", "Couldn't read this photo. Your photo is preserved.")
@@ -178,13 +185,18 @@ internal fun PhotoScanFlow(
                 "CAMERA" -> PhotoCamera(dateOnly, {
                     runCatching { picker.launch(arrayOf("image/*")) }.onFailure { error = strings.tr("无法打开相册，请重试。", "Unable to open photos. Try again.") }
                 }, ::acceptPhoto, {
-                    if (dateOnly && result != null) { stage = "REVIEW"; dateHint = ""; dateDialog = true }
-                    else { resultJson = encodePhotoResult(PhotoRecognitionResult("", "", PhotoDraft(), "", false, false)); reviewState.removeState("review"); stage = "REVIEW" }
+                    if (dateOnly && result != null) finishDateCapture()
+                    else startReview(PhotoRecognitionResult("", "", PhotoDraft(), "", false, false))
                 }, flashControl, flashOn)
                 "PROCESSING" -> PhotoProcessing(processingUri, dateOnly) { back() }
                 "REVIEW" -> if (result != null) reviewState.SaveableStateProvider("review") {
-                    PhotoReviewEditor(store, result, dateUpdate, dateVersion, onDate = {
-                        dateHint = ""; dateDialog = true
+                    PhotoReviewEditor(store, result, expiry, onExpiryChange = {
+                        dateUpdate = it
+                        error = ""
+                    }, onRetakeExpiry = {
+                        error = ""
+                        dateOnly = true
+                        stage = "CAMERA"
                     }, notify = notify, saved = close, onSaving = { saving = it })
                 }
                 "ERROR" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
@@ -194,8 +206,14 @@ internal fun PhotoScanFlow(
                     Text(error, textAlign = TextAlign.Center)
                     Button(onClick = { requestVersion++; stage = "PROCESSING" }) { Text(strings.tr("重新识别", "Try recognition again")) }
                     OutlinedButton(onClick = {
-                        if (dateOnly && result != null) { stage = "REVIEW"; dateHint = ""; dateDialog = true }
-                        else { resultJson = encodePhotoResult(PhotoRecognitionResult(processingUri, processingUri, PhotoDraft(), "", false, false)); stage = "REVIEW" }
+                        if (dateOnly && result != null) {
+                            error = ""
+                            finishDateCapture()
+                        } else {
+                            dateUpdate = expiry
+                            resultJson = encodePhotoResult(PhotoRecognitionResult(processingUri, processingUri, PhotoDraft(), "", false, false))
+                            stage = "REVIEW"
+                        }
                     }) { Text(strings.tr("保留照片，手动填写", "Keep photo and enter details")) }
                     TextButton(onClick = { stage = "CAMERA" }) { Text(strings.tr("重新拍摄", "Retake photo")) }
                 }
@@ -203,9 +221,6 @@ internal fun PhotoScanFlow(
         }
     }
     }
-    if (dateDialog) PhotoDateDialog(dateHint, dismiss = { dateDialog = false }, camera = {
-        dateDialog = false; dateOnly = true; stage = "CAMERA"
-    }, apply = { value -> dateUpdate = value; dateVersion++; dateDialog = false })
 }
 
 @Composable
@@ -254,8 +269,8 @@ internal fun ScanPhoto(uri: String, modifier: Modifier = Modifier, onUnavailable
 }
 
 @Composable
-private fun PhotoReviewEditor(store: InventoryStore, result: PhotoRecognitionResult, dateUpdate: String, dateVersion: Int,
-    onDate: () -> Unit, notify: (String) -> Unit, saved: () -> Unit, onSaving: (Boolean) -> Unit) {
+private fun PhotoReviewEditor(store: InventoryStore, result: PhotoRecognitionResult, expiry: String,
+    onExpiryChange: (String) -> Unit, onRetakeExpiry: () -> Unit, notify: (String) -> Unit, saved: () -> Unit, onSaving: (Boolean) -> Unit) {
     val strings = rememberUiStrings()
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -268,7 +283,6 @@ private fun PhotoReviewEditor(store: InventoryStore, result: PhotoRecognitionRes
     val unit = "件"
     var category by rememberSaveable { mutableStateOf(initial.category) }
     var location by rememberSaveable { mutableStateOf(store.locations.firstOrNull().orEmpty()) }
-    var expiry by rememberSaveable { mutableStateOf(initial.expiry) }
     var supplement by rememberSaveable { mutableStateOf("") }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var minimum by rememberSaveable { mutableStateOf("0") }
@@ -278,7 +292,6 @@ private fun PhotoReviewEditor(store: InventoryStore, result: PhotoRecognitionRes
     var duplicate by remember { mutableStateOf<StockItem?>(null) }
     var pending by remember { mutableStateOf<StockItem?>(null) }
     var groupingInput by remember { mutableStateOf<ProductGroupingInput?>(null) }
-    LaunchedEffect(dateVersion) { if (dateVersion > 0) expiry = dateUpdate }
     DisposableEffect(saving) { onSaving(saving); onDispose { onSaving(false) } }
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { response ->
         val text = response.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
@@ -322,10 +335,19 @@ private fun PhotoReviewEditor(store: InventoryStore, result: PhotoRecognitionRes
                     }
                     PhotoReviewChoice(strings.tr("分类", "Category"), listOf("食品", "日用品", "药品", "其他"), category, translateOptions = true, enabled = !saving) { category = it }
                     StorageLocationChoice(store, location, enabled = !saving) { location = it }
-                    TextButton(onClick = onDate, enabled = !saving, modifier = Modifier.fillMaxWidth().testTag("photo-expiry")) {
-                        Text(if(expiry.isBlank()) strings.tr("有效期未填写 · 补拍 / 填写日期 ›", "No expiry date · Photograph / enter date ›") else strings.tr("有效期  ", "Expiry  ") + expiry + "  ›",
-                            color = if(expiry.isBlank()) scheme.tertiary else scheme.onSurface, fontSize = 13.sp)
-                    }
+                    ExpiryDateField(
+                        value = expiry,
+                        onValueChange = {
+                            error = ""
+                            onExpiryChange(it)
+                        },
+                        modifier = Modifier.testTag("photo-expiry"),
+                        enabled = !saving
+                    )
+                    TextButton(onClick = {
+                        focus.clearFocus()
+                        onRetakeExpiry()
+                    }, enabled = !saving) { Text(strings.tr("补拍日期", "Photograph the date")) }
                 }
             }
             OutlinedTextField(supplement, { supplement = it }, label = { Text(strings.tr("补充一句（可选）", "Add a note (optional)")) },
@@ -418,25 +440,6 @@ private fun PhotoReviewChoice(label: String, options: List<String>, value: Strin
             DropdownMenuItem(text = { Text(if(translateOptions) strings.label(option) else option) }, onClick = { change(option); expanded = false })
         } }
     }
-}
-
-@Composable
-private fun PhotoDateDialog(suggestion: String, dismiss: () -> Unit, camera: () -> Unit, apply: (String) -> Unit) {
-    val strings = rememberUiStrings()
-    var value by rememberSaveable(suggestion) { mutableStateOf(suggestion) }
-    var invalid by remember { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = dismiss, title = { Text(strings.tr("核对有效期", "Review expiry date")) }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(strings.tr(if(suggestion.isBlank()) "未明确读到有效期时，请填写包装标注的到期日期。" else "请确认读到的是有效期，而不是生产日期。",
-                if(suggestion.isBlank()) "Enter the expiry date printed on the package." else "Confirm this is the expiry date, not the production date."), fontSize = 13.sp)
-            OutlinedTextField(value, { value = it; invalid = false }, label = { Text("YYYY-MM-DD") }, singleLine = true, isError = invalid, modifier = Modifier.testTag("photo-date-input"))
-            TextButton(onClick = camera) { Text(strings.tr("补拍日期", "Photograph the date")) }
-        }
-    }, dismissButton = { TextButton(onClick = dismiss) { Text(strings.tr("取消", "Cancel")) } }, confirmButton = {
-        TextButton(onClick = { if(value.isBlank() || runCatching { LocalDate.parse(value) }.isSuccess) apply(value) else invalid = true }) {
-            Text(strings.tr("使用此日期", "Use this date"))
-        }
-    })
 }
 
 private fun encodePhotoResult(result: PhotoRecognitionResult) = JSONObject().apply {

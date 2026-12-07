@@ -21,8 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -117,7 +115,7 @@ private fun DarkStat(number: Int, label: String) {
 internal fun DarkStockRow(item: StockItem, days: Int, action: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).semantics { role = Role.Button }.motionClickable(onClick = action), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, DarkLine), colors = CardDefaults.cardColors(containerColor = DarkCardColor)) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(42.dp).background(DarkSoft, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { DarkStockIcon(item, Modifier.size(30.dp)) }
+            Box(Modifier.size(42.dp).background(DarkSoft, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { StockItemImage(item, Modifier.size(30.dp)) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(item.name, fontSize = 15.sp, lineHeight = 21.sp)
                 Text("${item.quantity.display()} ${item.unit} · ${item.location}", fontSize = 11.sp, lineHeight = 16.sp, color = DarkMuted)
@@ -148,7 +146,7 @@ internal fun DarkDetail(store: InventoryStore, item: StockItem, open: (String) -
         Photo(item.image)
         DarkCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.size(80.dp).background(DarkSoft, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { DarkStockIcon(item, Modifier.size(62.dp)) }
+                Box(Modifier.size(80.dp).background(DarkSoft, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { StockItemImage(item, Modifier.size(62.dp)) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(item.name, fontSize = 22.sp, lineHeight = 29.sp, fontWeight = FontWeight.SemiBold)
                     Text("${item.quantity.display()} ${item.unit}", fontSize = 32.sp, lineHeight = 40.sp)
@@ -206,64 +204,6 @@ internal fun ModeNotice(text: String) {
     Surface(color = colors.surfaceVariant, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Text(text, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
             modifier = Modifier.padding(12.dp))
-    }
-}
-
-@Composable
-private fun DarkStockIcon(item: StockItem, modifier: Modifier) {
-    StockItemImage(item, modifier) { artwork -> DarkFallbackIcon(item, artwork) }
-}
-
-@Composable
-private fun DarkFallbackIcon(item: StockItem, modifier: Modifier) {
-    val kind = when {
-        item.name.contains("奶") || item.name.contains("饮") -> "milk"
-        item.name.contains("面包") -> "bread"
-        item.name.endsWith("瓶") -> "soap"
-        item.name.contains("蛋") -> "egg"
-        item.name.contains("苹果") -> "apple"
-        else -> "box"
-    }
-    Canvas(modifier) {
-        withTransform({ scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) }) {
-            when (kind) {
-                "milk" -> {
-                    val glass = Path().apply { moveTo(3f, 2f); lineTo(21f, 2f); lineTo(18f, 23f); lineTo(6f, 23f); close() }
-                    drawPath(glass, Color(0xFFAFE3F6))
-                    val milk = Path().apply { moveTo(5f, 7f); lineTo(19f, 7f); lineTo(17f, 21f); lineTo(7f, 21f); close() }
-                    drawPath(milk, Color(0xFFDCD8EE))
-                    drawLine(Color.White.copy(alpha = .85f), Offset(18f, 4f), Offset(16f, 17f), 1.7f, StrokeCap.Round)
-                }
-                "bread" -> {
-                    drawRoundRect(Color(0xFFC8894D), Offset(3f, 5f), Size(18f, 17f), CornerRadius(3f))
-                    drawOval(Color(0xFFF7C578), Offset(2f, 1f), Size(20f, 12f))
-                    drawRoundRect(Color(0xFFE4AD68), Offset(3f, 9f), Size(13f, 13f), CornerRadius(2f))
-                    listOf(Offset(6f, 13f), Offset(11f, 16f), Offset(7f, 19f)).forEach { drawCircle(Color(0xFFC58B52), .6f, it) }
-                }
-                "soap" -> {
-                    drawRoundRect(Color(0xFFF1ADCA), Offset(6f, 7f), Size(13f, 16f), CornerRadius(4f))
-                    drawRect(Color(0xFFC87797), Offset(11f, 3f), Size(3f, 5f))
-                    drawRoundRect(Color(0xFFF1ADCA), Offset(8f, 1f), Size(10f, 3f), CornerRadius(1.4f))
-                    val drop = Path().apply { moveTo(12f, 10f); cubicTo(2f, 20f, 22f, 22f, 12f, 10f); close() }
-                    drawPath(drop, Color(0xFFFFE6F0))
-                }
-                "egg" -> {
-                    val egg = Path().apply { moveTo(12f, 1f); cubicTo(3f, 1f, 0f, 23f, 12f, 23f); cubicTo(24f, 23f, 21f, 1f, 12f, 1f); close() }
-                    drawPath(egg, Color(0xFFEAD6B7))
-                }
-                "apple" -> {
-                    drawOval(Color(0xFFD8897A), Offset(2f, 6f), Size(12f, 17f))
-                    drawOval(Color(0xFFD8897A), Offset(10f, 6f), Size(12f, 17f))
-                    drawLine(Color(0xFFAA9A76), Offset(12f, 9f), Offset(12f, 2f), 1.7f)
-                    drawOval(Color(0xFF9BA78B), Offset(12f, 1f), Size(7f, 4f))
-                }
-                else -> {
-                    drawRoundRect(Color(0xFFD2B58A), Offset(3f, 4f), Size(18f, 18f), CornerRadius(2f))
-                    drawRect(Color(0xFFF0D5AA), Offset(10f, 4f), Size(4f, 9f))
-                    drawLine(Color(0xFF9B7F5A), Offset(3f, 9f), Offset(21f, 9f), 1f)
-                }
-            }
-        }
     }
 }
 
