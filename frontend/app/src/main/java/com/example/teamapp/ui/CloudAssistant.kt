@@ -224,7 +224,7 @@ private fun AssistantChatContext(cloud: CloudStore) {
 private fun JSONObject.batchId() = stringOrEmpty("batch_id").ifBlank { stringOrEmpty("id") }
 internal fun actionLabel(action: String) = mapOf("ADD" to "添加库存", "MOVE" to "移动", "CONSUME" to "消耗", "PLAN_ADD" to "添加采购", "OPEN" to "开封", "DISCARD" to "丢弃")[action] ?: action
 private val fieldLabels = mapOf("name" to "物品名称", "quantity" to "数量", "unit" to "单位", "location" to "存放位置（必填）",
-    "to_location" to "目标位置", "purchased_at" to "购入日期（YYYY-MM-DD，可空）", "label_expiry" to "有效日期（YYYY-MM-DD，可空）", "opened_at" to "开封日期")
+    "to_location" to "目标位置", "purchased_at" to "购入日期（YYYY-MM-DD，可空）", "label_expiry" to "有效期", "opened_at" to "开封日期")
 
 @Composable
 internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disabled: Boolean, confirm: () -> Unit,
@@ -301,8 +301,16 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
                     }
                 }
                 entry.allowedFields.filter { it != "batch_id" && it in fieldLabels }.forEach { field ->
-                    OutlinedTextField(if (selectedField == field) answers else "", { selectedField = field; answers = it }, label = { Text(strings.label(fieldLabels[field] ?: field)) },
-                        enabled = !disabled && !entry.clarificationExpired && entry.clarificationBody.isBlank(), modifier = Modifier.fillMaxWidth().testTag("ai-clarify-$field-$id"))
+                    val value = if (selectedField == field) answers else ""
+                    val enabled = !disabled && !entry.clarificationExpired && entry.clarificationBody.isBlank()
+                    val modifier = Modifier.fillMaxWidth().testTag("ai-clarify-$field-$id")
+                    val change: (String) -> Unit = { selectedField = field; answers = it }
+                    if (field == "label_expiry") {
+                        ExpiryDateField(value, change, modifier, enabled = enabled, allowClear = false)
+                    } else {
+                        OutlinedTextField(value, change, label = { Text(strings.label(fieldLabels[field] ?: field)) },
+                            enabled = enabled, modifier = modifier)
+                    }
                 }
                 if (selectedField.isNotBlank()) TextButton(onClick = { assistant.launch { clarify(id, mapOf(selectedField to answers)) } }, enabled = !disabled && !entry.clarificationExpired && answers.isNotBlank()) { Text(strings.get(R.string.ui_continue_clarification)) }
             }
@@ -346,9 +354,16 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
                 }
                 if (entry.state == AssistantStatus.PENDING && !assistant.hasConfirmation(entry)) {
                     entry.editableFields.forEach { field ->
-                        OutlinedTextField(entry.edits[field] ?: command.stringOrEmpty(field).let { if (field == "unit") strings.unit(it, "1") else it },
-                            { value -> assistant.edit(id, field, value) }, label = { Text(if (field == "opened_at" && strings.english) "Opened on (YYYY-MM-DD, today or yesterday)" else strings.label(fieldLabels[field] ?: field)) }, enabled = !disabled,
-                            modifier = Modifier.fillMaxWidth().testTag("ai-edit-$field-$id"))
+                        val value = entry.edits[field] ?: command.stringOrEmpty(field).let { if (field == "unit") strings.unit(it, "1") else it }
+                        val modifier = Modifier.fillMaxWidth().testTag("ai-edit-$field-$id")
+                        val change: (String) -> Unit = { assistant.edit(id, field, it) }
+                        if (field == "label_expiry") {
+                            ExpiryDateField(value, change, modifier, enabled = !disabled)
+                        } else {
+                            OutlinedTextField(value, change, label = {
+                                Text(if (field == "opened_at" && strings.english) "Opened on (YYYY-MM-DD, today or yesterday)" else strings.label(fieldLabels[field] ?: field))
+                            }, enabled = !disabled, modifier = modifier)
+                        }
                     }
                     Row {
                         Button(onClick = confirm, enabled = !disabled && (!inlineConfirm || entry.checkedPreview.isNotBlank()) && JSONObject(assistant.capabilities).optJSONObject("actions")?.optBoolean(entry.action) == true,

@@ -60,7 +60,6 @@ import kotlinx.coroutines.withContext
 
 internal val Red: Color
     @Composable get() = if (LocalLightDesign.current) Color(0xFFB44848) else MaterialTheme.colorScheme.error
-internal fun emoji(item: StockItem) = when { item.name.contains("奶") -> "🥛"; item.name.contains("蛋") -> "🥚"; item.name.contains("苹果") -> "🍎"; item.name.contains("面包") -> "🍞"; item.category == "日用品" -> "🧴"; else -> "🥬" }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

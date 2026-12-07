@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,8 +23,15 @@ import com.example.teamapp.ui.theme.TeamAppTheme
 import org.junit.*
 import org.junit.runner.RunWith
 import java.time.LocalDate
-import java.time.YearMonth
-import java.time.temporal.ChronoUnit
+
+internal fun chooseExpiryOnWheel(compose: ComposeTestRule, date: LocalDate) {
+    val values = listOf("year" to date.year, "month" to date.monthValue, "day" to date.dayOfMonth)
+    for ((column, value) in values) {
+        compose.onNodeWithTag("expiry-wheel-$column").performScrollToIndex(value - 1)
+        compose.onNodeWithTag("expiry-wheel-$column-$value").assertIsSelected()
+    }
+    compose.onNodeWithTag("expiry-wheel-day-${date.dayOfMonth}").performClick()
+}
 
 /** Isolated guest storage only. Receipts must never alter persisted stock or create cards. */
 @RunWith(AndroidJUnit4::class)
@@ -63,14 +71,8 @@ class InventoryPreviewUiTest {
         compose.onNodeWithTag("inventory-receive-quantity").performClick().performTextReplacement(value)
     }
     private fun choose(date: LocalDate) {
-        compose.onNodeWithTag("inventory-receive-pick-date").performScrollTo().performClick()
-        compose.onNodeWithTag("inventory-receive-date-confirm").assertIsNotEnabled()
-        val months = ChronoUnit.MONTHS.between(YearMonth.now(), YearMonth.from(date)).toInt()
-        repeat(kotlin.math.abs(months)) {
-            compose.onNodeWithTag(if (months >= 0) "inventory-expiry-next" else "inventory-expiry-previous").performClick()
-        }
-        compose.onNodeWithTag("inventory-expiry-$date").performScrollTo().performClick()
-        compose.onNodeWithTag("inventory-receive-date-confirm").performClick()
+        compose.onNodeWithTag("inventory-receive-expiry").performScrollTo()
+        chooseExpiryOnWheel(compose, date)
     }
     private fun recordContains(index: Int, text: String) {
         val record = store.inventoryPreviews.preview(store.inventoryPreviewScope, store.items.first { it.id == melon.id }).records[index - 1]
@@ -142,6 +144,7 @@ class InventoryPreviewUiTest {
         top()
         compose.onNodeWithTag("inventory-detail-quantity").assertTextEquals("2 个")
         openReceipt(); enter("1")
+        compose.onNodeWithText("未设置").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("inventory-receive-confirm").performClick()
         recordContains(3, "有效期：未设置")
         recordContains(3, "开封日期：未登记")
@@ -161,8 +164,8 @@ class InventoryPreviewUiTest {
         show()
         openReceipt(); enter("3")
         choose(LocalDate.parse("2026-11-15"))
-        compose.onNodeWithTag("inventory-receive-clear-date").performScrollTo().performClick()
-        compose.onNodeWithTag("inventory-receive-expiry").assertTextEquals("有效期：未设置")
+        compose.onNodeWithTag("expiry-wheel-clear").performScrollTo().performClick()
+        compose.onNodeWithText("未设置").assertExists()
         compose.onNodeWithTag("inventory-receive-confirm").performSemanticsAction(SemanticsActions.OnClick) { click ->
             click(); click()
         }

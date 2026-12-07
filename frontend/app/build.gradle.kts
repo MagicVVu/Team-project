@@ -87,5 +87,7 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // Match the FlowRow ABI packaged by the debug runtime.
+    debugImplementation("androidx.compose.foundation:foundation-layout:1.9.2")
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

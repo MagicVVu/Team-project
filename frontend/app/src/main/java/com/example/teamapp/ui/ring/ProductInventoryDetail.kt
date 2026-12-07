@@ -6,22 +6,33 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.R
 import com.example.teamapp.data.*
-import com.example.teamapp.ui.tr
 import com.example.teamapp.ui.i18n.rememberUiStrings
+import com.example.teamapp.ui.tr
 import java.time.LocalDate
+import java.util.UUID
 
 /** Every row represents one physical object with a stable identity. */
 @Composable
-internal fun ProductInventoryDetail(product: CloudProduct, cloudMode: Boolean = true, knowledgeAvailable: Boolean = false,
-    purchasePlanned: Boolean = false, onPlanPurchase: (() -> Unit)? = null, onOpenItem: ((StockItem) -> Unit)? = null,
-    actionPanelVisible: Boolean = false,
-    action: (StockItem, String) -> Unit) {
+internal fun ProductInventoryDetail(
+    product: CloudProduct,
+    cloudMode: Boolean,
+    knowledgeAvailable: Boolean,
+    consumingItemId: String?,
+    consumeEnabled: Boolean,
+    consume: (StockItem, String) -> Unit,
+    purchasePlanned: Boolean,
+    onPlanPurchase: (() -> Unit)?,
+    onOpenItem: ((StockItem) -> Unit)?,
+    actionPanelVisible: Boolean,
+    action: (StockItem, String) -> Unit
+) {
     val s = rememberUiStrings()
     val summary = product.ringItem(s.english)
     var showEnded by remember(product.id) { mutableStateOf(false) }
@@ -32,7 +43,8 @@ internal fun ProductInventoryDetail(product: CloudProduct, cloudMode: Boolean = 
     val records = if (showEnded) product.batches else activeItems
     val listState = rememberLazyListState()
     val quantity = count.toString()
-    val flip = remember(product.id) { StockQuantityFlip(quantity) }
+    // The open detail can remain visible even when a guest group's first item changes.
+    val flip = remember { StockQuantityFlip(quantity) }
     val unit = if (cloudMode) s.get(if (count == 1) R.string.ui_detail_one_item else R.string.ui_detail_items)
         else s.unit(product.baseUnit, quantity)
     var returningFromAction by remember(product.id) { mutableStateOf(false) }
@@ -98,9 +110,14 @@ internal fun ProductInventoryDetail(product: CloudProduct, cloudMode: Boolean = 
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (batch.activeBatch) {
+                        val operationId = rememberSaveable(batch.id, batch.version) { UUID.randomUUID().toString() }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { action(batch, "编辑物品") }) { Text(if (s.english) "Edit" else "编辑") }
-                            TextButton(onClick = { action(batch, "消耗库存") }, modifier = Modifier.testTag("consume-item-${batch.id}")) { Text(if (s.english) "Use this item" else "消耗这件") }
+                            TextButton(onClick = { consume(batch, operationId) },
+                                enabled = consumeEnabled && consumingItemId == null,
+                                modifier = Modifier.testTag("consume-item-${batch.id}")) {
+                                Text(if (consumingItemId == batch.id) s.get(R.string.ui_saving) else s.get(R.string.ui_preview_consume))
+                            }
                             if (cloudMode) TextButton(onClick = { action(batch, "批次操作") }) { Text(if (s.english) "More" else "更多") }
                             if (onOpenItem != null && batch.openedAt.isBlank()) {
                                 TextButton(onClick = { onOpenItem(batch) }, modifier = Modifier.testTag("open-item-${batch.id}")) {

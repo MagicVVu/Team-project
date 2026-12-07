@@ -133,7 +133,18 @@ class InventoryStore(context: Context, val cloud: CloudStore = CloudStore(contex
         require(!item.individualRecord || next in listOf(0.0, 1.0)) { "每次只可处理这件物品" }
         items = items.map { if (it.id == id) it.copy(quantity = next, lifecycleStatus = if (next == 0.0) "FINISHED" else "ACTIVE", history = (listOf(stamp("${if (delta >= 0) "入库" else "消耗"} ${kotlin.math.abs(delta).display()} ${it.unit} → ${next.display()} ${it.unit}")) + it.history).take(30)) else it }
     }
-    fun deleteItem(id: String) { require(!cloud.signedIn); items = items.filterNot { it.id == id }; purchases = purchases.filterNot { it.itemId == id }; persist() }
+    fun deleteItem(id: String) {
+        require(!cloud.signedIn)
+        val previousItems = items
+        val previousPurchases = purchases
+        items = items.filterNot { it.id == id }
+        purchases = purchases.filterNot { it.itemId == id }
+        persist()
+        if (storageError != null) {
+            items = previousItems
+            purchases = previousPurchases
+        }
+    }
     fun plan(id: String, quantity: Double): Boolean {
         require(!cloud.signedIn)
         require(quantity.isFinite() && quantity > 0 && items.any { it.id == id })
@@ -212,7 +223,11 @@ class InventoryStore(context: Context, val cloud: CloudStore = CloudStore(contex
         if (cloud.signedIn) cloud.adjust(item, delta, operationId) else changeQuantity(item.id, delta)
     }
     suspend fun deleteItemSynced(item: StockItem, operationId: String) {
-        if (cloud.signedIn) cloud.delete(item, operationId) else deleteItem(item.id)
+        if (cloud.signedIn) cloud.delete(item, operationId)
+        else {
+            deleteItem(item.id)
+            check(storageError == null) { storageError.orEmpty() }
+        }
     }
     suspend fun planSynced(item: StockItem, quantity: Double, requestId: String) {
         if (cloud.signedIn) cloud.plan(item, quantity, requestId) else plan(item.id, quantity)

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -30,14 +31,42 @@ import com.example.teamapp.data.loadPhotoBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val englishToothbrush = Regex("""(?:^|[\s_-])tooth[\s_-]*brush(?:es)?$""", RegexOption.IGNORE_CASE)
+private enum class ItemOutline(val id: String, @get:DrawableRes val drawable: Int) {
+    Toothbrush("toothbrush", R.drawable.ic_item_toothbrush),
+    Apple("apple", R.drawable.ic_item_apple),
+    Banana("banana", R.drawable.ic_item_banana),
+    Milk("milk", R.drawable.ic_item_milk),
+    Bottle("bottle", R.drawable.ic_item_bottle),
+    Tissue("tissue", R.drawable.ic_item_tissue);
 
-/** Show a photo when available, otherwise use the matching item illustration. */
+    companion object {
+        private val englishToothbrush = Regex("""(?:^|[\s_-])tooth[\s_-]*brush(?:es)?$""", RegexOption.IGNORE_CASE)
+        private val englishApple = Regex("""\bapples?$""", RegexOption.IGNORE_CASE)
+        private val englishBanana = Regex("""\bbananas?$""", RegexOption.IGNORE_CASE)
+        private val englishDairy = Regex("""\b(?:milk|yogh?urt)$""", RegexOption.IGNORE_CASE)
+        private val englishBottle = Regex("""\bbottles?$""", RegexOption.IGNORE_CASE)
+        private val englishTissue = Regex("""\b(?:tissues?|tissue box(?:es)?)$""", RegexOption.IGNORE_CASE)
+
+        fun find(itemName: String): ItemOutline? {
+            val name = itemName.trim().replace('_', ' ')
+            return when {
+                name.endsWith("牙刷") || englishToothbrush.containsMatchIn(name) -> Toothbrush
+                name.contains("苹果") || name.contains("蘋果") || englishApple.containsMatchIn(name) -> Apple
+                name.contains("香蕉") || englishBanana.containsMatchIn(name) -> Banana
+                name.endsWith("奶") || name.endsWith("奶粉") || englishDairy.containsMatchIn(name) -> Milk
+                name.endsWith("瓶") || englishBottle.containsMatchIn(name) -> Bottle
+                name.endsWith("抽纸") || name.endsWith("纸巾") || name.endsWith("面巾纸") || englishTissue.containsMatchIn(name) -> Tissue
+                else -> null
+            }
+        }
+    }
+}
+
+/** Show the item photo or use a themed outline from the bundled icons. */
 @Composable
 internal fun StockItemImage(
     item: StockItem,
-    modifier: Modifier,
-    fallback: @Composable (Modifier) -> Unit
+    modifier: Modifier
 ) {
     val context = LocalContext.current
     val photo = if (item.image.isBlank()) null else key(context, item.image) {
@@ -53,18 +82,24 @@ internal fun StockItemImage(
         } else {
             val assets = remember(context) { StockItemIconAssets.get(context) }
             val icon = remember(assets, item.name) { assets.catalog.find(item.name) }
-            val toothbrush = remember(item.name) {
-                val name = item.name.trim()
-                name.endsWith("牙刷") || englishToothbrush.containsMatchIn(name)
+            val outline = remember(icon, item.name) {
+                if (icon == null) ItemOutline.find(item.name) else null
             }
-            when {
-                icon != null -> PhosphorItemIcon(icon, assets.typeface, artwork)
-                toothbrush -> Icon(painterResource(R.drawable.ic_item_toothbrush), contentDescription = null,
-                    modifier = artwork.testTag("item-icon-toothbrush"), tint = MaterialTheme.colorScheme.primary)
-                else -> fallback(artwork)
+            if (outline != null) {
+                Icon(painterResource(outline.drawable), contentDescription = null,
+                    modifier = artwork.testTag("item-icon-${outline.id}"), tint = MaterialTheme.colorScheme.primary)
+            } else {
+                PhosphorItemIcon(icon ?: assets.packageIcon, assets.typeface, artwork)
             }
         }
     }
+}
+
+@Composable
+internal fun StockPackageIcon(modifier: Modifier) {
+    val context = LocalContext.current
+    val assets = remember(context) { StockItemIconAssets.get(context) }
+    PhosphorItemIcon(assets.packageIcon, assets.typeface, modifier)
 }
 
 @Composable
@@ -86,6 +121,7 @@ private fun PhosphorItemIcon(icon: ItemIcon, font: Typeface, modifier: Modifier)
 private class StockItemIconAssets(context: Context) {
     val catalog = context.assets.open(ITEM_ICON_CATALOG_ASSET).bufferedReader().use(ItemIconCatalog::read)
     val typeface: Typeface = Typeface.createFromAsset(context.assets, ITEM_ICON_FONT_ASSET)
+    val packageIcon = checkNotNull(catalog.find("package"))
 
     companion object {
         private var loaded: StockItemIconAssets? = null

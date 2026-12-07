@@ -205,6 +205,9 @@
     <string name="ui_location_3">位置</string>
     <string name="ui_minimum_stock">最低库存</string>
     <string name="ui_expiry_date">有效期</string>
+    <string name="ui_date_wheel_year">年</string>
+    <string name="ui_date_wheel_month">月</string>
+    <string name="ui_date_wheel_day">日</string>
     <string name="ui_not_set">未设置</string>
     <string name="ui_edit">编辑</string>
     <string name="ui_add_stock">入库</string>

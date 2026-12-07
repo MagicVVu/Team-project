@@ -83,6 +83,12 @@ internal fun MediaPhotoFlow(store: InventoryStore?, cloud: CloudStore, notify:(S
         capabilityLoaded=true
     }
     DisposableEffect(bound) {onDispose {generation++; activeJob?.cancel()}}
+    fun finishLabelCapture(target: String = labelTarget) {
+        selected = target
+        if (labelTarget == target) labelTarget = ""
+        captureRequested = false
+        stage = "review"
+    }
     fun acceptPhoto(value:String) {if(activeScope!=bound)return;generation++;activeJob?.cancel();working=false;autoPhoto=null;pendingPhotoUri=value;captureRequested=true;cloudRequest="";currentRecognition=null;if(labelTarget.isBlank()){referenceJson="";uri=value};stage=if(labelTarget.isBlank())"captured" else "adjust";selected="";message=""}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
         if(picked!=null && pickerScope==bound) scope.launch {
@@ -111,14 +117,25 @@ internal fun MediaPhotoFlow(store: InventoryStore?, cloud: CloudStore, notify:(S
                     expiry=draft.expiry,dates=draft.dateCandidates,imageUri=value)
                 if(target.isNotBlank()) {
                     currentCandidates().firstOrNull {it.id==target}?.let {update(MediaMerge.supplement(it,incoming).copy(labelUri=value))}
-                    selected=target; labelTarget=""
-                } else if(currentCandidates().isEmpty()) save(listOf(incoming))
-                else save(MediaMerge.reconcile(currentCandidates(),listOf(incoming)))
-                if(draft.name.isBlank()) message=s.tr("已保留照片，可以填写名称或使用联网识物。", "Your photo is preserved. Enter a name or use online recognition.")
+                    finishLabelCapture(target)
+                    if(draft.expiry.isBlank())message=s.tr("本地未读清有效期，可以继续核对标签或选择日期。", "The local scan could not read the expiry. Review the label or select a date.")
+                } else {
+                    if(currentCandidates().isEmpty()) save(listOf(incoming))
+                    else save(MediaMerge.reconcile(currentCandidates(),listOf(incoming)))
+                    if(draft.name.isBlank()) message=s.tr("已保留照片，可以填写名称或使用联网识物。", "Your photo is preserved. Enter a name or use online recognition.")
+                }
             } catch(cancelled:CancellationException) {throw cancelled}
             catch(_:Exception) {
-                if(token==generation) {if(currentCandidates().isEmpty())save(listOf(MediaCandidate()));message=s.tr("本地识别未完成，可以手动填写或联网识别。", "Local recognition did not finish. Edit manually or use online recognition.")}
-            } finally {if(token==generation){working=false;if(cloud.signedIn)autoPhoto=value to target}}
+                if(token==generation && activeScope==bound) {
+                    if(target.isNotBlank()) {
+                        finishLabelCapture(target)
+                        message=s.tr("本地未读清有效期，可以继续核对标签或选择日期。", "The local scan could not read the expiry. Review the label or select a date.")
+                    } else {
+                        if(currentCandidates().isEmpty())save(listOf(MediaCandidate()))
+                        message=s.tr("本地识别未完成，可以手动填写或联网识别。", "Local recognition did not finish. Edit manually or use online recognition.")
+                    }
+                }
+            } finally {if(token==generation){working=false;if(cloud.signedIn && activeScope==bound)autoPhoto=value to target}}
         }
     }
     LaunchedEffect(pendingPhotoUri,stage){if(captureRequested && stage=="captured" && pendingPhotoUri.isNotBlank()){captureRequested=false;localRecognize(pendingPhotoUri)}}
@@ -178,13 +195,22 @@ internal fun MediaPhotoFlow(store: InventoryStore?, cloud: CloudStore, notify:(S
     }
     fun cancelRecognition() {
         generation++;autoPhoto=null;activeJob?.cancel();working=false
+        if (labelTarget.isNotBlank()) finishLabelCapture()
         currentRecognition?.let {r->scope.launch {runCatching {cloud.cancelMedia(r.getString("id"),r.getInt("revision"))}}}
         message=s.tr("已停止识别，已有内容保留。", "Recognition stopped. Existing details are preserved.")
     }
-    BackHandler {if(working)cancelRecognition() else if(selected.isNotBlank())selected="" else close()}
+    fun navigateBack() {
+        when {
+            working -> cancelRecognition()
+            labelTarget.isNotBlank() -> finishLabelCapture()
+            selected.isNotBlank() -> selected = ""
+            else -> close()
+        }
+    }
+    BackHandler { navigateBack() }
     Surface(Modifier.fillMaxSize()) {Column(Modifier.fillMaxSize().testTag("photo-scan-flow")) {
         Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
-            TextButton(onClick={if(working)cancelRecognition(); if(selected.isNotBlank())selected="" else close()}) {Text(s.tr("返回", "Back"))}
+            TextButton(onClick=::navigateBack) {Text(s.tr("返回", "Back"))}
             Text(if(attachment!=null)s.tr("拍照与附图", "Photo attachment") else s.tr("拍照识物", "Photo recognition"),modifier=Modifier.weight(1f))
             if(stage=="review") TextButton(onClick={selected="";stage="camera"},enabled=!working){Text(s.tr("补拍", "Add photo"))}
         }
@@ -192,9 +218,13 @@ internal fun MediaPhotoFlow(store: InventoryStore?, cloud: CloudStore, notify:(S
         if(working)Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(20.dp));Text(s.tr("正在识别…", "Recognizing…"),Modifier.weight(1f).padding(8.dp));TextButton(onClick={cancelRecognition()},modifier=Modifier.testTag("photo-cancel-recognition")){Text(s.tr("停止", "Stop"))}}
         when(stage) {
             "camera" -> PhotoCamera(labelTarget.isNotBlank(),{pickerScope=bound;picker.launch(arrayOf("image/*"))},::acceptPhoto,{
-                if(candidates.isEmpty())save(listOf(MediaCandidate()));stage="review"
+                if (labelTarget.isNotBlank()) finishLabelCapture()
+                else {
+                    if(candidates.isEmpty())save(listOf(MediaCandidate()))
+                    stage="review"
+                }
             },flashControl,flashOn)
-            "adjust" -> PhotoAdjustment(pendingPhotoUri,labelTarget.isNotBlank(),cancel={stage="review"},apply={value->
+            "adjust" -> PhotoAdjustment(pendingPhotoUri,labelTarget.isNotBlank(),cancel={if(labelTarget.isNotBlank())finishLabelCapture() else stage="review"},apply={value->
                 cloudRequest="";currentRecognition=null
                 if(labelTarget.isBlank()){
                     val previous=uri
@@ -336,7 +366,12 @@ private fun MediaItemEditor(store:InventoryStore,initial:MediaCandidate,image:St
         OutlinedTextField(row.quantity,{edit("quantity",it)},label={Text(s.tr("入库件数（待核对）", "Item count — please check"))},modifier=Modifier.fillMaxWidth().testTag("photo-quantity"),enabled=!busy&&recovery==null)
         OutlinedTextField(row.specification,{edit("specification",it)},label={Text(s.tr("每件规格，例如250ml", "Size per item, e.g. 250ml"))},modifier=Modifier.fillMaxWidth().testTag("photo-specification"),enabled=!busy&&recovery==null)
         OutlinedTextField(location,{location=it;row=row.copy(location=it,edited=row.edited+"location");change(row);review=null;reviewedBody=""},label={Text(s.tr("存放位置", "Location"))},modifier=Modifier.fillMaxWidth().testTag("photo-location"),enabled=!busy&&recovery==null)
-        OutlinedTextField(row.expiry,{edit("expiry",it)},label={Text(s.tr("有效期，可留空（YYYY-MM-DD）", "Expiry, optional (YYYY-MM-DD)"))},modifier=Modifier.fillMaxWidth().testTag("photo-expiry"),enabled=!busy&&recovery==null)
+        ExpiryDateField(
+            value = row.expiry,
+            onValueChange = { edit("expiry", it) },
+            modifier = Modifier.testTag("photo-expiry"),
+            enabled = !busy && recovery == null
+        )
         if(row.productionDate.isNotBlank())Text(s.tr("生产日期：", "Production date: ")+row.productionDate)
         if(row.dates.isNotEmpty())Text(s.tr("标签日期候选：", "Label date candidates: ")+row.dates.joinToString("、")+s.tr("；请核对其含义后填写。", "; check their meaning before using."))
         if(row.labelUri.isNotBlank())ScanPhoto(row.labelUri,Modifier.fillMaxWidth().height(100.dp))

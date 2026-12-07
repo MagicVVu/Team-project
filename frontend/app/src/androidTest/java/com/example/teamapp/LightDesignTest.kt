@@ -50,6 +50,12 @@ class LightDesignTest {
         compose.setContent { TeamAppTheme(darkTheme = dark) { MagicApp(store) } }
     }
 
+    private fun waitForSnackbarToClear(message: String) {
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText(message).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
     private fun screenshot(name: String) {
         compose.waitForIdle()
         val folder = context.cacheDir.resolve("light-design-verification").apply { mkdirs() }
@@ -209,6 +215,7 @@ class LightDesignTest {
         compose.onNodeWithTag("ring-selected-info").performClick()
         val detail = compose.onNodeWithTag("product-inventory-detail")
         val openSecond = hasTestTag("open-item-${second.id}")
+        waitForSnackbarToClear("规则已保存，库存状态已更新")
         detail.performScrollToNode(openSecond)
         compose.onNode(openSecond).performClick()
         compose.onNode(openSecond).assertDoesNotExist()
@@ -275,7 +282,7 @@ class LightDesignTest {
         screenshot("shopping-paper-dark-long")
     }
 
-    @Test fun stockDetailAccentsFollowConfirmedGuestActionsAcrossThemes() {
+    @Test fun stockDetailAccentsFollowGuestActionsAcrossThemes() {
         store.changeQuantity(milk.id, 2.0)
         store.openLocalItem(milk.id, LocalDate.now().minusDays(3))
         val ids = store.items.map { it.id }
@@ -285,27 +292,16 @@ class LightDesignTest {
         compose.onNodeWithTag("ring-selected-info").performClick()
         val quantity = compose.onNodeWithTag("product-detail-quantity")
         val detail = compose.onNodeWithTag("product-inventory-detail")
-        val consume = hasTestTag("consume-item-${ids.last()}")
-        val confirm = compose.onNodeWithText("确认保存")
-        fun openConsume(action: SemanticsMatcher) {
+        fun consume(id: String) {
+            val action = hasTestTag("consume-item-$id")
             detail.performScrollToNode(action)
-            compose.onNode(action).performClick()
-            compose.waitUntil(4_000) { confirm.isDisplayed() }
+            compose.onNode(action).performClick().assertDoesNotExist()
         }
         quantity.assertTextEquals("3 盒")
         compose.onNodeWithText("该补货了").assertDoesNotExist()
 
-        openConsume(consume)
-        compose.onNodeWithText("本次只消耗所选的这一件物品。").assertExists()
-        compose.onNode(hasText("关闭") and !hasTestTag("inventory-detail-close")).performClick()
-        compose.waitUntil(4_000) { !confirm.isDisplayed() }
+        consume(ids.last())
         detail.performScrollToIndex(0)
-        quantity.assertTextEquals("3 盒")
-        compose.onNodeWithText("该补货了").assertDoesNotExist()
-
-        openConsume(consume)
-        confirm.performClick()
-        compose.waitUntil(4_000) { !confirm.isDisplayed() }
         quantity.assertTextEquals("2 盒").assertIsDisplayed()
         compose.onNodeWithText("该补货了").assertIsDisplayed()
         screenshot("inventory-quantity-light")
@@ -313,6 +309,7 @@ class LightDesignTest {
         detail.performScrollToNode(aged)
         compose.onNode(aged).assertIsDisplayed()
         val open = hasTestTag("open-item-${ids[1]}")
+        waitForSnackbarToClear("已消耗 ${milk.name}")
         detail.performScrollToNode(open)
         compose.onNode(open).performClick()
         val today = hasText("今日开封")
@@ -328,14 +325,13 @@ class LightDesignTest {
         quantity.assertTextEquals("2 盒").assertIsDisplayed()
         screenshot("inventory-quantity-dark")
 
-        ids.take(2).forEachIndexed { index, id ->
-            val remainingAction = hasTestTag("consume-item-$id")
-            openConsume(remainingAction)
-            confirm.performClick()
-            compose.waitUntil(4_000) { !confirm.isDisplayed() }
-            quantity.assertTextEquals("${1 - index} 盒")
-        }
-        compose.onNodeWithText("当前没有在库物品。").assertIsDisplayed()
+        consume(ids.first())
+        detail.performScrollToIndex(0)
+        quantity.assertTextEquals("1 盒")
+        waitForSnackbarToClear("已消耗 ${milk.name}")
+        consume(ids[1])
+        detail.assertDoesNotExist()
+        compose.runOnIdle { Assert.assertTrue(store.localProducts.isEmpty()) }
     }
 
     @Test fun stockQuantityPlateTurnsOnlyWhenQuantityChanges() {

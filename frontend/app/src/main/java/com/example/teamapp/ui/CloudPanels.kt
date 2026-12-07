@@ -335,7 +335,9 @@ private fun CloudPurchaseDialog(store: InventoryStore, item: CloudShoppingItem, 
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(strings.get(R.string.ui_check_the_amount_actually_bought__confirmation))
             Field(strings.get(R.string.ui_actual_quantity, item.unit), quantity, { quantity = it }, numeric = true)
-            Field(strings.get(R.string.ui_location__optional), location, { location = it }); Field(strings.get(R.string.ui_expiry_yyyy_mm_dd__optional), expiry, { expiry = it }); MotionErrorText(error)
+            Field(strings.get(R.string.ui_location__optional), location, { location = it })
+            ExpiryDateField(expiry, { expiry = it }, enabled = !store.cloud.busy)
+            MotionErrorText(error)
         } }, dismissButton = { TextButton(onClick = close, enabled = !store.cloud.busy) { Text(strings.get(R.string.ui_cancel)) } },
         confirmButton = { TextButton(enabled = !submitting && !store.cloud.busy, onClick = {
             val amount = positiveNumber(quantity)

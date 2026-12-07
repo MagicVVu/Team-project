@@ -250,7 +250,8 @@ class AssistantComposerTest {
             compose.onNodeWithTag("ai-voice").performClick()
             compose.onNodeWithText("使用设备语音服务（可能联网）").performClick()
             compose.waitUntil(5_000) { success.hits > 0 }
-            compose.onNodeWithTag("ai-input").assertTextContains("语音转写原文")
+            val transcribedInput = hasTestTag("ai-input") and hasText("语音转写原文", substring = true)
+            compose.waitUntil(5_000) { compose.onAllNodes(transcribedInput).fetchSemanticsNodes().isNotEmpty() }
             compose.runOnIdle { assertEquals(0, sends); assertTrue(voiceError.isBlank()) }
         } finally { instrumentation.removeMonitor(success) }
     }
