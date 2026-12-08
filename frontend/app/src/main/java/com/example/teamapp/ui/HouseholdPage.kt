@@ -26,6 +26,7 @@ import com.example.teamapp.data.StockItem
 import com.example.teamapp.data.activeBatch
 import com.example.teamapp.ui.i18n.rememberUiStrings
 import com.example.teamapp.ui.theme.LocalLightDesign
+import com.example.teamapp.ui.theme.PageGutter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -138,10 +139,10 @@ private fun HouseholdScreen(
                     return@HouseholdPullRefresh
                 }
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(householdScroll).padding(22.dp),
+                    Modifier.fillMaxSize().verticalScroll(householdScroll).padding(horizontal = PageGutter, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    CloudStatus(store, onOpenAuth)
+                    CloudStatus(store, onOpenAuth, modifier = Modifier)
                     val hasHousehold = if (cloud.signedIn) !cloud.account?.householdId.isNullOrBlank() else store.hasLocalHousehold
                     if (!hasHousehold) {
                         HouseholdSetupEntry(store, scope, notify, onOpenAuth)
@@ -167,7 +168,7 @@ private fun HouseholdScreen(
                                 store.renameLocalHousehold(name)
                                 notify(strings.get(R.string.ui_household_name_saved))
                             }
-                            Text(strings.get(R.string.ui_household_members), fontWeight = FontWeight.Bold)
+                            Text(strings.get(R.string.ui_household_members), style = MaterialTheme.typography.titleMedium)
                             ModeNotice(strings.get(R.string.ui___local_administrator_invites_and_live, store.nickname))
                         }
                         HouseholdLocationGrid(store, inventoryByLocation, onOpen = { selectedLocation = it }, notify = notify)

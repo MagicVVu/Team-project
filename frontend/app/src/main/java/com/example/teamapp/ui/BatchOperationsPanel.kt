@@ -16,23 +16,26 @@ import java.time.LocalDate
 @Composable
 internal fun BatchOperationsPanel(cloud: CloudStore, item: StockItem, initialAction: String = "CONSUME") {
     val s = rememberUiStrings()
-    var action by rememberSaveable(cloud.scopeKey, item.id) { mutableStateOf(initialAction) }
+    val openingOnly = initialAction == "OPEN"
+    var action by rememberSaveable(cloud.scopeKey, item.id, initialAction) { mutableStateOf(initialAction) }
     var quantity by rememberSaveable { mutableStateOf(if (item.individualRecord) "1" else "") }
-    var date by rememberSaveable { mutableStateOf("") }
+    var date by rememberSaveable(item.id, initialAction) { mutableStateOf(if (openingOnly) LocalDate.now().toString() else "") }
     var question by rememberSaveable { mutableStateOf("") }
-    var reviewing by rememberSaveable(cloud.scopeKey, item.id) { mutableStateOf(false) }
+    var reviewing by rememberSaveable(cloud.scopeKey, item.id, initialAction) { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val assistant = cloud.assistant
+    val itemSummary = listOf(item.name, item.location, item.specification).filter { it.isNotBlank() }.joinToString(" · ")
     if (reviewing) {
         Column(Modifier.fillMaxSize()) {
-            Text("${item.name} · ${item.location}" + item.specification.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), Modifier.padding(horizontal = 18.dp), style = MaterialTheme.typography.labelLarge)
+            Text(itemSummary, Modifier.padding(horizontal = 18.dp), style = MaterialTheme.typography.labelLarge)
             Text(s.tr("正在核对指定批次；只有最终确认后的业务回执表示执行成功。", "This exact batch is being reviewed. Only a final server receipt confirms execution."), Modifier.padding(horizontal = 18.dp), style = MaterialTheme.typography.bodySmall)
             CloudAssistant(cloud, showIntro = false)
         }
         return
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp).testTag("batch-operations"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        AlignmentCard(item.name) {
+        if (openingOnly) Text(itemSummary, style = MaterialTheme.typography.titleMedium)
+        else AlignmentCard(item.name) {
             Text("${item.quantityText} ${item.unit} · ${item.location}")
             Text(s.tr("批次：", "Batch: ") + item.id, style = MaterialTheme.typography.bodySmall)
             Text(s.tr("开封日期：", "Opened: ") + item.openedAt.ifBlank { s.tr("未登记", "Not recorded") })
@@ -41,7 +44,7 @@ internal fun BatchOperationsPanel(cloud: CloudStore, item: StockItem, initialAct
         if (!InventoryContract.compatible(item)) {
             Text(s.tr("此旧记录的名称或单位与 AI 契约不兼容。请先编辑核对；不会自动改写。", "This legacy name or unit needs review before AI can use it. Edit it explicitly; no automatic conversion."), color = MaterialTheme.colorScheme.error)
         }
-        ContractChoice(s.tr("本次操作", "Action"), listOf(
+        if (!openingOnly) ContractChoice(s.tr("本次操作", "Action"), listOf(
             Triple("CONSUME", "消耗这件", "Use this item"), Triple("FINISH", "已用完", "Item used up"),
             Triple("OPEN", "开封", "Open item"), Triple("DISCARD", "丢弃这件", "Discard this item"), Triple("DISCARD_ALL", "已丢弃", "Item discarded"),
             Triple("ASK", "询问这批", "Ask about this batch"), Triple("STATS", "消费统计", "Consumption statistics"),
@@ -56,7 +59,7 @@ internal fun BatchOperationsPanel(cloud: CloudStore, item: StockItem, initialAct
             "FINISH", "DISCARD_ALL" -> Text(s.tr("将以服务器核对的当前全部余量生成草稿，数量、单位及模式不可编辑。", "The server will use the current remaining amount. Quantity, unit and mode are protected."))
             "ASK" -> Field(s.tr("想问什么", "Your question"), question, { question = it })
         }
-        Text(s.tr("正式消耗进入消费账本；丢弃与盘点差额不计入消费。先查询核对真实来源，再绑定这批并准备草稿，最终仍需你确认。", "Consumption enters the consumption ledger. Discards and count corrections do not. The app first verifies a real source, binds this batch, then asks you to review and confirm."), style = MaterialTheme.typography.bodySmall)
+        if (!openingOnly) Text(s.tr("正式消耗进入消费账本；丢弃与盘点差额不计入消费。先查询核对真实来源，再绑定这批并准备草稿，最终仍需你确认。", "Consumption enters the consumption ledger. Discards and count corrections do not. The app first verifies a real source, binds this batch, then asks you to review and confirm."), style = MaterialTheme.typography.bodySmall)
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         Button(onClick = {
             try {

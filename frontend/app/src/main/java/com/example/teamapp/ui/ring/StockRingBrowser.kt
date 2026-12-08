@@ -20,6 +20,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,15 +47,16 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
@@ -61,7 +67,9 @@ import com.example.teamapp.ui.DesignGlyph
 import com.example.teamapp.ui.AppMotion
 import com.example.teamapp.ui.AppMotionContent
 import com.example.teamapp.ui.motionClickable
+import com.example.teamapp.ui.tr
 import com.example.teamapp.ui.theme.LocalLightDesign
+import com.example.teamapp.ui.theme.PageGutter
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.*
@@ -87,6 +95,7 @@ internal fun StockRingBrowser(
     val strings = rememberUiStrings()
     val light = LocalLightDesign.current
     val scheme = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
     val focus = LocalFocusManager.current
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("全部") }
@@ -178,19 +187,23 @@ internal fun StockRingBrowser(
         if (showAddAction) {
             InventorySearchToolbar(query, { query = it }, onAdd, palette,
                 // Match the column's 8dp gap below with 8dp above.
-                Modifier.fillMaxWidth().padding(start = 18.dp, top = 8.dp, end = toolbarEndPadding))
+                Modifier.fillMaxWidth().padding(start = PageGutter, top = 8.dp, end = toolbarEndPadding))
         } else {
-            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = toolbarEndPadding)
-                .height(28.dp).testTag("ring-toolbar"),
+            Row(Modifier.fillMaxWidth().padding(start = PageGutter, end = toolbarEndPadding)
+                .heightIn(min = 28.dp).testTag("ring-toolbar"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(Modifier.weight(1f).height(28.dp)
+                Row(Modifier.weight(1f).heightIn(min = 28.dp)
                     .background(palette.panel, RoundedCornerShape(18.dp)).border(1.dp, palette.line, RoundedCornerShape(18.dp)).padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     DesignGlyph("search", Modifier.size(15.dp), scheme.onSurfaceVariant)
-                    BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = scheme.onSurface, fontSize = 12.sp),
+                    BasicTextField(query, { query = it }, singleLine = true, textStyle = type.bodySmall.copy(color = scheme.onSurface),
                         modifier = Modifier.weight(1f).testTag("ring-search").semantics { contentDescription = strings.get(R.string.ui_search_item_names) },
-                        decorationBox = { field -> Box { if (query.isEmpty()) Text(strings.get(R.string.ui_search_items), fontSize = 12.sp, lineHeight = 16.sp, color = scheme.onSurfaceVariant); field() } })
-                    if (query.isNotEmpty()) Text(strings.get(R.string.ui_clear), fontSize = 11.sp, color = scheme.primary,
+                        decorationBox = { field -> Box {
+                            if (query.isEmpty()) Text(strings.get(R.string.ui_search_items), style = type.bodySmall,
+                                color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            field()
+                        } })
+                    if (query.isNotEmpty()) Text(strings.get(R.string.ui_clear), style = type.labelMedium, color = scheme.primary,
                         modifier = Modifier.motionClickable { query = ""; focus.clearFocus() }.padding(3.dp))
                 }
             }
@@ -204,6 +217,9 @@ internal fun StockRingBrowser(
             // The scaffold has already reserved the header, cloud banner, navigation and insets.
             val viewportHeight = maxHeight
             val compactViewport = viewportHeight < 320.dp
+            val seekWidth = viewportWidth * if (compactViewport) .39f else .36f
+            val infoWidth = minOf(viewportWidth * if (compactViewport) .50f else .55f,
+                (viewportWidth - seekWidth - PageGutter * 2 - 8.dp).coerceAtLeast(1.dp))
             val widthPx = constraints.maxWidth.toFloat()
             val heightPx = with(androidx.compose.ui.platform.LocalDensity.current) { viewportHeight.toPx() }
             val center = Offset(widthPx * 1.07f, heightPx * .46f)
@@ -439,16 +455,16 @@ internal fun StockRingBrowser(
                 }
                 CategoryPanel(items, reminderDays, query, category, { category = it; focus.clearFocus() }, attention, { attention = it }, order, { order = it },
                     Modifier.align(if (compactViewport) Alignment.TopEnd else Alignment.CenterEnd)
-                        .padding(end = 12.dp, bottom = if (compactViewport) 0.dp else viewportHeight * .08f)
-                        .width(if (compactViewport) maxOf(160.dp, viewportWidth * .40f) else maxOf(92.dp, viewportWidth * .25f)),
+                        .padding(end = PageGutter, bottom = if (compactViewport) 0.dp else viewportHeight * .08f)
+                        .width(if (compactViewport) maxOf(166.dp, viewportWidth * .42f) else maxOf(104.dp, viewportWidth * .27f)),
                     onAdd, palette, compactViewport)
 
                 // The card and navigation sit in the lower empty area, as in the design reference.
                 AppMotionContent(infoItem, label = "ring-selection",
                     // A fast seek updates one preview instead of composing an exit for every item.
                     contentKey = { if (interacting) "ring-preview" else it?.id },
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 13.dp)
-                        .width(viewportWidth * if (compactViewport) .50f else .55f).onSizeChanged { infoHeightPx = it.height }
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = PageGutter, bottom = 13.dp)
+                        .width(infoWidth).onSizeChanged { infoHeightPx = it.height }
                         .graphicsLayer { alpha = if (hidePreview) 0f else 1f }) { cardItem ->
                     if (cardItem != null) {
                         RingInfoCard(cardItem, reminderDays, !interacting && !hidePreview, { onOpenItem(cardItem) }, palette,
@@ -456,30 +472,37 @@ internal fun StockRingBrowser(
                     } else {
                         Column(Modifier.fillMaxWidth()
                             .background(palette.detailPanel, RoundedCornerShape(14.dp)).border(1.dp, palette.detailLine, RoundedCornerShape(14.dp)).padding(12.dp)) {
-                            Text(if (items.isEmpty()) strings.get(R.string.ui_every_little_thing__remembered_2) else strings.get(R.string.ui_no_matching_items_2), fontSize = 13.sp, lineHeight = 19.sp, color = palette.ink)
-                            Text(if (items.isEmpty()) strings.get(R.string.ui_add_your_first_item_to_start) else strings.get(R.string.ui_try_clearing_the_search_or_category), fontSize = 10.sp, lineHeight = 16.sp, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp))
+                            Text(if (items.isEmpty()) strings.get(R.string.ui_every_little_thing__remembered_2) else strings.get(R.string.ui_no_matching_items_2),
+                                style = type.titleSmall, color = palette.ink)
+                            Text(if (items.isEmpty()) strings.get(R.string.ui_add_your_first_item_to_start) else strings.get(R.string.ui_try_clearing_the_search_or_category),
+                                style = type.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                             TextButton(onClick = { if (items.isEmpty()) onAdd() else { query = ""; category = "全部"; attention = false; focus.clearFocus() } },
-                                contentPadding = PaddingValues(0.dp), modifier = Modifier.testTag("ring-empty-action")) { Text(if (items.isEmpty()) strings.get(R.string.ui___add_item) else strings.get(R.string.ui_clear_search_and_filters), fontSize = 11.sp) }
+                                contentPadding = PaddingValues(0.dp), modifier = Modifier.testTag("ring-empty-action")) {
+                                Text(if (items.isEmpty()) strings.get(R.string.ui___add_item) else strings.get(R.string.ui_clear_search_and_filters))
+                            }
                         }
                     }
                 }
-                Column(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 10.dp).width(viewportWidth * .34f).onSizeChanged { seekHeightPx = it.height }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        RingStepButton("‹", navigationIndex > 0, "ring-previous", palette) { settle(((motionTarget ?: currentIndex) - 1).toFloat()) }
+                Column(Modifier.align(Alignment.BottomEnd).padding(end = PageGutter, bottom = 10.dp)
+                    .width(seekWidth).onSizeChanged { seekHeightPx = it.height },
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        RingStepButton(true, navigationIndex > 0, "ring-previous", palette) { settle(((motionTarget ?: currentIndex) - 1).toFloat()) }
                         val number = if (currentIndex < 0) 0 else currentIndex + 1
                         val total = displayed.size
                         RingResultCount(number, total, scheme.onSurfaceVariant,
-                            Modifier.testTag("ring-position").clearAndSetSemantics {
+                            Modifier.weight(1f).testTag("ring-position").clearAndSetSemantics {
                                 text = AnnotatedString("$number / $total")
                                 contentDescription = strings.get(R.string.ui_position_of, number, total)
                             })
-                        RingStepButton("›", navigationIndex >= 0 && navigationIndex < displayed.lastIndex, "ring-next", palette) { settle(((motionTarget ?: currentIndex) + 1).toFloat()) }
+                        RingStepButton(false, navigationIndex >= 0 && navigationIndex < displayed.lastIndex, "ring-next", palette) { settle(((motionTarget ?: currentIndex) + 1).toFloat()) }
                     }
                     if (displayed.size > 1) {
                         RingSeekSlider(displayPosition, displayed.lastIndex.toFloat(), palette, onValueChange = {
                             motion?.cancel(); motionTarget = null; interacting = true; seeking = true; dragPosition = it; focus.clearFocus()
                         }, onValueChangeFinished = { settle(displayPosition()) })
-                        if (!compactViewport) Text(if (seeking) strings.get(R.string.ui_go_to, displayed[currentIndex].name) else strings.get(R.string.ui_swipe_to_browse___drag_to), fontSize = 9.sp, lineHeight = 13.sp, maxLines = 2,
+                        if (!compactViewport) Text(if (seeking) strings.get(R.string.ui_go_to, displayed[currentIndex].name) else strings.get(R.string.ui_swipe_to_browse___drag_to),
+                            style = type.labelSmall, textAlign = TextAlign.Center, maxLines = 2,
                             overflow = TextOverflow.Ellipsis, color = scheme.onSurfaceVariant, modifier = Modifier.testTag("ring-seek-label"))
                     }
                 }
@@ -490,10 +513,21 @@ internal fun StockRingBrowser(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(bottom = 3.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            listOf("已过期", "临期", "库存不足", "正常").forEachIndexed { index, label ->
-                Box(Modifier.padding(start = if (index == 0) 0.dp else 10.dp, end = 4.dp).size(5.dp).background(palette.fills[index], androidx.compose.foundation.shape.CircleShape))
-                Text(strings.label(label), fontSize = 9.sp, lineHeight = 13.sp, color = scheme.onSurfaceVariant)
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = PageGutter).padding(bottom = 3.dp)) {
+            val fullLegendWidth = (if (strings.english) 270.dp else 180.dp) * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val labelsPerRow = if (maxWidth >= fullLegendWidth) 4 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("已过期", "临期", "库存不足", "正常").withIndex().chunked(labelsPerRow).forEach { labels ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        labels.forEach { (index, label) ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Box(Modifier.size(6.dp).background(palette.fills[index], CircleShape))
+                                Text(strings.label(label), style = type.labelSmall, color = scheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -519,7 +553,7 @@ internal class RingPalette(private val light: Float) {
         color(0xFF444A3F, 0xFFC4CEAC), color(0xFF353D37, 0xFFD7DCC8))
     val panel = color(0xFF242528, 0xFFF4F2DE)
     val line = color(0xFF3D3F42, 0xFFD8DFC1)
-    val detailPanel = panel.copy(alpha = .60f)
+    val detailPanel = panel.copy(alpha = .93f)
     val detailLine = line.copy(alpha = .75f)
     val track = color(0xFF2B2D2B, 0xFFE8ECD9)
     val edge = color(0xFFD2D8C6, 0xFFFFFFF3)
@@ -567,18 +601,24 @@ private fun Modifier.ringAccents(palette: RingPalette): Modifier = drawWithCache
 }
 
 @Composable
-private fun RingStepButton(label: String, enabled: Boolean, tag: String, palette: RingPalette, action: () -> Unit) {
+private fun RingStepButton(previous: Boolean, enabled: Boolean, tag: String, palette: RingPalette, action: () -> Unit) {
     val strings = rememberUiStrings()
     TextButton(onClick = action, enabled = enabled, contentPadding = PaddingValues(0.dp),
         modifier = Modifier.size(30.dp).testTag(tag),
         colors = ButtonDefaults.textButtonColors(containerColor = palette.panel, contentColor = palette.accent, disabledContainerColor = palette.panel.copy(alpha = .65f)),
-        shape = androidx.compose.foundation.shape.CircleShape) { Text(strings.label(label), fontSize = 21.sp, lineHeight = 24.sp) }
+        shape = CircleShape) {
+        Icon(if (previous) Icons.AutoMirrored.Filled.KeyboardArrowLeft else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            if (previous) strings.tr("上一件", "Previous item") else strings.tr("下一件", "Next item"), Modifier.size(20.dp))
+    }
 }
 
 @Composable
 internal fun RingInfoCard(item: StockItem, days: Int, enabled: Boolean, open: () -> Unit, palette: RingPalette, modifier: Modifier, compactViewport: Boolean = false) {
     val strings = rememberUiStrings()
     val scheme = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val factStyle = if (compactViewport) type.labelSmall else type.bodySmall
+    val factLines = if (compactViewport) 1 else 2
     val status = item.status(days)
     val statusText = buildString {
         append(if (status.expired) strings.get(R.string.ui_expired_3) else strings.label(status.label))
@@ -591,48 +631,31 @@ internal fun RingInfoCard(item: StockItem, days: Int, enabled: Boolean, open: ()
         border = BorderStroke(1.dp, palette.detailLine), colors = CardDefaults.cardColors(
             containerColor = palette.detailPanel, contentColor = palette.ink,
             disabledContainerColor = palette.detailPanel, disabledContentColor = palette.ink)) {
-        if (compactViewport) Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(item.name, modifier = Modifier.testTag("ring-info-name"), fontSize = 16.sp, lineHeight = 21.sp,
-                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${strings.label(item.category)} · ${item.location}", fontSize = 10.sp, lineHeight = 14.sp,
-                color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(item.stockCountText, fontSize = 14.sp, lineHeight = 19.sp, color = palette.accent,
-                    modifier = Modifier.weight(.35f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(statusText, fontSize = 10.sp, lineHeight = 14.sp, color = palette.accent,
-                    modifier = Modifier.weight(.65f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                Column(Modifier.weight(1f)) {
-                    Text(strings.get(R.string.ui_expires, item.expiry.ifBlank { strings.get(R.string.ui_not_set) }),
-                        fontSize = 10.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (item.minimum > 0) Text(strings.get(R.string.ui_minimum, item.minimum.display(), item.unit),
-                        fontSize = 10.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.padding(if (compactViewport) 8.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compactViewport) 2.dp else 6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(item.name, Modifier.testTag("ring-info-name"),
+                        style = if (compactViewport) type.titleSmall else type.titleMedium,
+                        color = palette.ink, maxLines = factLines, overflow = TextOverflow.Ellipsis)
+                    Text("${strings.label(item.category)} · ${item.location}", style = factStyle,
+                        color = scheme.onSurfaceVariant, maxLines = factLines, overflow = TextOverflow.Ellipsis)
                 }
-                RingItemIllustration(item, Modifier.size(32.dp).testTag("ring-info-icon"))
+                RingItemIllustration(item, Modifier.size(if (compactViewport) 30.dp else 40.dp).testTag("ring-info-icon"))
             }
-        } else Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                // Give the title more room on narrow phones without shrinking its text.
-                val compact = maxWidth < 160.dp
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Column(Modifier.weight(if (compact) .3f else .4f)) {
-                        Text(strings.label(item.category), fontSize = 11.sp, lineHeight = 16.sp, color = scheme.onSurfaceVariant)
-                        Text(item.location, fontSize = 11.sp, lineHeight = 16.sp, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text(item.name, modifier = Modifier.weight(if (compact) .7f else .6f).testTag("ring-info-name"), fontSize = 18.sp, lineHeight = 23.sp,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.End, color = palette.ink, fontWeight = FontWeight.SemiBold,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(item.stockCountText, Modifier.widthIn(max = 84.dp).alignByBaseline(),
+                    style = (if (compactViewport) type.titleSmall else type.titleMedium).copy(fontFeatureSettings = "tnum"),
+                    color = palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(statusText, Modifier.weight(1f).alignByBaseline(), style = factStyle, textAlign = TextAlign.End,
+                    color = palette.accent, maxLines = factLines, overflow = TextOverflow.Ellipsis)
             }
-            Text(item.stockCountText, fontSize = 15.sp, lineHeight = 20.sp, color = palette.accent, fontWeight = FontWeight.Medium)
-            Text(statusText, fontSize = 12.sp, lineHeight = 17.sp, color = palette.accent, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(strings.get(R.string.ui_expires, item.expiry.ifBlank { "未设置" }), fontSize = 11.sp, lineHeight = 16.sp, color = scheme.onSurfaceVariant)
-                    if (item.minimum > 0) Text(strings.get(R.string.ui_minimum, item.minimum.display(), item.unit), fontSize = 11.sp, lineHeight = 16.sp, color = scheme.onSurfaceVariant)
-                }
-                RingItemIllustration(item, Modifier.size(44.dp).testTag("ring-info-icon"))
+            Column {
+                Text(strings.get(R.string.ui_expires, item.expiry.ifBlank { strings.get(R.string.ui_not_set) }),
+                    style = factStyle, color = scheme.onSurfaceVariant, maxLines = factLines, overflow = TextOverflow.Ellipsis)
+                if (item.minimum > 0) Text(strings.get(R.string.ui_minimum, item.minimum.display(), item.unit),
+                    style = factStyle, color = scheme.onSurfaceVariant, maxLines = factLines, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -640,10 +663,11 @@ internal fun RingInfoCard(item: StockItem, days: Int, enabled: Boolean, open: ()
 
 @Composable
 internal fun RingSectorLabel(item: StockItem, palette: RingPalette) {
+    val type = MaterialTheme.typography
     RingItemIllustration(item, Modifier.size(32.dp))
-    Text(item.name, fontSize = 12.sp, lineHeight = 16.sp, color = palette.ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 5.dp))
-    Text(item.stockCountText, fontSize = 12.sp, lineHeight = 16.sp, color = palette.ink, maxLines = 1)
+    Text(item.name, style = type.labelMedium, color = palette.ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+    Text(item.stockCountText, style = type.labelSmall.copy(fontFeatureSettings = "tnum"), color = palette.ink, maxLines = 1)
 }
 
 private fun sector(center: Offset, inner: Float, outer: Float, start: Float, sweep: Float, tooth: Float = 0f, pitch: Float = 1f): Path {
@@ -676,15 +700,20 @@ private fun CategoryPanel(items: List<StockItem>, days: Int, query: String, cate
     compactViewport: Boolean = false) {
     val strings = rememberUiStrings()
     val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val labelStyle = if (compactViewport) type.labelSmall.copy(lineHeight = 14.sp) else type.labelMedium
+    val countStyle = labelStyle.copy(fontFeatureSettings = "tnum")
+    val labelLines = if (compactViewport) 1 else 2
+    val entryInset = if (compactViewport) 4.dp else 8.dp
+    val controlInset = if (compactViewport) 1.dp else entryInset
     var expanded by remember { mutableStateOf(false) }
     val searched = remember(items, query) { items.filter { it.name.contains(query.trim(), true) } }
     Column(modifier.testTag("ring-categories").animateContentSize(tween(AppMotion.Duration, easing = AppMotion.easing))
         .background(palette.panel, RoundedCornerShape(15.dp)).border(1.dp, palette.line, RoundedCornerShape(15.dp))
-        .padding(if (compactViewport) 6.dp else 9.dp),
+        .padding(if (compactViewport) 4.dp else 9.dp),
         verticalArrangement = Arrangement.spacedBy(if (compactViewport) 2.dp else 4.dp)) {
-        Text(strings.get(R.string.ui_categories), fontSize = if (compactViewport) 11.sp else 13.sp,
-            fontWeight = FontWeight.SemiBold, lineHeight = if (compactViewport) 14.sp else 18.sp,
-            modifier = Modifier.padding(bottom = if (compactViewport) 0.dp else 3.dp))
+        Text(strings.get(R.string.ui_categories), style = if (compactViewport) labelStyle else type.labelLarge,
+            fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = if (compactViewport) 0.dp else 3.dp))
         @Composable fun CategoryEntry(label: String, entryModifier: Modifier = Modifier) {
             val count = searched.count { (label == "全部" || it.category == label) && (!attention || it.status(days).attention) }
             val background by animateColorAsState(if (category == label) palette.accent else palette.panel,
@@ -693,36 +722,49 @@ private fun CategoryPanel(items: List<StockItem>, days: Int, query: String, cate
                 tween(AppMotion.Quick, easing = AppMotion.easing), label = "ring-category-border")
             val foreground by animateColorAsState(if (category == label) colors.onPrimary else colors.onSurface,
                 tween(AppMotion.Quick, easing = AppMotion.easing), label = "ring-category-foreground")
-            Row(entryModifier.fillMaxWidth().height(24.dp).clip(RoundedCornerShape(7.dp))
+            Row(entryModifier.fillMaxWidth().heightIn(min = if (compactViewport) 24.dp else 27.dp).clip(RoundedCornerShape(7.dp))
                 .background(background)
                 .border(1.dp, border, RoundedCornerShape(7.dp))
                 .testTag("ring-category-$label").semantics { selected = category == label; contentDescription = strings.get(R.string.ui___items, strings.label(label), count) }
-                .motionClickable { select(label) }.padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(strings.label(label), fontSize = 10.sp, lineHeight = 14.sp, color = foreground,
-                    modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(count.toString(), fontSize = 10.sp, lineHeight = 14.sp, color = foreground)
+                .motionClickable { select(label) }.padding(horizontal = entryInset, vertical = if (compactViewport) 1.dp else 2.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(strings.label(label), style = labelStyle, color = foreground,
+                    modifier = Modifier.weight(1f), maxLines = labelLines, overflow = TextOverflow.Ellipsis)
+                Text(count.toString(), style = countStyle, color = foreground)
             }
         }
         if (compactViewport) listOf(listOf("全部", "食品", "药品"), listOf("日用品", "其他")).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { row.forEach { CategoryEntry(it, Modifier.weight(1f)) } }
         } else listOf("全部", "食品", "日用品", "药品", "其他").forEach { CategoryEntry(it) }
-        HorizontalDivider(color = colors.outlineVariant, modifier = Modifier.padding(vertical = 2.dp))
+        HorizontalDivider(color = colors.outlineVariant, modifier = Modifier.padding(vertical = if (compactViewport) 1.dp else 2.dp))
         @Composable fun AttentionEntry(entryModifier: Modifier = Modifier) {
-            Row(entryModifier.height(27.dp).testTag("ring-attention").semantics {
+            Row(entryModifier.heightIn(min = if (compactViewport) 24.dp else 28.dp).testTag("ring-attention").semantics {
                 toggleableState = if (attention) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off
                 contentDescription = strings.get(R.string.ui_needs_attention)
-            }.motionClickable { toggle(!attention) }, verticalAlignment = Alignment.CenterVertically) {
-                Text(if (attention) "☑" else "□", fontSize = 13.sp, color = colors.primary)
-                Text(strings.get(R.string.ui_needs_attention), fontSize = 10.sp, lineHeight = 14.sp,
-                    modifier = Modifier.weight(1f).padding(start = 3.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(searched.count { (category == "全部" || it.category == category) && it.status(days).attention }.toString(), fontSize = 10.sp, color = colors.onSurfaceVariant)
+            }.motionClickable { toggle(!attention) }.padding(horizontal = controlInset, vertical = if (compactViewport) 1.dp else 2.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Box(Modifier.size(14.dp).border(1.dp, colors.primary, RoundedCornerShape(2.dp)),
+                    contentAlignment = Alignment.Center) {
+                    if (attention) Icon(Icons.Default.Check, contentDescription = null,
+                        modifier = Modifier.size(12.dp), tint = colors.primary)
+                }
+                Text(strings.get(R.string.ui_needs_attention), style = labelStyle,
+                    modifier = Modifier.weight(1f), maxLines = labelLines, overflow = TextOverflow.Ellipsis)
+                Text(searched.count { (category == "全部" || it.category == category) && it.status(days).attention }.toString(),
+                    style = countStyle, color = colors.onSurfaceVariant)
             }
         }
         @Composable fun OrderEntry(entryModifier: Modifier = Modifier) {
             Box(entryModifier) {
-                Text("${strings.label(order.title)} ⌄", fontSize = 10.sp, lineHeight = 14.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().height(26.dp).testTag("ring-order").motionClickable { expanded = true }.padding(top = 5.dp))
+                Row(Modifier.fillMaxWidth().heightIn(min = if (compactViewport) 24.dp else 28.dp)
+                    .testTag("ring-order").motionClickable { expanded = true }
+                    .padding(horizontal = controlInset, vertical = if (compactViewport) 1.dp else 2.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(strings.label(order.title), Modifier.weight(1f, fill = false), style = labelStyle,
+                        maxLines = labelLines, overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = null,
+                        modifier = Modifier.size(if (compactViewport) 12.dp else 16.dp), tint = colors.onSurfaceVariant)
+                }
                 DropdownMenu(expanded, { expanded = false }) { RingOrder.entries.forEach { option -> DropdownMenuItem(text = { Text(strings.label(option.title)) }, onClick = { sort(option); expanded = false }) } }
             }
         }
@@ -732,7 +774,7 @@ private fun CategoryPanel(items: List<StockItem>, days: Int, query: String, cate
         } else {
             AttentionEntry(Modifier.fillMaxWidth()); OrderEntry()
         }
-        if (items.isEmpty()) Text(strings.get(R.string.ui___add_item), fontSize = 10.sp, lineHeight = 17.sp, color = colors.primary,
-            modifier = Modifier.fillMaxWidth().height(28.dp).testTag("ring-add-inside").motionClickable(onClick = add).padding(top = 5.dp))
+        if (items.isEmpty()) Text(strings.get(R.string.ui___add_item), style = labelStyle, color = colors.primary,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 28.dp).testTag("ring-add-inside").motionClickable(onClick = add).padding(top = 4.dp))
     }
 }

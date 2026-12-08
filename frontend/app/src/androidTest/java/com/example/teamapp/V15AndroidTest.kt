@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.AgentResultCards
+import com.example.teamapp.ui.MagicApp
 import com.example.teamapp.ui.V15ReminderCenter
 import com.example.teamapp.ui.i18n.AppLanguageProvider
 import com.example.teamapp.ui.theme.TeamAppTheme
@@ -116,6 +117,55 @@ class V15AndroidTest {
         compose.onNodeWithText("标为已读").performClick()
         compose.onNodeWithText("已读 · $checked").assertExists()
         assertTrue(handled)
+    }
+
+    @Test fun homePreviewsThreeNotificationsAndHistoryLoadsMoreOnScroll() {
+        val reminders = (1..22).map { index ->
+            JSONObject().put("id", UUID.randomUUID().toString()).put("name", "通知测试 $index")
+                .put("kind", "expiry").put("reason", "DATE_NEAR_EXPIRY").put("status", "resolved")
+                .put("priority", 2).put("created_at", checked)
+        }
+        val firstPageCursor = reminders[19].getString("id")
+        val route = "/api/v1/households/$home/reminders"
+        fun page(items: List<JSONObject>, next: String? = null) = JSONObject()
+            .put("items", JSONArray(items)).put("next_cursor", next ?: JSONObject.NULL)
+        val fake = object : CloudApi(BuildConfig.CLOUD_API_URL) {
+            override suspend fun householdCapabilities(householdId: String): JSONObject {
+                assertEquals(home, householdId)
+                return JSONObject().put("v15_reminders", true)
+            }
+
+            override suspend fun request(method: String, path: String, body: JSONObject?): JSONObject {
+                assertEquals("GET", method)
+                return when (path) {
+                    "$route/today" -> page(emptyList()).put("summary", JSONObject().put("total", 1))
+                    "$route?limit=3" -> page(reminders.take(3), reminders[2].getString("id"))
+                    "$route?limit=20" -> page(reminders.take(20), firstPageCursor)
+                    "$route?limit=20&cursor=$firstPageCursor" -> page(reminders.drop(20))
+                    else -> error("Unexpected request $path")
+                }
+            }
+        }
+        val context = scopedContext()
+        val store = InventoryStore(context, CloudStore(context) { _, _ -> fake })
+        compose.setContent { TeamAppTheme(darkTheme = false) { MagicApp(store) } }
+
+        val more = compose.onNodeWithTag("v15-open-reminders").performScrollTo().assertTextEquals("查看更多")
+        val card = compose.onNodeWithTag("home-reminders").getUnclippedBoundsInRoot()
+        val action = more.getUnclippedBoundsInRoot()
+        val lastPreview = compose.onNodeWithText("通知测试 3").getUnclippedBoundsInRoot()
+        assertEquals((lastPreview.left - card.left).value, (card.right - action.right).value, 0.5f)
+        assertTrue(action.top > lastPreview.bottom && action.bottom <= card.bottom)
+        compose.onAllNodesWithText("即将到达登记有效日期").assertCountEquals(3)
+        compose.onNodeWithText("共 1 条", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("通知测试 4").assertDoesNotExist()
+
+        more.performClick()
+        compose.onNodeWithText("消息通知").assertIsDisplayed()
+        val history = compose.onNodeWithTag("v15-reminder-center")
+        history.performScrollToIndex(20)
+        history.performScrollToNode(hasText("通知测试 22"))
+        compose.onNodeWithText("通知测试 22").assertIsDisplayed()
     }
 
     @Test fun committedPurchaseSurvivesRestartAndUsesTheEditedOrderOnce() = runBlocking {

@@ -13,6 +13,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -37,22 +38,26 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.teamapp.data.*
 import com.example.teamapp.R
 import com.example.teamapp.ui.theme.LocalLightDesign
+import com.example.teamapp.ui.theme.PageGutter
 import com.example.teamapp.ui.theme.appearanceFade
 import com.example.teamapp.ui.i18n.AppLanguageProvider
 import com.example.teamapp.ui.ring.RingInventoryPage
 import com.example.teamapp.ui.ring.RingArrival
-import com.example.teamapp.ui.ring.InventoryDetailContent
+import com.example.teamapp.ui.ring.InventoryDetailHeader
+import com.example.teamapp.ui.ring.InventoryProductContent
+import com.example.teamapp.ui.ring.RingPalette
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -63,21 +68,35 @@ internal val Red: Color
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MagicApp(store: InventoryStore, startInHousehold: Boolean = false, onOpenAuth: () -> Unit = {}) {
-    AppLanguageProvider(store.language) { MagicAppContent(store, startInHousehold, onOpenAuth) }
+fun MagicApp(
+    store: InventoryStore,
+    startInHousehold: Boolean = false,
+    onProfileAuthComplete: () -> Unit = {},
+    onOpenAuth: () -> Unit = {},
+) {
+    AppLanguageProvider(store.language) { MagicAppContent(store, startInHousehold, onProfileAuthComplete, onOpenAuth) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, onOpenAuth: () -> Unit) {
+private fun MagicAppContent(
+    store: InventoryStore,
+    startInHousehold: Boolean,
+    onProfileAuthComplete: () -> Unit,
+    onOpenAuth: () -> Unit,
+) {
     val strings = rememberUiStrings()
     val householdScope = store.cloud.scopeKey
     val v15 = store.cloud.v15.flags
     var reminderDay by remember(householdScope, store.cloud.expired) { mutableStateOf<V15ReminderDay?>(null) }
+    var reminderPreview by remember(householdScope, store.cloud.expired) { mutableStateOf<List<V15Reminder>?>(null) }
     var reminderRevision by remember(householdScope) { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableIntStateOf(if (startInHousehold) 3 else 0) }
+    var profilePages by rememberSaveable { mutableStateOf(if (startInHousehold) listOf("我的家庭") else emptyList()) }
     var panel by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailBatchId by remember(householdScope) { mutableStateOf<String?>(null) }
+    var detailProductId by remember(householdScope) { mutableStateOf<String?>(null) }
     var inventoryDetailVisible by remember { mutableStateOf(false) }
     var ringArrival by remember(store.cloud.scopeKey) { mutableStateOf<RingArrival?>(null) }
     var purchaseStamp by remember(store, householdScope) { mutableStateOf<StampedPurchase<Purchase>?>(null) }
@@ -97,6 +116,15 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val pageStates = rememberSaveableStateHolder()
+    fun openProfilePage(route: String) {
+        if (profilePages.lastOrNull() == route) return
+        focus.clearFocus()
+        profilePages = profilePages + route
+    }
+    fun closeProfilePage() {
+        focus.clearFocus()
+        profilePages = profilePages.dropLast(1)
+    }
     LaunchedEffect(store.cloud.scopeKey) {
         panel = null; selected = null
         store.cloud.assistant.bind(); store.cloud.planningFacts.bind()
@@ -111,6 +139,12 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
     LaunchedEffect(householdScope, v15.reminders, store.cloud.lastSync, reminderRevision) {
         reminderDay = if (v15.reminders) try { store.cloud.v15.today(householdScope) }
         catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) { null } else null
+    }
+    LaunchedEffect(householdScope, v15.reminders, store.cloud.lastSync, reminderRevision) {
+        reminderPreview = if (v15.reminders) try {
+            store.cloud.v15.reminders(householdScope, limit = HomeReminderPreviewLimit).items
+        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
         catch (_: Exception) { null } else null
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -137,11 +171,25 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
         tab = value
     }
     val notify: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(strings.label(if (store.cloud.signedIn) message else store.storageError ?: message)) } }
+    val notifyQuickAdd: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(InventoryQuickAddNotice(message)) } }
     val notifyInventorySaved: (String) -> Unit = { message ->
         if (!store.cloud.signedIn && store.storageError != null) notify(message)
         else scope.launch { snackbar.showSnackbar(InventorySavedNotice(strings.label(message))) }
     }
-    val openItem: (StockItem) -> Unit = { selected = it.id; panel = "详情" }
+    val products = if (store.cloud.signedIn) store.cloud.products else store.localProducts
+    fun productForBatch(id: String) = products.firstOrNull { product -> product.batches.any { it.id == id } }
+    val openItem: (StockItem) -> Unit = { batch ->
+        detailBatchId = batch.id
+        detailProductId = productForBatch(batch.id)?.id
+        panel = null
+    }
+    val detailProduct = detailBatchId?.let { id ->
+        productForBatch(id) ?: products.firstOrNull { it.id == detailProductId }
+            ?: store.items.firstOrNull { it.id == id }?.let { batch ->
+                CloudProduct("unlinked:${batch.id}", batch.name, batch.specification, batch.unit,
+                    batch.category, batch.version, listOf(batch))
+            }
+    }
     val assistantPage = when (tab) { 1 -> "inventory"; 2 -> "shopping"; 3 -> "household"; else -> "home" }
     val navigateAssistant: (String) -> Unit = { destination ->
         panel = null
@@ -157,26 +205,62 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
             panel = "AI 智能管家"
         } else panel = route
     }
+    val openItemAction: (StockItem, String) -> Unit = { batch, route ->
+        selected = batch.id
+        openPanel(route)
+    }
     val item = store.items.firstOrNull { it.id == selected }
     // A deleted item's sheet keeps its last frame while sliding off screen.
     var retainedItem by remember(selected) { mutableStateOf(item) }
     SideEffect { if (item != null) retainedItem = item }
     val sheetItem = item ?: retainedItem
     val pageTravel = with(LocalDensity.current) { 28.dp.roundToPx() }
+    val remindersTitle = strings.get(if (v15.reminders) R.string.ui_notifications else R.string.ui_alerts)
+    BackHandler(profilePages.isNotEmpty()) { closeProfilePage() }
     BackHandler(panel != null) { closePanel() }
-    HouseholdNavigation(store, snackbar, notify, startInHousehold, onOpenAuth, openItem) { openHousehold ->
+    ProfileNavigation(profilePages) { pages ->
+        val route = pages.lastOrNull()
+        if (route != null) {
+            val close: () -> Unit = { if (profilePages == pages) closeProfilePage() }
+            when (route) {
+                "我的家庭" -> HouseholdPage(store, snackbar, notify, onOpenAuth, close, openItem)
+                "登录 / 注册" -> AuthScreen(store, onBack = close) {
+                    if (profilePages == pages) {
+                        selectTab(0)
+                        close()
+                        onProfileAuthComplete()
+                    }
+                }
+                else -> {
+                    val title = when (route) {
+                        "提醒" -> remindersTitle
+                        "库存检测规则" -> strings.get(R.string.ui_stock_rules)
+                        else -> strings.label(route)
+                    }
+                    ProfileSubpage(title, snackbar, close) {
+                        when {
+                            route != "提醒" -> SettingsPanel(store, route, notify, onReminderChanged = { reminderRevision++ }, close = close)
+                            v15.reminders -> V15ReminderCenter(store.cloud, openItem,
+                                openPreferences = { openProfilePage("消息通知") }, changed = { reminderRevision++ })
+                            else -> Attention(store, openItem)
+                        }
+                    }
+                }
+            }
+            return@ProfileNavigation
+        }
         AssistantPullLayer(tab, panel == null && !inventoryDetailVisible, store, conversation, snackbar, notify,
             navigate = navigateAssistant, page = assistantPage) { headerModifier ->
             Scaffold(snackbarHost = { InventoryFeedbackHost(snackbar) }, bottomBar = {
                 AppNavigation(tab) { selectTab(it) }
             }) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding)) {
-                    AppHeader(tab, store, { panel = "提醒" }, headerModifier,
+                    AppHeader(tab, store, { if (tab == 3) openProfilePage("提醒") else panel = "提醒" }, headerModifier,
                         cloudReminderCount = if (v15.reminders) reminderDay?.unread ?: 0 else null)
                     CloudStatus(store, onOpenAuth)
                     if (store.storageError != null && !store.cloud.signedIn) {
-                        Text(store.storageError!!, color = Red, modifier = Modifier.padding(22.dp))
-                        Button(onClick = { panel = "隐私与安全" }, modifier = Modifier.padding(horizontal = 22.dp)) { Text(strings.get(R.string.ui_export___manage_data)) }
+                        Text(store.storageError!!, color = Red, modifier = Modifier.padding(PageGutter))
+                        Button(onClick = { panel = "隐私与安全" }, modifier = Modifier.padding(horizontal = PageGutter)) { Text(strings.get(R.string.ui_export___manage_data)) }
                     } else HouseholdPullRefresh(
                         enabled = store.cloud.signedIn && !store.cloud.expired && panel == null && !inventoryDetailVisible,
                         busy = store.cloud.busy,
@@ -193,31 +277,52 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
                                 Box(Modifier.fillMaxSize().motionInput(page == tab)) {
                                     when (page) {
                                         0 -> Home(store, openItem, { selectTab(1) }, ::openPanel,
-                                            { initialQuestion = it; panel = "AI 智能管家" }, reminderDay = reminderDay)
-                                        1 -> RingInventoryPage(store, { stockItem, route -> selected = stockItem.id; openPanel(route) },
-                                            { panel = "手动添加" }, notify, active = page == tab,
+                                            { initialQuestion = it; panel = "AI 智能管家" },
+                                            reminderPreview = if (v15.reminders) reminderPreview ?: reminderDay?.items else null)
+                                        1 -> RingInventoryPage(store, openItemAction,
+                                            { panel = "手动添加" }, notify, active = page == tab && detailProduct == null,
                                             actionPanelVisible = panel != null,
                                             onDetailVisibilityChanged = { inventoryDetailVisible = it },
                                             arrival = ringArrival.takeIf { page == tab },
-                                            onArrivalFinished = { if (ringArrival === it) ringArrival = null })
+                                            onArrivalFinished = { if (ringArrival === it) ringArrival = null },
+                                            notifyQuickAdd = notifyQuickAdd)
                                         2 -> if (store.cloud.signedIn) {
                                             CloudShopping(store, { id, p -> selected = id; panel = p }, notify)
                                         } else {
                                             GuestShoppingPage(store, { id, p -> selected = id; panel = p }, notify,
                                                 purchaseStamp, showPurchaseStamp)
                                         }
-                                        3 -> ProfilePage(store) { route ->
-                                            when (route) {
-                                                "我的家庭" -> openHousehold()
-                                                "登录 / 注册" -> onOpenAuth()
-                                                else -> panel = route
-                                            }
-                                        }
+                                        3 -> ProfilePage(store, ::openProfilePage)
                                     }
                                 }
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+    if (detailProduct != null) {
+        val light = LocalLightDesign.current
+        val palette = remember(light) { RingPalette(if (light) 1f else 0f) }
+        val closeDetail = { detailBatchId = null }
+        val openedBatchId = detailBatchId
+        Dialog(onDismissRequest = closeDetail, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)
+                    .appearanceFade().testTag("inventory-detail-card").semantics { paneTitle = strings.label("详情") },
+                shape = RoundedCornerShape(24.dp), color = palette.panel,
+                border = BorderStroke(1.dp, palette.line), shadowElevation = 5.dp,
+            ) {
+                Column {
+                    InventoryDetailHeader(closeDetail)
+                    InventoryProductContent(store, detailProduct, scope, notify, panel != null,
+                        notifyQuickAdd = notifyQuickAdd,
+                        onConsumed = { remaining ->
+                            if (detailBatchId == openedBatchId) detailBatchId = remaining?.id
+                        },
+                        onItemAction = openItemAction,
+                    )
                 }
             }
         }
@@ -236,17 +341,19 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface) {
             Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).imePadding().motionInput(!closingPanel)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = PageGutter), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppMotionContent(panel.orEmpty(), Modifier.weight(1f), label = "panel-title") { title ->
                         Text(when (title) {
                             "AI 智能管家" -> strings.get(R.string.brand_assistant_title)
+                            "提醒" -> remindersTitle
                             "库存检测规则" -> strings.get(R.string.ui_stock_rules)
                             "知识依据" -> strings.tr("知识依据", "Knowledge sources")
                             "采购建议" -> strings.tr("采购建议", "Purchase suggestions")
                             "核对标签与保存条件" -> strings.tr("核对标签与保存条件", "Review label and storage facts")
                             else -> strings.label(title)
                         },
-                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                     }
                     TextButton(onClick = { closePanel() }) { Text(strings.get(R.string.ui_close_2)) }
                 }
@@ -261,8 +368,7 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
                                 closePanel(added?.let(::RingArrival))
                             }
                         }
-                        "编辑物品" -> sheetItem?.let { Editor(store, it, notify = notifyInventorySaved, onSaved = { focus.clearFocus(); panel = "详情" }) }
-                        "详情" -> sheetItem?.let { Detail(store, it, { panel = it }, notify, close = { closePanel() }) }
+                        "编辑物品" -> sheetItem?.let { Editor(store, it, notify = notifyInventorySaved, onSaved = { closePanel() }) }
                         "资料与盘点", "核对标签与保存条件" -> sheetItem?.let {
                             PlanningFactsPanel(store.cloud, it, initialSection = if (route == "核对标签与保存条件") "risk_facts" else "preferences",
                                 adjust = { panel = "盘点修正" })
@@ -272,7 +378,7 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
                         }
                         "采购建议" -> if (store.cloud.signedIn) V15PurchasePanel(store.cloud)
                         "消费流水" -> ConsumptionEventsPanel(store.cloud, sheetItem?.id.orEmpty())
-                        "批次操作" -> sheetItem?.let { BatchOperationsPanel(store.cloud, it, "ASK") }
+                        "开封" -> sheetItem?.let { BatchOperationsPanel(store.cloud, it, "OPEN") }
                         "盘点修正" -> sheetItem?.let { QuantityAction(store, it, route, notify) { closePanel() } }
                         "加入采购清单", "调整采购数量", "购买入库", "增加库存", "消耗库存" -> sheetItem?.let {
                             QuantityAction(store, it, route, notify,
@@ -290,37 +396,61 @@ private fun MagicAppContent(store: InventoryStore, startInHousehold: Boolean, on
 }
 
 @Composable
-private fun HouseholdNavigation(
-    store: InventoryStore,
-    snackbar: SnackbarHostState,
-    notify: (String) -> Unit,
-    initiallyOpen: Boolean,
-    onOpenAuth: () -> Unit,
-    onOpenItem: (StockItem) -> Unit,
-    mainPage: @Composable (openHousehold: () -> Unit) -> Unit
+private fun ProfileNavigation(
+    pages: List<String>,
+    content: @Composable (List<String>) -> Unit,
 ) {
-    var householdOpen by rememberSaveable { mutableStateOf(initiallyOpen) }
-    val focus = LocalFocusManager.current
-    val goBack = {
-        focus.clearFocus()
-        householdOpen = false
-    }
-    BackHandler(enabled = householdOpen, onBack = goBack)
     AnimatedContent(
-        targetState = householdOpen,
+        targetState = pages,
         modifier = Modifier.fillMaxSize().clipToBounds(),
         transitionSpec = {
-            val direction = if (targetState) 1 else -1
+            val direction = if (targetState.size > initialState.size) 1 else -1
             val slide = tween<IntOffset>(AppMotion.Page, easing = AppMotion.easing)
             (slideInHorizontally(slide) { direction * it } togetherWith
                 slideOutHorizontally(slide) { -direction * it }).using(null)
         },
-        label = "household-navigation"
-    ) { household ->
-        val pageTag = if (household) "household-page" else "main-tabs-page"
-        Box(Modifier.fillMaxSize().testTag(pageTag).motionInput(household == householdOpen)) {
-            if (household) HouseholdPage(store, snackbar, notify, onOpenAuth = onOpenAuth, onBack = goBack, onOpenItem = onOpenItem)
-            else mainPage { householdOpen = true }
+        label = "profile-navigation",
+    ) { stack ->
+        val pageTag = when (val destination = stack.lastOrNull()) {
+            null -> "main-tabs-page"
+            "我的家庭" -> "household-page"
+            else -> "profile-page-$destination"
+        }
+        Box(Modifier.fillMaxSize().testTag(pageTag).motionInput(stack == pages)) {
+            content(stack)
+        }
+    }
+}
+
+@Composable
+private fun ProfileSubpage(
+    title: String,
+    snackbar: SnackbarHostState,
+    close: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val strings = rememberUiStrings()
+    val light = LocalLightDesign.current
+    val ink = if (light) DesignInk else DarkInk
+    Scaffold(
+        modifier = Modifier.fillMaxSize().imePadding(),
+        snackbarHost = { InventoryFeedbackHost(snackbar) },
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    .background(if (light) DesignHeaderColor else DarkHeaderColor)
+                    .padding(horizontal = PageGutter, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = ink)
+                TextButton(onClick = close, colors = ButtonDefaults.textButtonColors(contentColor = ink)) {
+                    Text(strings.get(R.string.ui_close_2))
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         }
     }
 }
@@ -334,7 +464,7 @@ internal fun Empty(title: String, subtitle: String) {
 private fun Attention(store: InventoryStore, open: (StockItem) -> Unit) {
     val strings = rememberUiStrings()
     val rows = store.items.filter { val s = it.status(store.reminderDays); (s.low && store.notifications[0]) || (s.soon && store.notifications[1]) || (s.expired && store.notifications[2]) }.sortedBy { it.status(store.reminderDays).priority }
-    LazyColumn(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(PageGutter), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (rows.isEmpty()) item { Empty(strings.get(R.string.ui_no_alerts_need_attention), strings.get(R.string.ui_manage_alert_types_in_me)) }
         items(rows, key = { it.id }) { item -> Column(Modifier.animateItem()) { StockRow(item, store.reminderDays) { open(item) }; Text(reasons(item, store.reminderDays, strings = strings), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp)) } }
     }
@@ -350,19 +480,6 @@ internal fun reasons(item: StockItem, days: Int, concise: Boolean = false, strin
         if (!s.attention) add(strings.get(R.string.ui_stock_status_is_normal))
         if (item.expiry.isBlank()) add(strings.get(R.string.ui_no_expiry_date_set))
     }.joinToString(if (concise) if (strings.english) "; " else "；" else "\n")
-}
-
-@Composable
-internal fun Detail(store: InventoryStore, item: StockItem, open: (String) -> Unit, notify: (String) -> Unit, close: () -> Unit,
-    reveal: (Int) -> Modifier = { Modifier }) {
-    val strings = rememberUiStrings()
-    var deleting by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val operationId = rememberSaveable(item.id) { java.util.UUID.randomUUID().toString() }
-    InventoryDetailContent(store, item, open, { deleting = true }, reveal)
-    if (deleting) Confirm(strings.get(R.string.ui_delete, item.name), if (store.cloud.signedIn) strings.get(R.string.ui_remove_this_batch_from_inventory__the) else strings.get(R.string.ui_the_stock_record__quantity_history_and), { deleting = false }) {
-        scope.launch { runCatching { store.deleteItemSynced(item, operationId) }.onSuccess { notify(strings.get(R.string.ui_deleted, item.name)); close() }.onFailure { notify(it.message ?: strings.get(R.string.ui_could_not_delete)) }; deleting = false }
-    }
 }
 
 @Composable
@@ -390,7 +507,8 @@ private fun QuantityAction(store: InventoryStore, item: StockItem, mode: String,
         })
     }
     var error by remember { mutableStateOf("") }
-    Column(Modifier.padding(22.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = PageGutter, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(item.name, style = MaterialTheme.typography.titleLarge)
         val inventoryCount = mode in setOf("增加库存", "消耗库存", "盘点修正")
         Text(if (inventoryCount) strings.tr("当前在库件数：${item.quantity.display()}", "Items in stock: ${item.quantity.display()}") else strings.get(R.string.ui_current_stock, currentQuantity.display(), item.unit))
@@ -457,7 +575,7 @@ internal fun Chat(store: InventoryStore, conversation: androidx.compose.runtime.
     }
     LaunchedEffect(initial) { if (initial.isNotBlank()) { send(initial); consumed() } }
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).padding(horizontal = 22.dp)) {
+        Column(Modifier.weight(1f).padding(horizontal = PageGutter)) {
             AssistantChatHeader(toolsExpanded, toggle = {
                 toolsExpanded = !toolsExpanded
                 if (toolsExpanded) scope.launch { scroll.animateScrollToItem(0) }
@@ -475,7 +593,7 @@ internal fun Chat(store: InventoryStore, conversation: androidx.compose.runtime.
                 if (conversation.isEmpty()) item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                            Text(strings.get(R.string.ui_what_would_you_like_to_check), fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp)
+                            Text(strings.get(R.string.ui_what_would_you_like_to_check), style = MaterialTheme.typography.titleMedium)
                         }
                     }
                 }

@@ -51,7 +51,6 @@
     <string name="ui_log_in">去登录</string>
     <string name="ui_sign_up">去注册</string>
     <string name="ui_continue_as_guest">以游客身份体验</string>
-    <string name="ui_log_in_for_household_cloud_data">登录后可与家人共享库存。游客数据仅保存在本机。</string>
     <string name="ui_data_and_privacy">数据与隐私说明</string>
     <string name="ui_reset_password">找回密码</string>
     <string name="ui_got_it">知道了</string>
@@ -221,6 +220,7 @@
     <string name="ui_appearance_saved">外观已保存</string>
     <string name="ui_units_are_set_per_item_and">计量单位按物品分别填写，不同单位不会自动换算。\n本机数据随每次确认保存，无需额外保存。</string>
     <string name="ui_welcome_home_2">欢迎回家</string>
+    <string name="ui_home_welcome_subtitle">和 Mew 一起查库存，看看哪些快到期、哪些该补货。</string>
     <string name="ui_mmm_d">M月d日</string>
     <string name="ui_items___need_attention">%1$s · %2$s 种待关注</string>
     <string name="ui_keep_track_of_home">家的小物，记得清楚</string>

@@ -23,21 +23,23 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.teamapp.data.*
+import com.example.teamapp.ui.theme.PageGutter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.UUID
 
 @Composable
-internal fun CloudStatus(store: InventoryStore, onLogin: () -> Unit) {
+internal fun CloudStatus(store: InventoryStore, onLogin: () -> Unit, modifier: Modifier = Modifier.padding(horizontal = PageGutter)) {
     val strings = rememberUiStrings()
     val cloud = store.cloud
     if (cloud.signedIn && (cloud.error != null || cloud.expired)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
+        Column(Modifier.fillMaxWidth().then(modifier).padding(vertical = 4.dp)) {
             cloud.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             if (cloud.expired) TextButton(onClick = onLogin) { Text(strings.get(R.string.ui_log_in_again)) }
         }
@@ -75,7 +77,7 @@ internal fun CloudFamilyPanel(
                 name = home.name, role = strings.householdRole(home.role),
                 canRename = canManage && !cloud.expired, busy = cloud.busy
             ) { name ->
-                cloud.profile(requireNotNull(cloud.account).displayName, name)
+                cloud.profile(name = null, home = name)
                 notify(strings.get(R.string.ui_household_name_updated))
             }
         }
@@ -193,16 +195,27 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
     ShoppingPaperList(paperItems = if (history) 0 else maxOf(1, visibleEntries.size) + 2) {
         item(key = "shopping-toolbar") {
             Column(Modifier.padding(bottom = if (history) 12.dp else 20.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!history, { history = false }, label = { Text(strings.get(R.string.ui_to_buy)) })
-                    FilterChip(history, { history = true }, label = { Text(strings.get(R.string.ui_purchase_history)) })
-                    TextButton(onClick = { adding = true }, enabled = !cloud.busy && !cloud.expired) { Text(strings.get(R.string.ui_add_purchase)) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!history, { history = false }, modifier = Modifier.weight(1f), label = {
+                        Text(strings.get(R.string.ui_to_buy), Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                    })
+                    FilterChip(history, { history = true }, modifier = Modifier.weight(1f), label = {
+                        Text(strings.get(R.string.ui_purchase_history), Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                    })
                 }
-                if (history) Text(strings.itemCount(entries.size), style = MaterialTheme.typography.bodySmall)
-                if (!history && (cloud.v15.flags.procurement || cloud.assistant.purchaseEntries.isNotEmpty()))
-                    TextButton(onClick = { action("", "采购建议") }, modifier = Modifier.testTag("v15-open-purchase-suggestions")) {
-                        Text(strings.tr("查看采购建议", "Review purchase suggestions"))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { adding = true }, enabled = !cloud.busy && !cloud.expired,
+                        contentPadding = PaddingValues(horizontal = 8.dp)) { Text(strings.get(R.string.ui_add_purchase)) }
+                    if (history) Text(strings.itemCount(entries.size), Modifier.weight(1f),
+                        textAlign = TextAlign.End, style = MaterialTheme.typography.bodySmall)
+                    if (!history && (cloud.v15.flags.procurement || cloud.assistant.purchaseEntries.isNotEmpty())) {
+                        TextButton(onClick = { action("", "采购建议") }, modifier = Modifier.weight(1f, fill = false)
+                            .testTag("v15-open-purchase-suggestions"), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                            Text(strings.tr("查看采购建议", "Review purchase suggestions"))
+                        }
                     }
+                }
             }
         }
         if (!history) item(key = "shopping-title") { ShoppingPaperHeading(entries.size) }
@@ -221,18 +234,28 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
                         val preview = store.items.firstOrNull { it.id == entry.sourceId }
                             ?: StockItem(id = "shopping:${entry.id}", name = entry.name, quantity = entry.quantity, unit = entry.unit)
                         com.example.teamapp.ui.ring.RingItemIllustration(preview, Modifier.size(44.dp))
-                        Text(entry.name, style = MaterialTheme.typography.titleMedium)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(entry.name, style = MaterialTheme.typography.titleSmall)
+                            Text("${entry.quantity.display()} ${entry.unit}", style = MaterialTheme.typography.bodyMedium)
+                            Text(if (entry.purchased) strings.get(R.string.ui_recorded_the_purchase, if (entry.purchasedBy == cloud.account?.userId) strings.get(R.string.ui_me_actor) else strings.get(R.string.ui_household_member)) else strings.get(R.string.ui_added_by, if (entry.addedBy == cloud.account?.userId) strings.get(R.string.ui_me_actor) else strings.get(R.string.ui_household_member)),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                    Text("${entry.quantity.display()} ${entry.unit}")
-                    Text(if (entry.purchased) strings.get(R.string.ui_recorded_the_purchase, if (entry.purchasedBy == cloud.account?.userId) strings.get(R.string.ui_me_actor) else strings.get(R.string.ui_household_member)) else strings.get(R.string.ui_added_by, if (entry.addedBy == cloud.account?.userId) strings.get(R.string.ui_me_actor) else strings.get(R.string.ui_household_member)), style = MaterialTheme.typography.bodySmall)
-                    if (!entry.purchased) Row(Modifier.heightIn(min = 48.dp),
+                    if (!entry.purchased) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (stamp?.entry?.id == entry.id) PurchaseStamp()
                         else {
-                            Button(enabled = !cloud.busy && !cloud.expired,
-                                onClick = { purchasing = StampedPurchase(entry, entries.indexOf(entry)) }) { Text(strings.get(R.string.ui_receive)) }
-                            TextButton(enabled = !cloud.busy, onClick = { editing = entry }) { Text(strings.get(R.string.ui_adjust)) }
-                            TextButton(enabled = !cloud.busy, onClick = { removing = entry }) { Text(strings.get(R.string.ui_remove)) }
+                            val padding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            Button(enabled = !cloud.busy && !cloud.expired, modifier = Modifier.weight(1f), contentPadding = padding,
+                                onClick = { purchasing = StampedPurchase(entry, entries.indexOf(entry)) }) {
+                                Text(strings.get(R.string.ui_receive), textAlign = TextAlign.Center)
+                            }
+                            TextButton(enabled = !cloud.busy, onClick = { editing = entry }, modifier = Modifier.weight(1f), contentPadding = padding) {
+                                Text(strings.get(R.string.ui_adjust), textAlign = TextAlign.Center)
+                            }
+                            TextButton(enabled = !cloud.busy, onClick = { removing = entry }, modifier = Modifier.weight(1f), contentPadding = padding) {
+                                Text(strings.get(R.string.ui_remove), textAlign = TextAlign.Center)
+                            }
                         }
                     }
                 }
@@ -245,7 +268,7 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
             if (lowStock.isNotEmpty()) {
                 item(key = "shopping-low-stock-heading") {
                     Text(strings.tr("低库存补货", "Low-stock restock"), Modifier.padding(vertical = 12.dp),
-                        fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.titleMedium)
                 }
             }
             items(lowStock, key = { "recommend-${it.id}" }) { item ->

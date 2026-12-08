@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.teamapp.R
 import com.example.teamapp.ui.i18n.rememberUiStrings
 
@@ -54,7 +53,7 @@ internal fun AssistantChatHeader(expanded: Boolean, toggle: () -> Unit, showBran
         if (showBrand) {
             MewMascot(MewPose.Thinking, Modifier.size(32.dp).testTag("assistant-ip"), description = null)
             Text(strings.get(R.string.brand_assistant_title), Modifier.weight(1f).padding(start = 8.dp),
-                fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         } else Spacer(Modifier.weight(1f))
         FilledTonalButton(
             onClick = toggle,

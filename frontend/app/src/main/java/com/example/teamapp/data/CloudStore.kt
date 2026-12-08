@@ -23,6 +23,7 @@ class CloudStore(context: Context, private val apiFactory: (String, String) -> C
     private val cache = context.getSharedPreferences("magicvvu_cloud_cache", Context.MODE_PRIVATE)
     private val groupingOutbox = context.getSharedPreferences("mewstow_inventory_grouping_outbox_v1", Context.MODE_PRIVATE)
     private val mutex = Mutex()
+    private val foregroundMutex = Mutex()
     // Upgrades can retain an old tunnel session. Never forward its token to a new
     // origin or delete its encrypted envelope/cache; ask the user to log in again.
     var account by mutableStateOf(credentials.load()?.takeIf { saved ->
@@ -88,19 +89,32 @@ class CloudStore(context: Context, private val apiFactory: (String, String) -> C
         }.onFailure { items = emptyList(); shopping = emptyList(); error = "云端缓存不可读，请联网刷新；本机游客数据仍保留" }
     }
 
-    private suspend fun guarded(expireOnUnauthorized: Boolean = true, block: suspend () -> Unit) = mutex.withLock {
-        busy = true
-        error = null
-        try { block() }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (failure: Exception) {
-            if (expireOnUnauthorized && failure is CloudFailure && failure.status == 401 && account != null) {
-                expired = true
-                credentials.save(null)
+    private suspend fun guarded(
+        expireOnUnauthorized: Boolean = true,
+        inBackground: Boolean = false,
+        block: suspend () -> Unit,
+    ) {
+        suspend fun perform() = mutex.withLock {
+            if (!inBackground) error = null
+            try { block() }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) {
+                val sessionExpired = expireOnUnauthorized && failure is CloudFailure && failure.status == 401 && account != null
+                if (sessionExpired) {
+                    expired = true
+                    credentials.save(null)
+                }
+                if (!inBackground || sessionExpired) error = failure.message ?: "同步失败，请刷新后重试"
+                throw failure
             }
-            error = failure.message ?: "同步失败，请刷新后重试"
-            throw failure
-        } finally { busy = false }
+        }
+        if (inBackground) perform()
+        else foregroundMutex.withLock {
+            // Show a user action as busy even while it waits for a background read.
+            busy = true
+            try { perform() }
+            finally { busy = false }
+        }
     }
 
     suspend fun login(address: String, phone: String, password: String, name: String? = null) = guarded(expireOnUnauthorized = false) {
@@ -118,17 +132,20 @@ class CloudStore(context: Context, private val apiFactory: (String, String) -> C
         if (next.householdId.isNotBlank()) runCatching { refreshData() }.onFailure { error = "登录成功，家庭数据暂未同步：${it.message.orEmpty()}" }
     }
 
-    suspend fun refresh() {
-        if (!signedIn || expired) return
-        guarded {
-            val current = requireNotNull(account)
+    suspend fun refresh(inBackground: Boolean = false) {
+        val expectedScope = scopeKey
+        val expectedToken = account?.token ?: return
+        if (expired) return
+        guarded(inBackground = inBackground) {
+            val current = account ?: return@guarded
+            if (expired || scopeKey != expectedScope || current.token != expectedToken) return@guarded
             val api = localizedApi(current.address, current.token)
             val user = api.request("GET", "/api/v1/users/me")
             val homes = api.households()
             val selected = homes.firstOrNull { it.id == current.householdId } ?: homes.firstOrNull()
             val next = current.copy(displayName = user.getString("display_name"), householdId = selected?.id.orEmpty())
+            if (next != current) credentials.save(next)
             if (current.householdId != next.householdId) { items = emptyList(); shopping = emptyList(); products = emptyList(); productError = null; lastSync = "" }
-            credentials.save(next)
             account = next; households = homes
             if (selected != null) refreshData()
         }
@@ -247,15 +264,17 @@ class CloudStore(context: Context, private val apiFactory: (String, String) -> C
         val saved = groupingOutbox.getString(scopeKey, null) ?: return null
         // Invalid data is not discarded: it must continue to block another create.
         val json = JSONObject(saved)
-        return ProductGroupingWrite(scopeKey, json.getString("body"), json.optString("image"))
+        return ProductGroupingWrite(scopeKey, json.getString("body"), json.optString("image"),
+            json.stringOrEmpty("quick_add_product_id").ifBlank { null })
     }
-    suspend fun createGroupedInventory(review: ProductGroupingReview, match: ProductGroupingMatch?) {
+    suspend fun createGroupedInventory(review: ProductGroupingReview, match: ProductGroupingMatch?, quickAddProductId: String? = null) {
         require(review.scope == scopeKey && signedIn && !expired) { "账号或家庭已切换，请重新核对物品归类" }
         require(match == null || match in review.candidates) { "请选择本次核对过的库存物品" }
         check(pendingProductGrouping() == null) { "上次保存结果尚未核实，请先用原请求重试" }
         val body = groupedInventoryBody(review.item, match).toString()
-        val pending = ProductGroupingWrite(review.scope, body, review.item.image)
-        check(groupingOutbox.edit().putString(review.scope, JSONObject().put("body", body).put("image", pending.image).toString()).commit()) {
+        val pending = ProductGroupingWrite(review.scope, body, review.item.image, quickAddProductId)
+        val saved = JSONObject().put("body", body).put("image", pending.image).put("quick_add_product_id", quickAddProductId)
+        check(groupingOutbox.edit().putString(review.scope, saved.toString()).commit()) {
             "设备未能保存原请求，尚未提交，请检查存储空间"
         }
         replayGroupedInventory(pending)
@@ -297,7 +316,9 @@ class CloudStore(context: Context, private val apiFactory: (String, String) -> C
         return receipt
     }
     suspend fun manageFamily(action: String, memberId: String = "", confirmation: String = "") {
+        val expectedScope = scopeKey
         guarded {
+            require(expectedScope == scopeKey && !expired) { "账号或家庭已切换，请重新操作" }
             val a = requireNotNull(account); val api = localizedApi(a.address, a.token)
             val memberPath = "$root/members/${if (memberId.isBlank()) "" else UUID.fromString(memberId)}"
             when(action) {
@@ -408,10 +429,10 @@ class CloudStore(context: Context, private val apiFactory: (String, String) -> C
         it.request("POST", "$root/shopping-list/items/$id/purchase", JSONObject().put("actual_quantity", BigDecimal.valueOf(quantity).toPlainString())
             .put("storage_location", location.trim().ifBlank { null } ?: JSONObject.NULL).put("expires_on", expiry.trim().ifBlank { null } ?: JSONObject.NULL))
     }
-    suspend fun profile(name: String, home: String) {
+    suspend fun profile(name: String?, home: String) {
         mutate { api ->
             val a = requireNotNull(account)
-            if (name != a.displayName) {
+            if (name != null && name != a.displayName) {
                 val user = api.request("PATCH", "/api/v1/users/me", JSONObject().put("display_name", name.trim()))
                 val next = a.copy(displayName = user.getString("display_name"))
                 credentials.save(next); account = next

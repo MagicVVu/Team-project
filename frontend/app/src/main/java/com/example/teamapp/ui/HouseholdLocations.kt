@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.teamapp.ui.theme.PageGutter
 import com.example.teamapp.R
 import com.example.teamapp.data.InventoryStore
 import com.example.teamapp.data.StockItem
@@ -111,7 +112,7 @@ internal fun HouseholdLocationContents(items: List<StockItem>, onOpenItem: ((Sto
     val strings = rememberUiStrings()
     val colors = MaterialTheme.colorScheme
     LazyColumn(Modifier.fillMaxSize().testTag("household-location-contents"),
-        contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        contentPadding = PaddingValues(horizontal = PageGutter, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text(strings.locationItemCount(items.size), style = MaterialTheme.typography.titleMedium)
         }
@@ -124,12 +125,12 @@ internal fun HouseholdLocationContents(items: List<StockItem>, onOpenItem: ((Sto
                 Row(Modifier.fillMaxWidth().testTag("household-location-item-${item.id}").then(open).padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(item.name, style = MaterialTheme.typography.titleMedium)
+                        Text(item.name, style = MaterialTheme.typography.titleSmall)
                         val facts = listOf(strings.label(item.category), item.specification).filter { it.isNotBlank() }
-                        if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
+                        if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant)
                         if (item.expiry.isNotBlank()) Text(strings.get(R.string.ui_expires, item.expiry),
-                            style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
                     if (onOpenItem != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null,
                         tint = colors.onSurfaceVariant)

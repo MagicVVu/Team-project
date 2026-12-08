@@ -51,7 +51,6 @@
     <string name="ui_log_in">Log in</string>
     <string name="ui_sign_up">Sign up</string>
     <string name="ui_continue_as_guest">Continue as guest</string>
-    <string name="ui_log_in_for_household_cloud_data">Log in to share inventory with your household. Guest data stays on this device.</string>
     <string name="ui_data_and_privacy">Data and privacy</string>
     <string name="ui_reset_password">Reset password</string>
     <string name="ui_got_it">Got it</string>
@@ -221,6 +220,7 @@
     <string name="ui_appearance_saved">Appearance saved</string>
     <string name="ui_units_are_set_per_item_and">Units are set per item and are not converted automatically.\nLocal changes are saved after confirmation.</string>
     <string name="ui_welcome_home_2">Welcome home</string>
+    <string name="ui_home_welcome_subtitle">Mew helps you see what’s in stock, what’s expiring, and what to restock.</string>
     <string name="ui_mmm_d">MMM d</string>
     <string name="ui_items___need_attention">%1$s · %2$s need attention</string>
     <string name="ui_keep_track_of_home">Keep track of home</string>

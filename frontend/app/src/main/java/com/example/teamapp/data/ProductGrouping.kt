@@ -14,7 +14,8 @@ data class ProductGroupingMatch(val inventoryItemId: String, val name: String, v
 data class ProductGroupingReview(val scope: String, val item: StockItem, val candidates: List<ProductGroupingMatch>)
 
 /** An unknown result is recovered with the original body, never a newly edited form. */
-data class ProductGroupingWrite(val scope: String, val body: String, val image: String) {
+data class ProductGroupingWrite(val scope: String, val body: String, val image: String,
+    val quickAddProductId: String? = null) {
     val itemId get() = JSONObject(body).getString("id")
     val name get() = JSONObject(body).getString("name")
 }

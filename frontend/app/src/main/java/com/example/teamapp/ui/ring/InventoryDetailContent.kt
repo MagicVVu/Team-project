@@ -16,7 +16,6 @@ import com.example.teamapp.R
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.AppMotion
 import com.example.teamapp.ui.Photo
-import com.example.teamapp.ui.tr
 import com.example.teamapp.ui.i18n.rememberUiStrings
 
 /** The host still owns global edit/shopping/delete routes and its expansion animation. */
@@ -119,10 +118,6 @@ private fun InventoryDetailBody(store: InventoryStore, item: StockItem, open: (S
                     expandedId = null
                     open(if (store.purchases.any { it.itemId == item.id }) "调整采购数量" else "加入采购清单")
                 }, modifier = Modifier.fillMaxWidth().testTag("inventory-detail-shopping")) { Text(s.get(R.string.ui_preview_shopping)) }
-                if (store.cloud.v15.flags.advice) OutlinedButton(onClick = { expandedId = null; open("知识依据") },
-                    modifier = Modifier.fillMaxWidth().testTag("v15-open-knowledge")) {
-                    Text(s.tr("查看知识依据", "Review knowledge sources"))
-                }
                 TextButton(onClick = { expandedId = null; delete() }, modifier = Modifier.testTag("inventory-detail-delete")) { Text(s.get(R.string.ui_delete_item), color = colors.error) }
             }
         }

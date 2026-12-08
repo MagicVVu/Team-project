@@ -20,6 +20,7 @@ import com.example.teamapp.data.*
 import com.example.teamapp.R
 import com.example.teamapp.BuildConfig
 import com.example.teamapp.ui.i18n.LanguageSettings
+import com.example.teamapp.ui.theme.PageGutter
 import kotlinx.coroutines.launch
 
 @Composable
@@ -32,7 +33,8 @@ internal fun SettingsPanel(store: InventoryStore, page: String, notify: (String)
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) runCatching { val output = context.contentResolver.openOutputStream(uri) ?: error("无法打开文件"); output.bufferedWriter().use { it.write(store.export()) } }.onSuccess { notify(strings.get(R.string.ui_data_exported)) }.onFailure { notify(strings.get(R.string.ui_export_failed__try_again)) }
     }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = PageGutter, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (page) {
             "账号设置" -> {
                 var name by rememberSaveable { mutableStateOf(store.nickname) }

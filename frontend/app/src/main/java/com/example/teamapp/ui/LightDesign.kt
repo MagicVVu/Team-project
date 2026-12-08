@@ -25,6 +25,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.example.teamapp.R
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.theme.LocalLightDesign
+import com.example.teamapp.ui.theme.PageGutter
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.cos
@@ -84,7 +88,7 @@ internal fun AppNavigation(selected: Int, select: (Int) -> Unit) {
             val tabWidth = size.width / 4
             drawRoundRect(colors.primaryContainer, Offset(tabWidth * indicatorPosition.value, 0f), Size(tabWidth, size.height), CornerRadius(12.dp.toPx()))
         }
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             listOf("首页", "库存", "清单", "我的").forEachIndexed { index, label ->
                 val interaction = remember { MutableInteractionSource() }
                 val pressed by interaction.collectIsPressedAsState()
@@ -97,7 +101,7 @@ internal fun AppNavigation(selected: Int, select: (Int) -> Unit) {
                     tween(AppMotion.Quick), label = "light-nav-color"
                 )
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
                         .selectable(selected == index, interactionSource = interaction, indication = ripple(), role = Role.Tab, onClick = { select(index) })
                         .padding(vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -106,7 +110,8 @@ internal fun AppNavigation(selected: Int, select: (Int) -> Unit) {
                     Box(Modifier.size(30.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value }, contentAlignment = Alignment.Center) {
                         DesignGlyph(listOf("home", "shelf", "cart", "person")[index], Modifier.size(27.dp), foreground)
                     }
-                    Text(strings.label(label), color = foreground, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
+                    Text(strings.label(label), style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, color = foreground)
                 }
             }
         }
@@ -232,11 +237,14 @@ internal fun StockRow(item: StockItem, days: Int, action: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).semantics { role = Role.Button }.motionClickable(onClick = action), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, colors.outlineVariant), colors = CardDefaults.cardColors(containerColor = colors.surface)) {
         Row(Modifier.fillMaxWidth().background(colors.primaryContainer).padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(46.dp).background(colors.surface, RoundedCornerShape(11.dp)).border(1.dp, colors.outlineVariant, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) { StockItemImage(item, Modifier.size(34.dp)) }
-            Column(Modifier.weight(1f)) {
-                Text(item.name, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
-                Text(item.location, fontSize = 11.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 3.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(item.name, style = MaterialTheme.typography.titleSmall)
+                Text(item.location, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
-            Text("${item.quantity.display()} ${item.unit}", fontSize = 11.sp, lineHeight = 16.sp, color = colors.primary, modifier = Modifier.border(1.dp, colors.outline, RoundedCornerShape(7.dp)).padding(horizontal = 9.dp, vertical = 6.dp))
+            Text("${item.quantity.display()} ${item.unit}", style = MaterialTheme.typography.labelMedium,
+                color = colors.primary, textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 96.dp).border(1.dp, colors.outline, RoundedCornerShape(7.dp))
+                    .padding(horizontal = 9.dp, vertical = 6.dp))
         }
         Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             DesignFact(strings.get(R.string.ui_expiry_date), item.expiry.ifBlank { strings.get(R.string.ui_not_set) })
@@ -294,7 +302,10 @@ internal fun GuestShoppingPage(store: InventoryStore, action: (String, String) -
             }
         }
         val low = store.localProducts.filter { it.count < it.localMinimum }
-        if (low.isEmpty()) item(key = "recommendations-empty") { Text(strings.get(R.string.ui_no_items_are_below_their_minimum_2), fontSize = 12.sp, color = colors.onSurfaceVariant, modifier = Modifier.animateItem()) }
+        if (low.isEmpty()) item(key = "recommendations-empty") {
+            Text(strings.get(R.string.ui_no_items_are_below_their_minimum_2), style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant, modifier = Modifier.animateItem())
+        }
         items(low, key = { "recommendation-${it.id}" }) { product ->
             val source = product.localPurchaseSource(purchases)
             val alreadyPlanned = purchases.any { it.itemId == source.id }
@@ -302,10 +313,10 @@ internal fun GuestShoppingPage(store: InventoryStore, action: (String, String) -
             val minimum = product.localMinimum
             val unit = product.baseUnit
             SharedCard(colors.secondaryContainer, modifier = Modifier.animateItem().padding(bottom = 10.dp)) {
-                Text(product.name, fontWeight = FontWeight.Bold)
+                Text(product.name, style = MaterialTheme.typography.titleSmall)
                 Text(strings.get(R.string.ui_current___minimum_suggested_restock__at,
                     count.toString(), unit, minimum.display(), unit, (minimum - count).display(), unit),
-                    fontSize = 12.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
                 OutlinedButton(onClick = { action(source.id, if (alreadyPlanned) "调整采购数量" else "加入采购清单") }) {
                     Text(strings.get(if (alreadyPlanned) R.string.ui_on_list___adjust else R.string.ui_add_to_list))
                 }
@@ -323,51 +334,54 @@ private fun CompactPurchaseRow(
     val light = LocalLightDesign.current
     val muted = if (light) DesignMuted else DarkMuted
     var menuOpen by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(start = 3.dp, top = 2.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(34.dp).background(if (light) DesignSoft else DarkSoft, RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center) { illustration() }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(item.name, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${quantity.display()} ${item.unit}", fontSize = 11.sp, lineHeight = 16.sp, color = muted)
-            }
-            Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
-                if (stamped) PurchaseStamp(showStamp)
-                else Button(onClick = purchase, modifier = Modifier.height(32.dp), shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (light) DesignSoft else Color(0xFF3A4334),
-                        contentColor = if (light) DesignOlive else Color(0xFFD8E3CD)),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
-                    Text(strings.get(R.string.ui_receive), fontSize = 11.sp, lineHeight = 16.sp)
-                }
-            }
-            Box {
-                if (stamped) Spacer(Modifier.size(48.dp))
-                else IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)
-                    .semantics { contentDescription = strings.get(R.string.ui_more_actions_for, item.name) }) {
-                    DesignGlyph("more", Modifier.size(18.dp), muted)
-                }
-                DropdownMenu(expanded = menuOpen && !stamped, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text(strings.get(R.string.ui_adjust_quantity)) }, onClick = { menuOpen = false; adjust() })
-                    DropdownMenuItem(text = { Text(strings.get(R.string.ui_remove)) }, onClick = { menuOpen = false; remove() })
-                }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(36.dp).background(if (light) DesignSoft else DarkSoft, RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center) { illustration() }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("${quantity.display()} ${item.unit}", style = MaterialTheme.typography.bodySmall, color = muted)
+        }
+        Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+            if (stamped) PurchaseStamp(showStamp)
+            else Button(onClick = purchase, modifier = Modifier.heightIn(min = 40.dp), shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (light) DesignSoft else Color(0xFF3A4334),
+                    contentColor = if (light) DesignOlive else Color(0xFFD8E3CD)),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                Text(strings.get(R.string.ui_receive), textAlign = TextAlign.Center)
             }
         }
+        Box {
+            if (stamped) Spacer(Modifier.size(48.dp))
+            else IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)
+                .semantics { contentDescription = strings.get(R.string.ui_more_actions_for, item.name) }) {
+                DesignGlyph("more", Modifier.size(18.dp), muted)
+            }
+            DropdownMenu(expanded = menuOpen && !stamped, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(text = { Text(strings.get(R.string.ui_adjust_quantity)) }, onClick = { menuOpen = false; adjust() })
+                DropdownMenuItem(text = { Text(strings.get(R.string.ui_remove)) }, onClick = { menuOpen = false; remove() })
+            }
+        }
+    }
 }
 
 @Composable
 internal fun ProfilePage(store: InventoryStore, open: (String) -> Unit) {
     val strings = rememberUiStrings()
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PageGutter, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Card(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).semantics { role = Role.Button }.motionClickable { open("账号设置") }, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, colors.outlineVariant), colors = CardDefaults.cardColors(containerColor = colors.primaryContainer)) {
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                MewMascot(MewPose.Overview, Modifier.size(72.dp), strings.get(R.string.ui_mew_profile))
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(store.nickname, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
-                    if (store.family.isNotBlank()) Text(store.family, fontSize = 12.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-                    Text(if (store.cloud.signedIn) strings.get(R.string.ui_edit_cloud_profile) else strings.get(R.string.ui_edit_local_profile), fontSize = 10.sp, lineHeight = 16.sp, color = colors.primary, modifier = Modifier.padding(top = 6.dp))
+            Row(Modifier.padding(start = 16.dp, end = AssistantMascotWidth, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MewMascot(MewPose.Overview, Modifier.size(64.dp), strings.get(R.string.ui_mew_profile))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(store.nickname, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (store.family.isNotBlank()) Text(store.family, style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (store.cloud.signedIn) strings.get(R.string.ui_edit_cloud_profile) else strings.get(R.string.ui_edit_local_profile),
+                        style = MaterialTheme.typography.labelMedium, color = colors.primary)
                 }
             }
         }
@@ -377,7 +391,8 @@ internal fun ProfilePage(store: InventoryStore, open: (String) -> Unit) {
             "消息通知" to "bell", "隐私与安全" to "privacy-shield"
         ), open)
         ProfileMenu("支持与关于", listOf("帮助与反馈" to "help-chat", "关于 Mewstow" to "info"), open)
-        Text(strings.get(R.string.ui_every_little_thing__remembered), color = colors.onSurfaceVariant, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+        Text(strings.get(R.string.ui_every_little_thing__remembered), style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
     }
 }
 
@@ -385,8 +400,9 @@ internal fun ProfilePage(store: InventoryStore, open: (String) -> Unit) {
 private fun ProfileMenu(title: String, rows: List<Pair<String, String>>, open: (String) -> Unit) {
     val strings = rememberUiStrings()
     val colors = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(strings.label(title), color = colors.onSurfaceVariant, fontSize = 12.sp, lineHeight = 18.sp)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(strings.label(title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant,
+            modifier = Modifier.semantics { heading() })
         Card(modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, colors.outlineVariant),
             colors = CardDefaults.cardColors(containerColor = colors.surface), shape = RoundedCornerShape(14.dp)) {
             rows.forEachIndexed { index, (name, glyph) ->
@@ -395,8 +411,9 @@ private fun ProfileMenu(title: String, rows: List<Pair<String, String>>, open: (
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     DesignGlyph(glyph, Modifier.size(22.dp), colors.primary)
                     Text(if (name == "库存检测规则") strings.get(R.string.ui_stock_rules) else strings.label(name),
-                        Modifier.weight(1f), fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
-                    Text("›", fontSize = 22.sp, color = colors.onSurfaceVariant)
+                        Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null,
+                        modifier = Modifier.size(20.dp), tint = colors.onSurfaceVariant)
                 }
                 if (index != rows.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.outlineVariant.copy(alpha = 0.65f))
             }
@@ -413,9 +430,10 @@ private fun SharedCard(color: Color = MaterialTheme.colorScheme.surface, modifie
 
 @Composable
 private fun DesignSection(title: String, subtitle: String) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        if (subtitle.isNotEmpty()) Text(subtitle, fontSize = 10.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -423,9 +441,11 @@ private fun DesignSection(title: String, subtitle: String) {
 private fun DesignFact(label: String, value: String, color: Color = MaterialTheme.colorScheme.onSurface) {
     val strings = rememberUiStrings()
     val foreground by animateColorAsState(color, tween(AppMotion.Duration), label = "stock-fact-color")
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(strings.label(label), fontSize = 12.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        Text(value, fontSize = 12.sp, lineHeight = 18.sp, color = foreground)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(strings.label(label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).alignByBaseline().padding(end = 8.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = foreground, textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f, fill = false).alignByBaseline())
     }
 }
 

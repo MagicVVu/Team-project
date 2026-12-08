@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.data.*
+import com.example.teamapp.ui.i18n.UiStrings
 import com.example.teamapp.ui.i18n.rememberUiStrings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -18,18 +19,27 @@ import org.json.JSONObject
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
+internal const val HomeReminderPreviewLimit = 3
+
 @Composable
-internal fun V15ReminderSummary(day: V15ReminderDay?, open: () -> Unit) {
+internal fun V15ReminderSummary(reminders: List<V15Reminder>, open: () -> Unit) {
     val s = rememberUiStrings()
-    if (day == null) return
-    AlignmentCard(s.tr("今日提醒", "Today's reminders")) {
-        Text(if (day.total == 0) s.tr("今天没有待关注的提醒", "No reminders need attention today")
-            else s.tr("共 ${day.total} 条 · ${day.unread} 条未读", "${day.total} reminders · ${day.unread} unread"))
-        day.items.sortedBy { it.priority }.take(3).forEach { reminder ->
-            Text("${reminder.name} · ${reminderReason(reminder.reason)}", style = MaterialTheme.typography.bodySmall)
+    val type = MaterialTheme.typography
+    val colors = MaterialTheme.colorScheme
+    HomeSection(Modifier.testTag("home-reminders")) {
+        HomeSectionHeader(s.tr("今日提醒", "Today's reminders"))
+        if (reminders.isEmpty()) {
+            Text(s.tr("暂无提醒", "No notifications yet"), style = type.bodyMedium, color = colors.onSurfaceVariant)
         }
-        TextButton(onClick = open, modifier = Modifier.testTag("v15-open-reminders")) {
-            Text(s.tr("查看通知中心", "Open notification center"))
+        reminders.take(HomeReminderPreviewLimit).forEachIndexed { index, reminder ->
+            if (index > 0) HorizontalDivider(color = colors.outlineVariant)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(s.reminderTitle(reminder), style = type.titleSmall)
+                Text(reminderReason(reminder.reason), style = type.bodySmall, color = colors.onSurfaceVariant)
+            }
+        }
+        TextButton(onClick = open, modifier = Modifier.align(Alignment.End).testTag("v15-open-reminders")) {
+            Text(s.tr("查看更多", "View more"))
         }
     }
 }
@@ -48,7 +58,9 @@ internal fun V15ReminderCenter(
     var pending by rememberSaveable(householdScope) { mutableStateOf("") }
 
     suspend fun load(append: Boolean) {
-        val page = cloud.v15.reminders(householdScope, if (append) cursor else "")
+        val pageCursor = if (append) cursor else ""
+        val page = cloud.v15.reminders(householdScope, pageCursor)
+        check(page.nextCursor.isBlank() || page.nextCursor != pageCursor) { "Notification cursor did not advance" }
         rows = (if (append) rows + page.items else page.items).distinctBy { it.id }
         cursor = page.nextCursor
     }
@@ -63,7 +75,7 @@ internal fun V15ReminderCenter(
             }
         } finally { busy = false }
     }
-    fun launch(operation: suspend () -> Unit) {
+    fun startOperation(operation: suspend () -> Unit) {
         if (busy) return
         busy = true
         message = ""
@@ -86,7 +98,7 @@ internal fun V15ReminderCenter(
         if (busy || pending.isNotBlank()) return
         val until = if (action == "snooze") Instant.now().plus(1, ChronoUnit.HOURS) else null
         pending = JSONObject().put("id", row.id).put("body", reminderChange(action, until)).toString()
-        launch { sendPending() }
+        startOperation { sendPending() }
     }
     LaunchedEffect(householdScope) {
         busy = true
@@ -97,21 +109,21 @@ internal fun V15ReminderCenter(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = openPreferences) { Text(s.tr("提醒设置", "Reminder preferences")) }
-                TextButton(enabled = !busy, onClick = { launch { load(append = false); changed() } }) {
+                TextButton(enabled = !busy, onClick = { startOperation { load(append = false); changed() } }) {
                     Text(s.tr("刷新", "Refresh"))
                 }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
-            if (pending.isNotBlank()) TextButton(enabled = !busy, onClick = { launch { sendPending() } }) {
+            if (pending.isNotBlank()) TextButton(enabled = !busy, onClick = { startOperation { sendPending() } }) {
                 Text(s.tr("核实并重试原操作", "Retry the original update"))
             }
         }
-        if (!busy && rows.isEmpty()) item { Text(s.tr("没有可显示的通知", "No notifications to show")) }
+        if (!busy && rows.isEmpty() && message.isBlank()) item { Text(s.tr("没有可显示的通知", "No notifications to show")) }
         items(rows, key = { it.id }) { row ->
             val isDigest = row.kind == "daily_digest"
             val allowed = !busy && pending.isBlank() && row.status !in setOf("dismissed", "resolved")
-            AlignmentCard(if (isDigest) s.tr("今日摘要", "Daily summary") else row.name) {
+            AlignmentCard(s.reminderTitle(row)) {
                 Text(reminderReason(row.reason))
                 Text("${reminderStatus(row.status)} · ${row.createdAt}", style = MaterialTheme.typography.labelMedium)
                 if (row.batchId.isNotBlank()) {
@@ -135,13 +147,23 @@ internal fun V15ReminderCenter(
                 }
             }
         }
-        if (cursor.isNotBlank()) item {
-            TextButton(enabled = !busy, onClick = { launch { load(append = true) } }) {
-                Text(s.tr("加载更多通知", "Load more notifications"))
+        if (cursor.isNotBlank()) item(key = "notifications-next-page") {
+            LaunchedEffect(cursor, busy, message) {
+                if (!busy && message.isBlank()) startOperation { load(append = true) }
+            }
+            if (message.isBlank()) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            } else {
+                TextButton(enabled = !busy, onClick = { startOperation { load(append = true) } }) {
+                    Text(s.tr("重试加载更多通知", "Retry loading more notifications"))
+                }
             }
         }
     }
 }
+
+private fun UiStrings.reminderTitle(reminder: V15Reminder): String =
+    if (reminder.kind == "daily_digest") tr("今日摘要", "Daily summary") else reminder.name
 
 @Composable
 private fun reminderReason(code: String): String {

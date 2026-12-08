@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.example.teamapp.ui.AppMotion
 
 internal val LocalLightDesign = staticCompositionLocalOf { false }
+internal val PageGutter = 18.dp
 private val LocalAppearanceOpacity = staticCompositionLocalOf { { 1f } }
 
 /** Dialog windows need the same fade as the app because they render in a separate surface. */

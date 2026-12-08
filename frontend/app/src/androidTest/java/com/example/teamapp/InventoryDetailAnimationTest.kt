@@ -191,6 +191,8 @@ class InventoryDetailAnimationTest {
         val categories = compose.onNodeWithTag("ring-categories").fetchSemanticsNode().boundsInRoot
         val previous = compose.onNodeWithTag("ring-previous").fetchSemanticsNode().boundsInRoot
         Assert.assertTrue("Category controls must not cover browsing controls", categories.bottom <= previous.top)
+        val preview = compose.onNodeWithTag("ring-selected-info").fetchSemanticsNode().boundsInRoot
+        Assert.assertTrue("The stock preview must leave room for browsing controls", preview.right <= previous.left)
         shot("short-viewport-large-font")
         compose.onNodeWithTag("ring-selected-info").performClick()
         compose.onNodeWithTag("inventory-detail-close").assertIsDisplayed()

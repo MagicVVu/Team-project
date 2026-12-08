@@ -59,7 +59,6 @@ internal object UiTextIds {
         "去登录" to R.string.ui_log_in,
         "去注册" to R.string.ui_sign_up,
         "以游客身份体验" to R.string.ui_continue_as_guest,
-        "登录后连接家庭云端数据 · 游客使用独立本机空间" to R.string.ui_log_in_for_household_cloud_data,
         "数据与隐私说明" to R.string.ui_data_and_privacy,
         "找回密码" to R.string.ui_reset_password,
         "知道了" to R.string.ui_got_it,

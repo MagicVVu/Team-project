@@ -69,7 +69,9 @@ class InventoryV02UiTest {
         shot(if (dark) "dark-v02" else "light-v02")
 
         compose.onNodeWithTag("ring-selected-info").performClick()
-        compose.onNodeWithText("最低库存：3 盒").assertExists()
+        compose.onNodeWithTag("product-detail-minimum").assert(
+            hasAnyDescendant(hasText("最低库存")) and hasAnyDescendant(hasText("3 盒"))
+        )
         compose.onNodeWithTag("inventory-detail-close").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("inventory-detail-card").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithTag("ring-add").performClick()

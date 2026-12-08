@@ -21,15 +21,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
-import androidx.compose.ui.unit.sp
 import com.example.teamapp.R
 import com.example.teamapp.ui.AppMotion
 import com.example.teamapp.ui.DesignGlyph
@@ -49,6 +49,7 @@ internal fun InventorySearchToolbar(
 ) {
     val strings = rememberUiStrings()
     val scheme = MaterialTheme.colorScheme
+    val inputStyle = MaterialTheme.typography.bodyMedium
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val requester = remember { FocusRequester() }
@@ -69,7 +70,7 @@ internal fun InventorySearchToolbar(
         }
     }
 
-    val buttonSize = 40.dp
+    val buttonSize = maxOf(40.dp, with(LocalDensity.current) { inputStyle.lineHeight.toDp() } + 10.dp)
     val buttonGap = 8.dp
     val addInteractions = remember { MutableInteractionSource() }
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides buttonSize) {
@@ -98,7 +99,7 @@ internal fun InventorySearchToolbar(
                         Box(Modifier.weight(1f).padding(end = 12.dp).graphicsLayer { alpha = progress }
                             .motionInput(searching)) {
                             BasicTextField(query, onQueryChange, singleLine = true, enabled = searching,
-                                textStyle = TextStyle(color = scheme.onSurface, fontSize = 12.sp),
+                                textStyle = inputStyle.copy(color = scheme.onSurface),
                                 modifier = Modifier.wrapContentSize(Alignment.CenterStart, unbounded = true)
                                     .requiredWidth((expandedWidth - buttonSize - 12.dp).coerceAtLeast(1.dp))
                                     .focusRequester(requester).testTag("ring-search")
@@ -106,7 +107,8 @@ internal fun InventorySearchToolbar(
                                 decorationBox = { field ->
                                     Box {
                                         if (query.isEmpty()) Text(strings.get(R.string.ui_search_items),
-                                            fontSize = 12.sp, lineHeight = 16.sp, color = scheme.onSurfaceVariant)
+                                            style = inputStyle, color = scheme.onSurfaceVariant,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         field()
                                     }
                                 })

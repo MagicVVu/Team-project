@@ -25,6 +25,8 @@ class AuthScreenTest {
         assertTrue("The login button is fully visible before scrolling",
             submit.fetchSemanticsNode().boundsInRoot.height >= 50f * density - 1f)
         compose.onAllNodesWithText("以游客身份体验").assertCountEquals(1)
+        compose.onNodeWithText("登录后可与家人共享库存", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("数据与隐私说明").assertExists()
     }
 
     private fun screenshot(name: String) {

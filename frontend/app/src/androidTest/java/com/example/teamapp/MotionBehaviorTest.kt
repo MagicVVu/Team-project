@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
@@ -30,6 +31,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.espresso.Espresso
 import com.example.teamapp.data.InventoryStore
 import com.example.teamapp.data.StockItem
+import com.example.teamapp.ui.AppEntry
 import com.example.teamapp.ui.AppMotionContent
 import com.example.teamapp.ui.AuthScreen
 import com.example.teamapp.ui.MagicApp
@@ -81,6 +83,16 @@ class MotionBehaviorTest {
     private fun SemanticsNodeInteraction.assertInput(value: String) =
         assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(value)))
 
+    private fun pageEdge(profile: SemanticsNodeInteraction, destination: SemanticsNodeInteraction, viewport: Rect): Float {
+        val oldPage = profile.fetchSemanticsNode()
+        val newPage = destination.fetchSemanticsNode()
+        val edge = newPage.positionInRoot.x
+        assertEquals(oldPage.positionInRoot.x + oldPage.size.width, edge, 1f)
+        assertEquals(oldPage.positionInRoot.y, newPage.positionInRoot.y, 1f)
+        assertTrue("Both pages should be visible", edge > viewport.left && edge < viewport.right)
+        return edge
+    }
+
     @Test fun householdPageSlidesBesideProfileOnOpenAndBack() {
         launch()
         compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
@@ -90,22 +102,12 @@ class MotionBehaviorTest {
         val household = compose.onNodeWithTag("household-page", useUnmergedTree = true)
         val viewport = profile.fetchSemanticsNode().boundsInRoot
 
-        fun sharedEdge(): Float {
-            val oldPage = profile.fetchSemanticsNode()
-            val newPage = household.fetchSemanticsNode()
-            // Unclipped origins preserve the travel of the part already outside the viewport.
-            val left = newPage.positionInRoot.x
-            assertEquals(oldPage.positionInRoot.x + oldPage.size.width, left, 1f)
-            assertTrue("Both pages should be visible", left > viewport.left && left < viewport.right)
-            return left
-        }
-
         compose.mainClock.autoAdvance = false
         entry.performClick()
         compose.mainClock.advanceTimeBy(96)
-        val entering = sharedEdge()
+        val entering = pageEdge(profile, household, viewport)
         compose.mainClock.advanceTimeBy(80)
-        assertTrue("Both pages should move left", sharedEdge() < entering)
+        assertTrue("Both pages should move left", pageEdge(profile, household, viewport) < entering)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         profile.assertDoesNotExist()
@@ -116,9 +118,9 @@ class MotionBehaviorTest {
         compose.mainClock.autoAdvance = false
         compose.onNodeWithContentDescription("返回").performClick()
         compose.mainClock.advanceTimeBy(96)
-        val exiting = sharedEdge()
+        val exiting = pageEdge(profile, household, viewport)
         compose.mainClock.advanceTimeBy(80)
-        assertTrue("Both pages should move right", sharedEdge() > exiting)
+        assertTrue("Both pages should move right", pageEdge(profile, household, viewport) > exiting)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         household.assertDoesNotExist()
@@ -127,6 +129,50 @@ class MotionBehaviorTest {
         Espresso.pressBack()
         household.assertDoesNotExist()
         entry.assertIsDisplayed()
+    }
+
+    @Test fun profileSettingsAuthAndNotificationsSlideHorizontallyAndReturn() {
+        compose.setContent { TeamAppTheme(darkTheme = false) { AppEntry(store) } }
+        compose.onNodeWithText("以游客身份体验").performClick()
+        compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
+        val profile = compose.onNodeWithTag("main-tabs-page", useUnmergedTree = true)
+        val viewport = profile.fetchSemanticsNode().boundsInRoot
+
+        fun checkRoundTrip(entry: SemanticsNodeInteraction, route: String, close: () -> Unit) {
+            val destination = compose.onNodeWithTag("profile-page-$route", useUnmergedTree = true)
+            entry.assertIsDisplayed()
+            val entryTop = entry.getUnclippedBoundsInRoot().top.value
+            compose.mainClock.autoAdvance = false
+            entry.performClick()
+            compose.mainClock.advanceTimeBy(96)
+            val entering = pageEdge(profile, destination, viewport)
+            compose.mainClock.advanceTimeBy(80)
+            assertTrue("Both pages should move left", pageEdge(profile, destination, viewport) < entering)
+            compose.mainClock.autoAdvance = true
+            destination.assertIsDisplayed()
+            profile.assertDoesNotExist()
+
+            compose.mainClock.autoAdvance = false
+            close()
+            compose.mainClock.advanceTimeBy(96)
+            val leaving = pageEdge(profile, destination, viewport)
+            compose.mainClock.advanceTimeBy(80)
+            assertTrue("Both pages should move right", pageEdge(profile, destination, viewport) > leaving)
+            compose.mainClock.autoAdvance = true
+            destination.assertDoesNotExist()
+            entry.assertIsDisplayed()
+            assertEquals("Profile scroll position", entryTop, entry.getUnclippedBoundsInRoot().top.value, 1f)
+        }
+
+        checkRoundTrip(compose.onNodeWithText("通用设置").performScrollTo(), "通用设置") {
+            compose.onNodeWithText("关闭").performClick()
+        }
+        checkRoundTrip(compose.onNodeWithText("登录 / 注册").performScrollTo(), "登录 / 注册") {
+            compose.onNodeWithContentDescription("返回").performClick()
+        }
+        checkRoundTrip(compose.onNodeWithTag("app-top-bar-notifications"), "提醒") {
+            Espresso.pressBack()
+        }
     }
 
     @Test fun rapidTabChangesKeepInventorySearchAndFilters() {

@@ -8,6 +8,9 @@ data class CloudProduct(val id: String, val name: String, val specification: Str
     val baseUnit: String, val category: String, val version: Int, val batches: List<StockItem>) {
     val activeItems get() = batches.filter { it.activeBatch }
     val count get() = activeItems.size
+    internal val displayedSpecification get() = specification.ifBlank {
+        activeItems.map(StockItem::specification).distinct().singleOrNull().orEmpty()
+    }
     fun ringItem(english: Boolean): StockItem {
         val current = activeItems
         val single = current.singleOrNull()

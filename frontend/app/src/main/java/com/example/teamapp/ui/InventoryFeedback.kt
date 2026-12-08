@@ -17,8 +17,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 /** A separate notice type keeps errors and unrelated messages on the standard snackbar. */
 internal data class InventorySavedNotice(override val message: String) : SnackbarVisuals {
@@ -27,8 +29,25 @@ internal data class InventorySavedNotice(override val message: String) : Snackba
     override val duration = SnackbarDuration.Short
 }
 
+internal data class InventoryQuickAddNotice(override val message: String) : SnackbarVisuals {
+    override val actionLabel: String? = null
+    override val withDismissAction = false
+    override val duration = SnackbarDuration.Short
+}
+
+private const val QuickAddNoticeMillis = 1_000L
+
 @Composable
 internal fun InventoryFeedbackHost(state: SnackbarHostState) {
+    val current = state.currentSnackbarData
+    if (current?.visuals is InventoryQuickAddNotice) {
+        val accessibility = LocalAccessibilityManager.current
+        LaunchedEffect(current, accessibility) {
+            delay(accessibility?.calculateRecommendedTimeoutMillis(QuickAddNoticeMillis, containsText = true)
+                ?: QuickAddNoticeMillis)
+            current.dismiss()
+        }
+    }
     SnackbarHost(state) { data ->
         if (data.visuals is InventorySavedNotice) InventorySavedSnackbar(data.visuals.message)
         else Snackbar(data)

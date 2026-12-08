@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
@@ -14,19 +15,23 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.teamapp.data.CloudAccount
 import com.example.teamapp.data.CloudApi
 import com.example.teamapp.data.CloudCredentials
+import com.example.teamapp.data.CloudFailure
 import com.example.teamapp.data.CloudStore
 import com.example.teamapp.data.InventoryStore
 import com.example.teamapp.data.StockItem
+import com.example.teamapp.ui.AppEntry
 import com.example.teamapp.ui.CloudFamilySetup
 import com.example.teamapp.ui.HouseholdPage
 import com.example.teamapp.ui.MagicApp
 import com.example.teamapp.ui.i18n.AppLanguageProvider
 import com.example.teamapp.ui.theme.TeamAppTheme
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -140,6 +145,68 @@ class HouseholdPageTest {
         compose.onNodeWithText("退出家庭").assertExists()
     }
 
+    @Test fun scheduledSyncKeepsHouseholdInteractiveAndAppliesChangedData() {
+        val inventory = JSONArray()
+        val api = HouseholdApi("owner", inventory)
+        val store = seedCloudHousehold(api)
+        val started = CompletableDeferred<Unit>()
+        val response = CompletableDeferred<Unit>()
+        api.beforeAccountRead = {
+            started.complete(Unit)
+            response.await()
+        }
+        compose.setContent { TeamAppTheme(darkTheme = false) { AppEntry(store) } }
+        compose.waitUntil(5_000) { started.isCompleted }
+        compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("我的家庭").performScrollTo().performClick()
+
+        assertIdentity("原有家庭", "所有者")
+        compose.onNodeWithText("邀请新成员").assertIsEnabled()
+        compose.onNodeWithText("解散家庭").assertIsEnabled()
+        compose.onNodeWithTag("household-pull-refresh").assert(
+            SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription)
+        )
+        locationCard("冰箱").assert(hasText("0 件物品"))
+        compose.onNodeWithTag("household-edit-name").assertIsEnabled().performClick()
+        val draft = compose.onNodeWithTag("household-name-input")
+        draft.performTextReplacement("进行中的编辑")
+        compose.onNodeWithTag("household-save-name").assertIsEnabled()
+
+        compose.runOnIdle {
+            api.homeName = "同步后的家庭"
+            inventory.put(JSONObject().put("id", "remote-item").put("version", 1)
+                .put("name", "共享牛奶").put("unit", "盒").put("storage_location", "冰箱"))
+            response.complete(Unit)
+        }
+        compose.waitUntil(5_000) { store.cloud.items.any { it.id == "remote-item" } }
+        draft.assertTextContains("进行中的编辑")
+        compose.onNodeWithTag("household-cancel-name").performClick()
+        assertIdentity("同步后的家庭", "所有者")
+        locationCard("冰箱").performScrollTo().assert(hasText("1 件物品"))
+        compose.onNodeWithText("邀请新成员").assertIsEnabled()
+    }
+
+    @Test fun backgroundFailureKeepsExistingDataAndStillRecognizesAnExpiredSession() {
+        val api = HouseholdApi("owner", JSONArray())
+        val cloud = seedCloudHousehold(api).cloud
+        val unavailable = CloudFailure(503, "测试同步暂不可用")
+        api.beforeAccountRead = { throw unavailable }
+
+        runBlocking {
+            assertEquals(unavailable, runCatching { cloud.refresh(inBackground = true) }.exceptionOrNull())
+            assertNull(cloud.error)
+            assertEquals("原有家庭", cloud.household?.name)
+            assertEquals(unavailable, runCatching { cloud.refresh() }.exceptionOrNull())
+            assertEquals(unavailable.message, cloud.error)
+
+            val unauthorized = CloudFailure(401, "测试登录已失效")
+            api.beforeAccountRead = { throw unauthorized }
+            assertEquals(unauthorized, runCatching { cloud.refresh(inBackground = true) }.exceptionOrNull())
+            assertTrue(cloud.expired)
+            assertEquals(unauthorized.message, cloud.error)
+        }
+    }
+
     @Test fun inviteUsesTheHouseholdContentWidthAndPrecedesDissolve() {
         openCloudHousehold("owner")
         val card = compose.onNodeWithTag("household-identity").getUnclippedBoundsInRoot()
@@ -224,9 +291,10 @@ class HouseholdPageTest {
         compose.onNodeWithText("食盐").assertDoesNotExist()
         compose.onNodeWithText("用完的牛奶").assertDoesNotExist()
         compose.onNodeWithText("鸡蛋").performClick()
-        compose.onNodeWithTag("inventory-detail-name").assertTextEquals("鸡蛋")
-        compose.onNodeWithText("关闭").performClick()
-        compose.onNodeWithTag("inventory-detail-name").assertDoesNotExist()
+        val details = compose.onNodeWithTag("product-inventory-detail")
+        details.assert(hasAnyDescendant(hasText("鸡蛋")))
+        compose.onNodeWithTag("inventory-detail-close").performClick()
+        details.assertDoesNotExist()
         compose.onNodeWithText("鸡蛋").assertIsDisplayed()
         Espresso.pressBack()
         cabinet.performScrollTo().performClick()
@@ -283,11 +351,15 @@ class HouseholdPageTest {
 
     private fun openCloudHousehold(role: String, inventory: JSONArray = JSONArray()): HouseholdApi {
         val api = HouseholdApi(role, inventory)
+        showHouseholdPage(seedCloudHousehold(api))
+        return api
+    }
+
+    private fun seedCloudHousehold(api: HouseholdApi): InventoryStore {
         CloudCredentials(context).save(CloudAccount(BuildConfig.CLOUD_API_URL, "offline-test", "user", "测试用户", "home"))
         val cloud = CloudStore(context) { _, _ -> api }
         runBlocking { cloud.refresh() }
-        showHouseholdPage(InventoryStore(context, cloud))
-        return api
+        return InventoryStore(context, cloud)
     }
 
     private fun showHouseholdPage(store: InventoryStore) {
@@ -306,11 +378,15 @@ class HouseholdPageTest {
         var homeName = "原有家庭"
         var memberName = "测试用户"
         var renames = 0
+        var beforeAccountRead: suspend () -> Unit = {}
 
         override suspend fun request(method: String, path: String, body: JSONObject?): JSONObject {
             fun listOfRow(row: JSONObject) = JSONObject().put("items", JSONArray().put(row))
             return when {
-                method == "GET" && path == "/api/v1/users/me" -> JSONObject().put("display_name", "测试用户")
+                method == "GET" && path == "/api/v1/users/me" -> {
+                    beforeAccountRead()
+                    JSONObject().put("display_name", "测试用户")
+                }
                 method == "GET" && path == "/api/v1/households" ->
                     listOfRow(JSONObject().put("id", "home").put("name", homeName).put("my_role", role))
                 method == "GET" && path == "/api/v1/households/home/members" ->

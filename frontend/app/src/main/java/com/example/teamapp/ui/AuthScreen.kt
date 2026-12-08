@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -31,10 +35,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.teamapp.data.InventoryStore
 import com.example.teamapp.BuildConfig
 import com.example.teamapp.data.CloudApi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import androidx.lifecycle.Lifecycle
@@ -42,6 +46,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.teamapp.data.validateAuthForm
 import com.example.teamapp.ui.theme.appearanceFade
+import com.example.teamapp.ui.theme.PageGutter
 import com.example.teamapp.ui.i18n.AppLanguageProvider
 
 /** Guest navigation is separate from authentication; no credentials are stored on this device. */
@@ -68,7 +73,9 @@ private fun AppEntryContent(store: InventoryStore) {
         if (store.cloud.signedIn && !store.cloud.expired && owner != null) {
             owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
-                    runCatching { store.cloud.refresh() }
+                    try { store.cloud.refresh(inBackground = true) }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { /* The next scheduled sync will retry. */ }
                     delay(30_000)
                 }
             }
@@ -80,18 +87,20 @@ private fun AppEntryContent(store: InventoryStore) {
         needsHousehold || landing == HouseholdLanding.Setup -> "setup"
         else -> store.cloud.scopeKey
     }
+    val finishAuthentication: () -> Unit = { entryVersion++; showAuth = false }
     AppMotionContent(Triple(showAuth, entryVersion, route), Modifier.fillMaxSize(), label = "authentication") { entry ->
-        if (entry.first) AuthScreen(store) { entryVersion++; showAuth = false }
+        if (entry.first) AuthScreen(store, onContinue = finishAuthentication)
         else if (entry.third == "setup") {
             CloudFamilySetup(store) { entryVersion++; showAuth = true }
-        } else MagicApp(store, startInHousehold = landing == HouseholdLanding.Household, onOpenAuth = { entryVersion++; showAuth = true })
+        } else MagicApp(store, startInHousehold = landing == HouseholdLanding.Household,
+            onProfileAuthComplete = finishAuthentication, onOpenAuth = { entryVersion++; showAuth = true })
     }
 }
 
 private enum class HouseholdLanding { Home, Setup, Household }
 
 @Composable
-internal fun AuthScreen(store: InventoryStore? = null, onContinue: () -> Unit) {
+internal fun AuthScreen(store: InventoryStore? = null, onBack: (() -> Unit)? = null, onContinue: () -> Unit) {
     val strings = rememberUiStrings()
     var registering by rememberSaveable { mutableStateOf(false) }
     var formVersion by rememberSaveable { mutableIntStateOf(0) }
@@ -100,17 +109,27 @@ internal fun AuthScreen(store: InventoryStore? = null, onContinue: () -> Unit) {
     val scope = rememberCoroutineScope()
     val continueAsGuest = { focus.clearFocus(); scope.launch { store?.cloud?.logout(); onContinue() }; Unit }
     val colors = MaterialTheme.colorScheme
-    BackHandler(registering) { focus.clearFocus(); formVersion++; registering = false }
+    fun goBack() {
+        focus.clearFocus()
+        if (registering) {
+            formVersion++
+            registering = false
+        } else onBack?.invoke()
+    }
+    BackHandler(registering || onBack != null, onBack = ::goBack)
 
     Surface(color = colors.background, modifier = Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().imePadding()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+                .verticalScroll(rememberScrollState()).padding(horizontal = PageGutter, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (onBack != null) IconButton(onClick = ::goBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.tr("返回", "Back"))
+                    }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         MewstowWordmark(Modifier.width(164.dp).height(36.dp))
                         Text(strings.get(R.string.ui_welcome_home_2), style = MaterialTheme.typography.bodyMedium,
@@ -123,7 +142,7 @@ internal fun AuthScreen(store: InventoryStore? = null, onContinue: () -> Unit) {
                     val creatingAccount = mode.first
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(if (creatingAccount) strings.get(R.string.ui_create_account) else strings.get(R.string.ui_log_in_to_mewstow),
-                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
                         // Changing modes discards passwords; process recreation never restores them.
                         key(creatingAccount) {
                             AuthForm(creatingAccount, store, onContinue, onInformation = { information = it })
@@ -141,8 +160,6 @@ internal fun AuthScreen(store: InventoryStore? = null, onContinue: () -> Unit) {
                 TextButton(onClick = continueAsGuest, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Text(strings.get(R.string.ui_continue_as_guest))
                 }
-                Text(strings.get(R.string.ui_log_in_for_household_cloud_data), style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 TextButton(
                     onClick = { information = "登录时手机号与密码发送至应用配置的服务器，密码不会保存在设备上；登录令牌由 Android Keystore 加密保存。登录后库存、采购和家庭资料由服务器保存，并在家庭成员间共享；游客记录独立保留，不会自动上传。照片仍保留在当前设备。" },
                     modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -204,11 +221,12 @@ private fun AuthForm(registering: Boolean, store: InventoryStore?, onAuthenticat
     ) {
         Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(12.dp)) {
             Text(strings.label(serviceNotice.orEmpty()),
-                fontSize = 12.sp, modifier = Modifier.padding(14.dp).testTag("auth-service-notice"))
+                style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(14.dp).testTag("auth-service-notice"))
         }
     }
     Button(onClick = submit, enabled = !submitting, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("auth-submit"), shape = RoundedCornerShape(14.dp)) {
-        Text(if (submitting) strings.get(R.string.ui_connecting) else if (registering) strings.get(R.string.ui_sign_up_and_log_in) else strings.get(R.string.ui_log_in_2), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        Text(if (submitting) strings.get(R.string.ui_connecting) else if (registering) strings.get(R.string.ui_sign_up_and_log_in) else strings.get(R.string.ui_log_in_2),
+            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
     if (!registering) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         TextButton(onClick = { onInformation("密码找回暂未开放。请联系服务器管理员处理；手机号当前仅作为登录标识，尚未验证号码所有权。") }) {
@@ -234,6 +252,10 @@ private fun AuthField(
         keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboardType,
             imeAction = if (done) ImeAction.Done else ImeAction.Next),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
-        trailingIcon = if (password) ({ TextButton(onClick = { visible = !visible }) { Text(if (visible) strings.get(R.string.ui_hide) else strings.get(R.string.ui_show), fontSize = 11.sp) } }) else null
+        trailingIcon = if (password) ({
+            TextButton(onClick = { visible = !visible }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text(if (visible) strings.get(R.string.ui_hide) else strings.get(R.string.ui_show), style = MaterialTheme.typography.labelMedium)
+            }
+        }) else null
     )
 }

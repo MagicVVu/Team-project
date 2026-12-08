@@ -219,6 +219,38 @@ class InventoryStore(context: Context, val cloud: CloudStore = CloudStore(contex
         cloud.saveItem(item, initial)
         return "${item.name}已保存到家庭库存"
     }
+
+    internal suspend fun addOneToProduct(product: CloudProduct): String {
+        val source = product.activeItems.firstOrNull() ?: product.batches.first()
+        val receipt = StockItem(name = product.name, quantity = 1.0, unit = product.baseUnit,
+            category = product.category, location = source.location, minimum = product.localMinimum,
+            specification = product.displayedSpecification.ifBlank { source.specification }, individualRecord = true)
+        if (cloud.signedIn) {
+            val pending = cloud.pendingProductGrouping()
+            if (pending != null) {
+                check(pending.quickAddProductId == product.id || product.batches.any { "unlinked:${it.id}" == pending.quickAddProductId }) {
+                    "上次保存结果尚未核实，请返回对应物品重试"
+                }
+                cloud.replayGroupedInventory(pending)
+                return pending.itemId
+            }
+            val productId = product.id.takeUnless { it.startsWith("unlinked:") }
+            val match = ProductGroupingMatch(source.id, source.name, source.version, productId,
+                product.version.takeIf { productId != null }, product.name)
+            cloud.createGroupedInventory(ProductGroupingReview(cloud.scopeKey, receipt, listOf(match)), match,
+                quickAddProductId = product.id)
+        } else {
+            check(storageError == null) { storageError.orEmpty() }
+            val previous = localItems
+            saveItem(receipt)
+            storageError?.let { message ->
+                localItems = previous
+                error(message)
+            }
+        }
+        return receipt.id
+    }
+
     suspend fun changeQuantitySynced(item: StockItem, delta: Double, operationId: String) {
         if (cloud.signedIn) cloud.adjust(item, delta, operationId) else changeQuantity(item.id, delta)
     }

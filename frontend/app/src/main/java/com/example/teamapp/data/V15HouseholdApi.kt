@@ -145,9 +145,9 @@ internal class V15HouseholdApi(private val cloud: CloudStore) {
         V15ReminderDay.fromJson(api.request("GET", "/api/v1/households/$home/reminders/today"))
     }
 
-    suspend fun reminders(scope: String, cursor: String = "") = cloud.householdRequest(scope) { api, home ->
+    suspend fun reminders(scope: String, cursor: String = "", limit: Int = 20) = cloud.householdRequest(scope) { api, home ->
         val suffix = if (cursor.isBlank()) "" else "&cursor=${Uri.encode(cursor)}"
-        V15ReminderPage.fromJson(api.request("GET", "/api/v1/households/$home/reminders?limit=20$suffix"))
+        V15ReminderPage.fromJson(api.request("GET", "/api/v1/households/$home/reminders?limit=$limit$suffix"))
     }
 
     suspend fun changeReminder(scope: String, id: String, body: JSONObject) = cloud.householdRequest(scope) { api, home ->

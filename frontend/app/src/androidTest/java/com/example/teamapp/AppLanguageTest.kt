@@ -51,8 +51,10 @@ class AppLanguageTest {
         compose.onNodeWithTag("ring-selected-info").performClick()
         compose.onAllNodesWithText("首页", substring = true).onLast().assertExists()
         compose.onAllNodesWithText("深色", substring = true).onLast().assertExists()
-        compose.onNodeWithText("Minimum stock: 3 盒").assertExists()
-        compose.onNodeWithTag("inventory-detail-quantity").assertTextEquals("2 盒")
+        compose.onNodeWithTag("product-detail-minimum").assert(
+            hasAnyDescendant(hasText("Minimum stock")) and hasAnyDescendant(hasText("3 盒"))
+        )
+        compose.onNodeWithTag("product-detail-quantity").assertTextEquals("2 boxes")
         compose.onNodeWithText("Close").performClick()
         compose.onNodeWithText("Shop", useUnmergedTree = true).performClick()
         compose.onNodeWithText("Receive").assertExists()

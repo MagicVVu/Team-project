@@ -13,8 +13,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.teamapp.data.InventoryStore
 import com.example.teamapp.data.StockItem
+import com.example.teamapp.data.V15Reminder
 import com.example.teamapp.ui.MagicApp
 import com.example.teamapp.ui.Home
+import com.example.teamapp.ui.MewPose
+import com.example.teamapp.ui.MewPoseKey
 import com.example.teamapp.ui.ring.StockQuantityFlip
 import com.example.teamapp.ui.ring.StockQuantityPlate
 import com.example.teamapp.ui.ring.rememberStockQuantityFlip
@@ -58,8 +61,12 @@ class LightDesignTest {
 
     private fun screenshot(name: String) {
         compose.waitForIdle()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.waitForIdleSync()
+        // MuMu can still be presenting the window transition after Compose is idle.
+        android.os.SystemClock.sleep(450)
         val folder = context.cacheDir.resolve("light-design-verification").apply { mkdirs() }
-        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val bitmap = instrumentation.uiAutomation.takeScreenshot()
         folder.resolve("$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
     }
@@ -68,11 +75,39 @@ class LightDesignTest {
         val dark = mutableStateOf(false)
         val opened = mutableListOf<String>()
         val sent = mutableListOf<String>()
+        val reminderPreview = listOf(
+            V15Reminder("home-reminder", milk.id, milk.name, "item", "DATE_NEAR_EXPIRY", "unread", "", 1),
+        )
         compose.setContent {
             TeamAppTheme(darkTheme = dark.value) {
-                Home(store, {}, {}, { opened += it }, { sent += it })
+                Home(store, {}, {}, { opened += it }, { sent += it }, reminderPreview)
             }
         }
+        val mascot = compose.onNodeWithTag("home-assistant-mew", useUnmergedTree = true)
+        val assistant = compose.onNodeWithTag("home-assistant-card", useUnmergedTree = true).assert(
+            hasAnyDescendant(hasTestTag("home-assistant-mew")) and hasAnyDescendant(hasTestTag("home-assistant-input"))
+        )
+        mascot.assertIsDisplayed().assert(SemanticsMatcher.expectValue(MewPoseKey, MewPose.Thinking.name))
+        compose.onNodeWithText("和 Mew 一起查库存，看看哪些快到期、哪些该补货。").assertIsDisplayed()
+        val stock = compose.onNodeWithTag("home-stock-overview").getUnclippedBoundsInRoot()
+        val reminders = compose.onNodeWithTag("home-reminders").getUnclippedBoundsInRoot()
+        val assistantBottom = assistant.getUnclippedBoundsInRoot().bottom
+        val addLabels = listOf("拍照添加", "语音添加")
+        addLabels.forEach { label ->
+            val button = compose.onNodeWithText(label).getUnclippedBoundsInRoot()
+            Assert.assertTrue(
+                "$label should be between the assistant and inventory",
+                button.top >= assistantBottom && button.bottom <= stock.top,
+            )
+        }
+        Assert.assertTrue("Inventory should be above today's reminders", stock.bottom <= reminders.top)
+        val stockTitle = compose.onNodeWithText("库存概览").getUnclippedBoundsInRoot()
+        val remindersTitle = compose.onNodeWithText("今日提醒").getUnclippedBoundsInRoot()
+        Assert.assertEquals("Title left inset", (stockTitle.left - stock.left).value,
+            (remindersTitle.left - reminders.left).value, 0.5f)
+        Assert.assertEquals("Title top inset", (stockTitle.top - stock.top).value,
+            (remindersTitle.top - reminders.top).value, 0.5f)
+        screenshot("home-sections-light")
         val action = compose.onNodeWithTag("home-assistant-action")
         val field = compose.onNodeWithTag("home-assistant-input")
         action.assertTextEquals("问问 Mew").performClick()
@@ -89,18 +124,34 @@ class LightDesignTest {
             Assert.assertEquals(1, opened.size)
         }
         action.assertTextEquals("问问 Mew")
+        mascot.assertIsDisplayed()
+        screenshot("home-sections-dark")
+        compose.onNodeWithText("临期物品").performClick()
+        compose.onNodeWithText("补货建议").performClick()
+        compose.onNodeWithTag("v15-open-reminders").performScrollTo().performClick()
+        addLabels.forEach { label -> compose.onNodeWithText(label).performScrollTo().performClick() }
+        compose.runOnIdle {
+            Assert.assertEquals(listOf("查看临期库存", "哪些快过期了？", "需要补什么？"), sent)
+            Assert.assertEquals(listOf("AI 智能管家", "提醒") + addLabels, opened)
+        }
     }
 
     @Test fun lightTabsDetailAndProfileKeepTheirActions() {
         launch()
         compose.onNodeWithContentDescription("Mewstow").assertIsDisplayed()
+        compose.onNodeWithText("欢迎回家").assertIsDisplayed()
+        compose.onNodeWithText("种待关注", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("依据本机库存").assertDoesNotExist()
+        screenshot("home-welcome-light")
         listOf("首页", "库存", "清单", "我的").forEach { compose.onNodeWithText(it, useUnmergedTree = true).assertExists() }
         compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
         screenshot("stock-ring-fixture")
         compose.onNodeWithText("查看详情 →").assertDoesNotExist()
         compose.onNodeWithTag("ring-info-icon", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("ring-selected-info").performClick()
-        compose.onNodeWithText("最低库存：3 盒", substring = true).assertExists()
+        compose.onNodeWithTag("product-detail-minimum").assert(
+            hasAnyDescendant(hasText("最低库存")) and hasAnyDescendant(hasText("3 盒"))
+        )
         compose.onNodeWithText("关闭").performClick()
         compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
         compose.onNodeWithText("圆环库存测试").assertDoesNotExist()
@@ -119,7 +170,9 @@ class LightDesignTest {
         compose.onNodeWithText("圆环测试设置").assertDoesNotExist()
         screenshot("stock-ring-fixture")
         compose.onNodeWithTag("ring-selected-info").performClick()
-        compose.onNodeWithText("最低库存：3 盒", substring = true).assertExists()
+        compose.onNodeWithTag("product-detail-minimum").assert(
+            hasAnyDescendant(hasText("最低库存")) and hasAnyDescendant(hasText("3 盒"))
+        )
         compose.onNodeWithText("关闭").performClick()
         compose.onNodeWithTag("ring-search-toggle").performClick()
         compose.onNodeWithTag("ring-search").performTextInput("纯牛奶")
@@ -216,7 +269,9 @@ class LightDesignTest {
         val detail = compose.onNodeWithTag("product-inventory-detail")
         val openSecond = hasTestTag("open-item-${second.id}")
         waitForSnackbarToClear("规则已保存，库存状态已更新")
-        detail.performScrollToNode(openSecond)
+        val secondBatch = hasTestTag("product-batch-${second.id}")
+        detail.performScrollToNode(secondBatch)
+        compose.onNode(secondBatch).performTouchInput { swipeLeft(durationMillis = 250) }
         compose.onNode(openSecond).performClick()
         compose.onNode(openSecond).assertDoesNotExist()
         compose.runOnIdle {
@@ -231,7 +286,6 @@ class LightDesignTest {
         compose.onNodeWithText("当前库存 2 盒").assertExists()
         compose.onNodeWithText("确认保存").performClick()
         compose.runOnIdle { Assert.assertEquals(1.0, store.purchases.single().quantity, 0.0) }
-        compose.onNodeWithTag("ring-selected-info").performClick()
         compose.onNode(plan).assertTextEquals("已在清单 · 调整")
         screenshot("guest-detail-fixed")
         compose.onNode(plan).performClick()
@@ -293,9 +347,11 @@ class LightDesignTest {
         val quantity = compose.onNodeWithTag("product-detail-quantity")
         val detail = compose.onNodeWithTag("product-inventory-detail")
         fun consume(id: String) {
-            val action = hasTestTag("consume-item-$id")
-            detail.performScrollToNode(action)
-            compose.onNode(action).performClick().assertDoesNotExist()
+            val batchTag = "product-batch-$id"
+            detail.performScrollToNode(hasTestTag(batchTag))
+            compose.onNodeWithTag(batchTag).performTouchInput { swipeLeft(durationMillis = 250) }
+            compose.onNodeWithTag("consume-item-$id").performClick()
+            compose.onNodeWithTag(batchTag).assertDoesNotExist()
         }
         quantity.assertTextEquals("3 盒")
         compose.onNodeWithText("该补货了").assertDoesNotExist()
@@ -310,7 +366,9 @@ class LightDesignTest {
         compose.onNode(aged).assertIsDisplayed()
         val open = hasTestTag("open-item-${ids[1]}")
         waitForSnackbarToClear("已消耗 ${milk.name}")
-        detail.performScrollToNode(open)
+        val batchToOpen = hasTestTag("product-batch-${ids[1]}")
+        detail.performScrollToNode(batchToOpen)
+        compose.onNode(batchToOpen).performTouchInput { swipeLeft(durationMillis = 250) }
         compose.onNode(open).performClick()
         val today = hasText("今日开封")
         detail.performScrollToNode(today)
@@ -380,6 +438,8 @@ class LightDesignTest {
         compose.onNodeWithTag("ring-inventory-page").assertExists()
         compose.onNodeWithText("圆环").assertDoesNotExist()
         compose.onNodeWithTag("ring-selected-info").performClick()
-        compose.onNodeWithText("最低库存：3 盒").assertExists()
+        compose.onNodeWithTag("product-detail-minimum").assert(
+            hasAnyDescendant(hasText("最低库存")) and hasAnyDescendant(hasText("3 盒"))
+        )
     }
 }

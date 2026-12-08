@@ -12,11 +12,13 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,9 +32,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.teamapp.data.StockItem
 import com.example.teamapp.ui.AppMotion
 
@@ -91,8 +91,8 @@ internal fun RingArrivalEffect(
 
 @Composable
 internal fun RingResultCount(position: Int, total: Int, color: Color, modifier: Modifier) {
-    val style = TextStyle(color = color, fontSize = 11.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum")
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    val style = MaterialTheme.typography.labelMedium.copy(color = color, fontFeatureSettings = "tnum")
+    Row(modifier, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         Text("$position / ", style = style, maxLines = 1, softWrap = false)
         AnimatedContent(total, transitionSpec = {
             val direction = if (targetState > initialState) 1 else -1

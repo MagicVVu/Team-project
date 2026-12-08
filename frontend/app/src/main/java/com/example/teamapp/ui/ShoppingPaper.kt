@@ -55,10 +55,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.teamapp.R
 import com.example.teamapp.ui.i18n.rememberUiStrings
 import com.example.teamapp.ui.theme.LocalLightDesign
+import com.example.teamapp.ui.theme.PageGutter
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
@@ -92,7 +92,7 @@ internal fun ShoppingPaperList(paperItems: Int, content: LazyListScope.() -> Uni
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("shopping-paper-list").drawWithCache {
-            val inset = 18.dp.toPx()
+            val inset = PageGutter.toPx()
             val paperWidth = (size.width - inset * 2).coerceAtLeast(1f)
             val paper = if (light) Color(0xFFFBF8F1) else Color(0xFF2C2D29)
             val edge = if (light) Color(0xFFD9D5CB) else Color(0xFF4E5049)
@@ -186,7 +186,7 @@ internal fun ShoppingPaperList(paperItems: Int, content: LazyListScope.() -> Uni
             }
         },
         state = state,
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = PageGutter, vertical = 12.dp),
         content = content
     )
 }
@@ -223,14 +223,15 @@ private fun DrawScope.drawPaperCoil(x: Float, y: Float, width: Float, progress: 
 @Composable
 internal fun ShoppingPaperHeading(count: Int) {
     val strings = rememberUiStrings()
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 9.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(strings.get(R.string.ui_to_buy_3),
-                fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = 26.sp)
-            ShoppingPencilUnderline()
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(strings.get(R.string.ui_to_buy_3), Modifier.weight(1f).alignByBaseline(),
+                style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+            Text(strings.itemCount(count), Modifier.alignByBaseline(), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(strings.itemCount(count), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+        ShoppingPencilUnderline()
     }
 }
 

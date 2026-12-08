@@ -16,13 +16,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.teamapp.data.InventoryStore
 import com.example.teamapp.data.status
 import com.example.teamapp.ui.theme.LocalLightDesign
+import com.example.teamapp.ui.theme.PageGutter
 
 /** Shared header: the home wordmark starts at the margin; other pages keep their glyphs. */
 @Composable
@@ -37,7 +38,7 @@ internal fun AppHeader(tab: Int, store: InventoryStore, reminders: () -> Unit, m
     }
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp)
         .background(background)
-        .padding(horizontal = 18.dp, vertical = 4.dp),
+        .padding(horizontal = PageGutter, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         AppMotionContent(tab, Modifier.weight(1f), label = "header-title") { page ->
@@ -48,8 +49,8 @@ internal fun AppHeader(tab: Int, store: InventoryStore, reminders: () -> Unit, m
                 val glyph = listOf("", "shelf", "cart", "person")[page]
                 DesignGlyph(glyph, Modifier.size(26.dp).testTag("app-top-bar-icon"), ink)
                 Text(listOf("", strings.get(R.string.ui_inventory), strings.get(R.string.ui_shopping_list), strings.get(R.string.ui_profile))[page],
-                    fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold,
-                    color = ink, modifier = Modifier.testTag("app-top-bar-title"))
+                    style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    color = ink, modifier = Modifier.testTag("app-top-bar-title").semantics { heading() })
             }
         }
         IconButton(onClick = reminders, modifier = Modifier.size(48.dp)

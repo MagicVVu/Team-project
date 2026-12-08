@@ -53,7 +53,9 @@ class MagicAppTest {
         compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
         compose.onNodeWithText("我的库存").assertIsDisplayed()
         compose.onNodeWithTag("ring-selected-info").performClick()
-        compose.onNodeWithText("最低库存：3 盒", substring = true).assertExists()
+        compose.onNodeWithTag("product-detail-minimum").assert(
+            hasAnyDescendant(hasText("最低库存")) and hasAnyDescendant(hasText("3 盒"))
+        )
         compose.onNodeWithText("关闭").performClick()
         compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
         compose.onNodeWithText("我的家庭").assertExists()

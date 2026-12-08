@@ -21,6 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.theme.appearanceFade
+import com.example.teamapp.ui.theme.PageGutter
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
@@ -107,7 +110,8 @@ internal fun Editor(
             finally { submitting = false }
         }
     }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = PageGutter, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (showIntakeGuidance) {
             Text(strings.get(R.string.ui_review_item), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
@@ -199,10 +203,15 @@ internal fun Choice(label: String, options: List<String>, selected: String, tran
     var expanded by remember { mutableStateOf(false) }
     val arrowRotation by animateFloatAsState(if (expanded) 180f else 0f,
         tween(AppMotion.Quick, easing = AppMotion.easing), label = "choice-arrow")
-    Box {
-        OutlinedButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-            AppMotionContent(selected, label = "choice-value") { value -> Text(strings.get(R.string.ui_choice_value, label, if (value.isBlank()) strings.get(R.string.ui_select) else if (translateOptions) strings.label(value) else value)) }
-            Text("▾", Modifier.padding(start = 8.dp).rotate(arrowRotation))
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+            AppMotionContent(selected, Modifier.weight(1f), label = "choice-value") { value ->
+                Text(strings.get(R.string.ui_choice_value, label,
+                    if (value.isBlank()) strings.get(R.string.ui_select) else if (translateOptions) strings.label(value) else value),
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, Modifier.padding(start = 8.dp).size(20.dp).rotate(arrowRotation))
         }
         DropdownMenu(expanded && enabled, { expanded = false }) {
             options.forEach { option -> DropdownMenuItem(text = { Text(if (translateOptions) strings.label(option) else option) }, onClick = { change(option); expanded = false }) }
