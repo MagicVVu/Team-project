@@ -1,6 +1,7 @@
 """Public recognition-1 contract; candidates are not inventory identities."""
 from typing import Literal
 from uuid import UUID
+from datetime import date
 from pydantic import BaseModel,Field
 
 
@@ -11,7 +12,7 @@ class Candidate(BaseModel):
     unit:str=''
     specification:str=''
     category:Literal['food','household','medicine','other']='other'
-    expiry:Literal['']=''
+    expiry:date|Literal['']=''
     production_date:str=''
     date_candidates:list[str]=Field(default_factory=list)
     evidence:dict[str,str]=Field(default_factory=dict)

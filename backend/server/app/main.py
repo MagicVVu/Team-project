@@ -1,4 +1,4 @@
-"""Mewstow V1.5-P2 household services and authenticated assistant gateway."""
+"""Mewstow V1.5-P4 household services and authenticated visual assistant gateway."""
 
 import logging
 import os
@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 app = FastAPI(
     title="MagicVVu API",
     description="Shared shopping and atomic purchase-to-stock; household-scoped read-only P1 gateway",
-    version="1.5.3",
+    version="1.5.4",
     docs_url="/docs" if os.getenv("MAGICVVU_ENABLE_DOCS", "false").lower() == "true" else None,
     redoc_url="/redoc" if os.getenv("MAGICVVU_ENABLE_DOCS", "false").lower() == "true" else None,
     openapi_url="/openapi.json" if os.getenv("MAGICVVU_ENABLE_DOCS", "false").lower() == "true" else None,
@@ -85,8 +85,8 @@ install_cleanup(app)
 @app.get("/api/v1/health", tags=["System"])
 def health_check() -> dict:
     return {"status": "ok", "service": "magicvvu-backend", "version": app.version,
-            "maintenance_release": "V1.5-P3",
-            "ai_adapter_release": "V1.5-P3",
+            "maintenance_release": "V1.5-P4",
+            "ai_adapter_release": "V1.5-P4",
             "isolated_test": os.getenv("ISOLATED_APP_TEST") == "yes"}
 
 

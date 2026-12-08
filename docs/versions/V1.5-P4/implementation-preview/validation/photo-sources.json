@@ -1,0 +1,17 @@
+{
+  "red-apple.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Red_Apple.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/15/Red_Apple.jpg",
+    "author": "Abhijit Tembhekar",
+    "license": "CC BY 2.0",
+    "bytes": 576216,
+    "use": "development validation only"
+  },
+  "dish-soap.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Afwasmiddel.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/7/71/Afwasmiddel.jpg",
+    "author": "M.M.Minderhoud",
+    "license": "CC BY-SA; details on source page",
+    "use": "development validation only"
+  }
+}

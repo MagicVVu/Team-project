@@ -26,7 +26,7 @@ def capabilities(household_id: UUID | None = None, identity: Identity = Depends(
     if household_id is not None:
         service.membership(db, identity.user.id, household_id)
     from app.services.media import capabilities as media_capabilities
-    return {**media_capabilities(household_id), 'ai_adapter_release':'V1.5-P3','inventory_quantity_summary':True,
+    return {**media_capabilities(household_id), 'ai_adapter_release':'V1.5-P4','inventory_quantity_summary':True,
             'assistant_flexible_dialogue': p2_flags.enabled('dialogue', household_id),
             'assistant_work_plans': p2_flags.enabled('work_plans', household_id),
             'assistant_inline_confirmation': p2_flags.enabled('inline_confirmation', household_id),
@@ -36,7 +36,7 @@ def capabilities(household_id: UUID | None = None, identity: Identity = Depends(
             'v15_procurement': purchase_suggestions.enabled(household_id),
             'assistant_language_protocol':'assistant-language-1','assistant_languages':['zh-CN','en'],
             'inventory_name_resolution_protocol':'inventory-name-resolution-1',"protocol_version": "draft-execution-1", "owner": "business_backend",
-            "maintenance_release": "V1.5-P3",
+            "maintenance_release": "V1.5-P4",
             "product_identity_protocol": "household-product-1",
             "inventory_ledger_protocol": "inventory-ledger-1",
             "planning_revalidation_protocol": "planning-revalidation-1",

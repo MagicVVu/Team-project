@@ -1,0 +1,159 @@
+{
+  "passed": true,
+  "cases": [
+    {
+      "id": "apple",
+      "status": "completed",
+      "passed": true,
+      "items": [
+        {
+          "candidate_id": "7595a138-4211-4c9a-9a6d-dca141a9bbd2",
+          "name": "苹果",
+          "quantity": "1",
+          "unit": "",
+          "specification": "",
+          "category": "food",
+          "expiry": "",
+          "production_date": "",
+          "date_candidates": [],
+          "evidence": {
+            "name": "一个红黄相间的带果梗的苹果，表皮光滑有光泽",
+            "quantity": "1个清晰可见的完整苹果",
+            "specification": "",
+            "expiry": "",
+            "production_date": ""
+          },
+          "source": "cloud_vision",
+          "review_fields": [
+            "quantity"
+          ]
+        }
+      ],
+      "elapsed_ms": 5106,
+      "provider_calls": 1
+    },
+    {
+      "id": "soap",
+      "status": "completed",
+      "passed": true,
+      "items": [
+        {
+          "candidate_id": "573ba31d-8318-424b-bd65-b579b717b23e",
+          "name": "洗洁精",
+          "quantity": "1",
+          "unit": "",
+          "specification": "KIA AFWAS LIQUIDE VAISSELLE（法语：餐具洗涤液）",
+          "category": "household",
+          "expiry": "",
+          "production_date": "",
+          "date_candidates": [],
+          "evidence": {
+            "name": "绿色塑料瓶装洗洁精，蓝色瓶盖，标签含'KIA'和'AFWAS LIQUIDE VAISSELLE'",
+            "quantity": "1瓶（手持中）",
+            "specification": "KIA AFWAS LIQUIDE VAISSELLE",
+            "expiry": "",
+            "production_date": ""
+          },
+          "source": "cloud_vision",
+          "review_fields": [
+            "quantity"
+          ]
+        }
+      ],
+      "elapsed_ms": 6618,
+      "provider_calls": 1
+    },
+    {
+      "id": "label",
+      "status": "completed",
+      "passed": true,
+      "items": [
+        {
+          "candidate_id": "fb08ad29-e23b-48a8-8cd6-8f7336d73cd4",
+          "name": "燕麦奶",
+          "quantity": "1",
+          "unit": "carton",
+          "specification": "NET 250 ml",
+          "category": "food",
+          "expiry": "2027-03-01",
+          "production_date": "2026-12-01",
+          "date_candidates": [
+            "2027-03-01"
+          ],
+          "evidence": {
+            "name": "OAT MILK",
+            "quantity": "1 carton",
+            "specification": "NET 250 ml",
+            "expiry": "EXP 2027-03-01",
+            "production_date": "MFG 2026-12-01"
+          },
+          "source": "cloud_vision",
+          "review_fields": [
+            "quantity",
+            "expiry"
+          ]
+        }
+      ],
+      "elapsed_ms": 5423,
+      "provider_calls": 1
+    },
+    {
+      "id": "multiple",
+      "status": "completed",
+      "passed": true,
+      "items": [
+        {
+          "candidate_id": "14fee6ea-73a1-4c1d-99d5-e049920fdac5",
+          "name": "苹果",
+          "quantity": "2",
+          "unit": "个",
+          "specification": "",
+          "category": "food",
+          "expiry": "",
+          "production_date": "",
+          "date_candidates": [],
+          "evidence": {
+            "name": "两个红黄相间的完整苹果，表面光滑有光泽，带果梗",
+            "quantity": "图像左侧并列显示两个清晰分离的苹果",
+            "specification": "",
+            "expiry": "",
+            "production_date": ""
+          },
+          "source": "cloud_vision",
+          "review_fields": [
+            "quantity"
+          ]
+        },
+        {
+          "candidate_id": "76a2bd05-2ea7-49a5-b7d1-8dbb0def203d",
+          "name": "洗洁精",
+          "quantity": "1",
+          "unit": "",
+          "specification": "绿色塑料瓶装，蓝色按压泵头，标签含蓝白绿配色及俄文/西里尔字母（如'КИСЛОРОД'）",
+          "category": "household",
+          "expiry": "",
+          "production_date": "",
+          "date_candidates": [],
+          "evidence": {
+            "name": "手持绿色透明塑料瓶正在向水槽倒液，瓶身有标签和蓝色泵头",
+            "quantity": "1瓶可见",
+            "specification": "绿色瓶身，蓝色泵头，标签上有'КИСЛОРОД'等西里尔文字",
+            "expiry": "",
+            "production_date": ""
+          },
+          "source": "cloud_vision",
+          "review_fields": [
+            "quantity"
+          ]
+        }
+      ],
+      "elapsed_ms": 9097,
+      "provider_calls": 1
+    }
+  ],
+  "real_household_modified": false,
+  "inventory_written": false,
+  "shopping_written": false,
+  "probe_tokens_revoked": true,
+  "formal_benchmark": false
+}

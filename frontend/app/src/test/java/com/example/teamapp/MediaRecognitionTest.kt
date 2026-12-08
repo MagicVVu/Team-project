@@ -8,6 +8,35 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.example.teamapp.ui.insertVoiceText
 
 class MediaRecognitionTest {
+    @Test fun cloudCorrectsOcrGuessWithoutCreatingDuplicateItem() {
+        val old=MediaCandidate(name="Nutrition",quantity="",imageUri="photo-A")
+        val incoming=MediaCandidate(name="牛奶",quantity="1",specification="250ml",category="食品",expiry="2026-12-20",imageUri="photo-A",source="cloud_vision")
+        val result=MediaMerge.reconcile(listOf(old),listOf(incoming)).single()
+        assertEquals(old.id,result.id);assertEquals("牛奶",result.name);assertEquals("1",result.quantity)
+        assertEquals("250ml",result.specification);assertEquals("2026-12-20",result.expiry)
+    }
+    @Test fun multiObjectVisionReplacesOneUneditedOcrFragment() {
+        val old=MediaCandidate(name="Fresh",imageUri="photo-A")
+        val rows=listOf("苹果","牛奶").map {MediaCandidate(name=it,quantity="1",source="cloud_vision",imageUri="photo-A")}
+        assertEquals(listOf("苹果","牛奶"),MediaMerge.reconcile(listOf(old),rows).map {it.name})
+    }
+    @Test fun recognitionCorrectsOnlyTheCurrentPhotoInAMultiPhotoDraft() {
+        val first=MediaCandidate(name="Apple",quantity="1",imageUri="photo-A",source="cloud_vision")
+        val second=MediaCandidate(name="Nutrition",imageUri="photo-B",edited=setOf("quantity"),quantity="2")
+        val incoming=MediaCandidate(name="Milk",quantity="1",source="cloud_vision",imageUri="photo-B")
+        val result=MediaMerge.reconcile(listOf(first,second),listOf(incoming))
+        assertEquals(2,result.size);assertEquals(first,result[0])
+        assertEquals(second.id,result[1].id);assertEquals("Milk",result[1].name);assertEquals("2",result[1].quantity)
+    }
+    @Test fun historyFillsPreferencesButNeverCopiesOldCountsOrExpiry() {
+        val stock=StockItem(name="Milk",quantity=5.0,unit="件",location="冰箱",expiry="2026-12-01",specification="250ml")
+        val value=MediaCandidate(name="Milk",quantity="1").withHouseholdDefaults(listOf(stock),listOf("厨房"))
+        assertEquals("冰箱",value.location);assertEquals("",value.specification)
+        assertEquals("1",value.quantity);assertEquals("",value.expiry)
+        val edited=value.copy(location="柜子",specification="",edited=setOf("location","specification"))
+            .withHouseholdDefaults(listOf(stock),listOf("厨房"))
+        assertEquals("柜子",edited.location);assertEquals("",edited.specification)
+    }
     @Test fun voiceSupplementPreservesPhotoDetailsAndNegation() {
         val before="照片中的待核对信息：牛奶，建议3盒"
         val result=insertVoiceText(TextFieldValue(before,TextRange(before.length)),"不是三盒，是两盒。不要买鸡蛋。")
@@ -70,7 +99,7 @@ class MediaRecognitionTest {
         assertEquals("Oat Milk",draft.name);assertEquals("",draft.expiry)
     }
     @Test fun releaseNumberDoesNotReplaceExecutionProtocolCompatibility() {
-        listOf("0.9.0","1.5.0","1.5.1","1.5.2","1.5.3","2.0.0-rc.1", "").forEach {
+        listOf("0.9.0","1.5.0","1.5.1","1.5.2","1.5.3","1.5.4","2.0.0-rc.1", "").forEach {
             TargetPolicy.health(false,"magicvvu-backend",it,false)
         }
         TargetPolicy.capabilities("draft-execution-1","business_backend")

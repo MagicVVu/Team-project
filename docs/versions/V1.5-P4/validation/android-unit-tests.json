@@ -1,0 +1,6 @@
+{
+  "exit_code": 0,
+  "classes": 17,
+  "runner": "JUnitCore with manifest classpath; AGP 9 classpath workaround",
+  "device_tests_run": false
+}
