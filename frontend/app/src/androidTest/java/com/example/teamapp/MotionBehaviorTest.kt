@@ -165,13 +165,28 @@ class MotionBehaviorTest {
         }
 
         checkRoundTrip(compose.onNodeWithText("通用设置").performScrollTo(), "通用设置") {
-            compose.onNodeWithText("关闭").performClick()
+            compose.onNodeWithContentDescription("返回").performClick()
         }
         checkRoundTrip(compose.onNodeWithText("登录 / 注册").performScrollTo(), "登录 / 注册") {
             compose.onNodeWithContentDescription("返回").performClick()
         }
         checkRoundTrip(compose.onNodeWithTag("app-top-bar-notifications"), "提醒") {
             Espresso.pressBack()
+        }
+    }
+
+    @Test fun profileDestinationsPlaceBackToTheLeftOfTheirTopTitle() {
+        launch()
+        compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
+        for (entry in listOf("我的家庭", "登录 / 注册", "账号设置", "通用设置", "消息通知", "隐私与安全", "帮助与反馈", "关于 Mewstow")) {
+            compose.onNode(hasText(entry) and hasClickAction()).performScrollTo().performClick()
+            val back = compose.onNodeWithContentDescription("返回").assertIsDisplayed()
+            val buttonBounds = back.getUnclippedBoundsInRoot()
+            val titleBounds = compose.onNodeWithTag("subpage-title").assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("$entry should put Back before the title", buttonBounds.right <= titleBounds.left)
+            assertTrue("$entry should align the title and Back in one row",
+                buttonBounds.top < titleBounds.bottom && titleBounds.top < buttonBounds.bottom)
+            back.performClick()
         }
     }
 

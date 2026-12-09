@@ -39,47 +39,15 @@ internal fun SettingsPanel(store: InventoryStore, page: String, notify: (String)
             "账号设置" -> {
                 var name by rememberSaveable { mutableStateOf(store.nickname) }
                 Text(if (store.cloud.signedIn) strings.get(R.string.ui_cloud_profile) else strings.get(R.string.ui_local_profile), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                ModeNotice(if (store.cloud.signedIn) strings.get(R.string.ui_connected_as___household____logging, store.cloud.account?.address, store.family) else strings.get(R.string.ui_guest_records_stay_on_this_device))
+                if (!store.cloud.signedIn) ModeNotice(strings.get(R.string.ui_guest_records_stay_on_this_device))
                 Field(strings.get(R.string.ui_nickname), name, { name = it })
                 Button(enabled = !store.cloud.busy, onClick = { if (name.isBlank()) notify(strings.get(R.string.ui_enter_a_nickname)) else scope.launch {
                     runCatching { store.profileSynced(name, store.family) }.onSuccess { notify(strings.get(R.string.ui_profile_saved)); close() }.onFailure { notify(it.message ?: strings.get(R.string.ui_could_not_save)) }
                 } }) { Text(strings.get(R.string.ui_save_profile)) }
-                if (store.cloud.signedIn) OutlinedButton(onClick = { scope.launch { store.cloud.logout(); notify(strings.get(R.string.ui_logged_out__back_in_local_space)); close() } }, enabled = !store.cloud.busy) { Text(strings.get(R.string.ui_log_out_2)) }
-            }
-            "库存检测规则" -> {
-                var days by rememberSaveable { mutableStateOf(store.reminderDays.toString()) }
-                val cloudMode = store.cloud.signedIn
-                val localProducts = if (cloudMode) emptyList() else store.localProducts
-                val ruleItems = if (cloudMode) store.items else localProducts.map { product ->
-                    product.batches.first().copy(minimum = product.localMinimum)
+                if (store.cloud.signedIn) {
+                    key(store.cloud.scopeKey) { AccountVerificationActions(enabled = !store.cloud.busy && !store.cloud.expired) }
+                    OutlinedButton(onClick = { scope.launch { store.cloud.logout(); notify(strings.get(R.string.ui_logged_out__back_in_local_space)); close() } }, enabled = !store.cloud.busy) { Text(strings.get(R.string.ui_log_out_2)) }
                 }
-                val minimums = remember(store.cloud.scopeKey) {
-                    mutableStateMapOf<String, String>().apply { ruleItems.forEach { put(it.id, it.minimum.display()) } }
-                }
-                var error by remember { mutableStateOf("") }
-                ModeNotice(strings.get(R.string.ui_stock_is_low_when_the_quantity))
-                if (store.cloud.signedIn) ModeNotice(strings.tr("此处修改登记阈值。AI 补货偏好请到库存详情 → 资料与盘点核对；修改阈值后请重新读取偏好来源。", "This edits registered thresholds. Review AI preferences in Item details → Facts & verification, and refresh their source after changes."))
-                Field(strings.get(R.string.ui_days_before_expiry_to_alert__0_365), days, { days = it }, numeric = true)
-                ruleItems.forEach { item -> key(item.id) {
-                    Field(strings.get(R.string.ui_minimum_for, item.name, item.unit),
-                        minimums[item.id] ?: item.minimum.display(), { minimums[item.id] = it }, numeric = true)
-                } }
-                if (ruleItems.isEmpty()) Text(strings.get(R.string.ui_add_items_first_to_set_their))
-                MotionErrorText(error)
-                Button(onClick = {
-                    val d = days.toIntOrNull()
-                    val values = minimums.mapValues { nonNegativeNumber(it.value) }
-                    if (d == null || d !in 0..365 || values.values.any { it == null }) error = "请核对天数与最低库存，不能填写负数或无效数字。" else scope.launch {
-                        val amounts = values.mapValues { requireNotNull(it.value) }
-                        val itemMinimums = if (cloudMode) amounts else buildMap {
-                            for (product in localProducts) {
-                                val minimum = amounts[product.batches.first().id] ?: continue
-                                product.batches.forEach { put(it.id, minimum) }
-                            }
-                        }
-                        runCatching { store.rulesSynced(d, itemMinimums) }.onSuccess { notify(strings.get(R.string.ui_rules_saved_and_stock_status_updated)); close() }.onFailure { error = it.message ?: "保存失败，请刷新核对" }
-                    }
-                }, enabled = !store.cloud.busy) { Text(strings.get(R.string.ui_save_rules)) }
             }
             "通用设置" -> {
                 LanguageSettings(store)
@@ -130,4 +98,47 @@ internal fun SettingsPanel(store: InventoryStore, page: String, notify: (String)
         Spacer(Modifier.height(20.dp))
     }
     if (clear) Confirm(strings.get(R.string.ui_clear_stock_and_shopping_records_2), strings.get(R.string.ui_this_cannot_be_undone__export_a), { clear = false }) { store.clear(); clear = false; notify(strings.get(R.string.ui_stock_and_shopping_records_cleared)); close() }
+}
+
+private enum class AccountChange { Phone, Password }
+
+@Composable
+private fun AccountVerificationActions(enabled: Boolean) {
+    val strings = rememberUiStrings()
+    var requestedChange by rememberSaveable { mutableStateOf<AccountChange?>(null) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { requestedChange = AccountChange.Phone }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+            Text(strings.tr("改绑手机号", "Change phone number"))
+        }
+        OutlinedButton(onClick = { requestedChange = AccountChange.Password }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+            Text(strings.tr("修改账号密码", "Change password"))
+        }
+    }
+
+    requestedChange?.let { change ->
+        var previewRequested by rememberSaveable { mutableStateOf(false) }
+        val close = { requestedChange = null }
+        AlertDialog(
+            onDismissRequest = close,
+            title = { Text(strings.tr("手机号验证", "Phone verification")) },
+            text = {
+                Text(when {
+                    previewRequested -> strings.tr("短信验证暂未接入。", "SMS verification is currently unavailable.")
+                    change == AccountChange.Phone -> strings.tr("改绑前，请先验证当前绑定的手机号。", "Verify your current phone number before changing it.")
+                    else -> strings.tr("修改密码前，请先验证当前绑定的手机号。", "Verify your current phone number before changing your password.")
+                })
+            },
+            confirmButton = {
+                if (previewRequested) {
+                    TextButton(onClick = close) { Text(strings.get(R.string.ui_got_it)) }
+                } else {
+                    TextButton(onClick = { previewRequested = true }) { Text(strings.tr("获取验证码", "Get verification code")) }
+                }
+            },
+            dismissButton = {
+                if (!previewRequested) TextButton(onClick = close) { Text(strings.get(R.string.ui_cancel)) }
+            },
+        )
+    }
 }

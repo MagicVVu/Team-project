@@ -14,7 +14,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -234,7 +233,6 @@ private fun MagicAppContent(
                 else -> {
                     val title = when (route) {
                         "提醒" -> remindersTitle
-                        "库存检测规则" -> strings.get(R.string.ui_stock_rules)
                         else -> strings.label(route)
                     }
                     ProfileSubpage(title, snackbar, close) {
@@ -347,7 +345,6 @@ private fun MagicAppContent(
                         Text(when (title) {
                             "AI 智能管家" -> strings.get(R.string.brand_assistant_title)
                             "提醒" -> remindersTitle
-                            "库存检测规则" -> strings.get(R.string.ui_stock_rules)
                             "知识依据" -> strings.tr("知识依据", "Knowledge sources")
                             "采购建议" -> strings.tr("采购建议", "Purchase suggestions")
                             "核对标签与保存条件" -> strings.tr("核对标签与保存条件", "Review label and storage facts")
@@ -429,27 +426,13 @@ private fun ProfileSubpage(
     close: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val strings = rememberUiStrings()
-    val light = LocalLightDesign.current
-    val ink = if (light) DesignInk else DarkInk
     Scaffold(
         modifier = Modifier.fillMaxSize().imePadding(),
         snackbarHost = { InventoryFeedbackHost(snackbar) },
         containerColor = MaterialTheme.colorScheme.surface,
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                    .background(if (light) DesignHeaderColor else DarkHeaderColor)
-                    .padding(horizontal = PageGutter, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = ink)
-                TextButton(onClick = close, colors = ButtonDefaults.textButtonColors(contentColor = ink)) {
-                    Text(strings.get(R.string.ui_close_2))
-                }
-            }
+            SubpageHeader(title, onBack = close)
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         }
     }

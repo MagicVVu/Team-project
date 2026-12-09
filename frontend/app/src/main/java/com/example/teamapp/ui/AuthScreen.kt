@@ -16,8 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -119,52 +117,55 @@ internal fun AuthScreen(store: InventoryStore? = null, onBack: (() -> Unit)? = n
     BackHandler(registering || onBack != null, onBack = ::goBack)
 
     Surface(color = colors.background, modifier = Modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().imePadding()
-                .verticalScroll(rememberScrollState()).padding(horizontal = PageGutter, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Column(Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (onBack != null) IconButton(onClick = ::goBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.tr("返回", "Back"))
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        MewstowWordmark(Modifier.width(164.dp).height(36.dp))
-                        Text(strings.get(R.string.ui_welcome_home_2), style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant)
-                    }
-                    MewMascot(MewPose.Welcome, Modifier.size(72.dp), "Mew 陪你记录生活")
-                }
-                // A fresh key also clears credentials when a mode transition is quickly reversed.
-                AppMotionContent(registering to formVersion, Modifier.fillMaxWidth(), label = "auth-form") { mode ->
-                    val creatingAccount = mode.first
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(if (creatingAccount) strings.get(R.string.ui_create_account) else strings.get(R.string.ui_log_in_to_mewstow),
-                            modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-                        // Changing modes discards passwords; process recreation never restores them.
-                        key(creatingAccount) {
-                            AuthForm(creatingAccount, store, onContinue, onInformation = { information = it })
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+            if (onBack != null) {
+                val title = strings.get(if (registering) R.string.ui_create_account else R.string.ui_log_in_to_mewstow)
+                SubpageHeader(title, onBack = ::goBack)
+            }
+            Column(
+                Modifier.weight(1f).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(horizontal = PageGutter, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Column(Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            MewstowWordmark(Modifier.width(164.dp).height(36.dp))
+                            Text(strings.get(R.string.ui_welcome_home_2), style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurfaceVariant)
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (creatingAccount) strings.get(R.string.ui_already_have_an_account) else strings.get(R.string.ui_new_to_mewstow),
-                                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                                modifier = Modifier.weight(1f, fill = false))
-                            TextButton(onClick = { focus.clearFocus(); formVersion++; registering = !creatingAccount }) {
-                                Text(if (creatingAccount) strings.get(R.string.ui_log_in) else strings.get(R.string.ui_sign_up), fontWeight = FontWeight.SemiBold)
+                        MewMascot(MewPose.Welcome, Modifier.size(72.dp), "Mew 陪你记录生活")
+                    }
+                    // A fresh key also clears credentials when a mode transition is quickly reversed.
+                    AppMotionContent(registering to formVersion, Modifier.fillMaxWidth(), label = "auth-form") { mode ->
+                        val creatingAccount = mode.first
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (onBack == null) Text(if (creatingAccount) strings.get(R.string.ui_create_account) else strings.get(R.string.ui_log_in_to_mewstow),
+                                modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+                            // Changing modes discards passwords; process recreation never restores them.
+                            key(creatingAccount) {
+                                AuthForm(creatingAccount, store, onContinue, onInformation = { information = it })
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (creatingAccount) strings.get(R.string.ui_already_have_an_account) else strings.get(R.string.ui_new_to_mewstow),
+                                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f, fill = false))
+                                TextButton(onClick = { focus.clearFocus(); formVersion++; registering = !creatingAccount }) {
+                                    Text(if (creatingAccount) strings.get(R.string.ui_log_in) else strings.get(R.string.ui_sign_up), fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                     }
-                }
-                TextButton(onClick = continueAsGuest, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text(strings.get(R.string.ui_continue_as_guest))
-                }
-                TextButton(
-                    onClick = { information = "登录时手机号与密码发送至应用配置的服务器，密码不会保存在设备上；登录令牌由 Android Keystore 加密保存。登录后库存、采购和家庭资料由服务器保存，并在家庭成员间共享；游客记录独立保留，不会自动上传。照片仍保留在当前设备。" },
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                ) {
-                    Text(strings.get(R.string.ui_data_and_privacy), style = MaterialTheme.typography.labelMedium)
+                    TextButton(onClick = continueAsGuest, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text(strings.get(R.string.ui_continue_as_guest))
+                    }
+                    TextButton(
+                        onClick = { information = "登录时手机号与密码发送至应用配置的服务器，密码不会保存在设备上；登录令牌由 Android Keystore 加密保存。登录后库存、采购和家庭资料由服务器保存，并在家庭成员间共享；游客记录独立保留，不会自动上传。照片仍保留在当前设备。" },
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text(strings.get(R.string.ui_data_and_privacy), style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }

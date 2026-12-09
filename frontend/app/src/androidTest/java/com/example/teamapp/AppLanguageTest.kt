@@ -46,7 +46,7 @@ class AppLanguageTest {
         compose.onAllNodesWithText("General settings").onLast().assertExists()
         compose.onAllNodesWithText("Appearance", substring = true).onLast().assertExists()
         compose.onNodeWithTag("language-en").assertIsSelected()
-        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Stock", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("ring-selected-info").performClick()
         compose.onAllNodesWithText("首页", substring = true).onLast().assertExists()
@@ -72,7 +72,7 @@ class AppLanguageTest {
         compose.onNodeWithText("General settings").performScrollTo().performClick()
         compose.onNodeWithTag("language-zh-CN").performClick()
         compose.onAllNodesWithText("通用设置").onLast().assertExists()
-        compose.onNodeWithText("关闭").performClick()
+        compose.onNodeWithContentDescription("返回").performClick()
         compose.runOnIdle {
             Assert.assertEquals("zh-CN", InventoryStore(context).language)
             Assert.assertEquals(originalData, store.export())

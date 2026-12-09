@@ -243,7 +243,7 @@
     <string name="ui_no_items_are_below_their_minimum_2">目前没有低于最低库存的物品。</string>
     <string name="ui_current___minimum">当前 %1$s %2$s · 最低 %3$s %4$s</string>
     <string name="ui_adjust_quantity">调整数量</string>
-    <string name="ui_edit_cloud_profile">编辑云端资料 ›</string>
+    <string name="ui_edit_my_household">编辑我的家庭 ›</string>
     <string name="ui_edit_local_profile">编辑本机资料 ›</string>
     <string name="ui_export___manage_data">导出数据 / 数据管理</string>
     <string name="ui_close_2">关闭</string>
@@ -283,7 +283,6 @@
     <string name="ui_data_exported">数据已导出</string>
     <string name="ui_export_failed__try_again">导出失败，请重试</string>
     <string name="ui_cloud_profile">云端个人资料</string>
-    <string name="ui_connected_as___household____logging">已连接 %1$s。当前家庭：%2$s。退出后返回独立的本机游客空间。</string>
     <string name="ui_guest_records_stay_on_this_device">游客记录独立保存在本机；登录后可以使用家庭云端库存。</string>
     <string name="ui_nickname">昵称</string>
     <string name="ui_enter_a_nickname">请填写昵称</string>
@@ -435,7 +434,6 @@
     <string name="ui_mew_profile">Mew 个人资料</string>
     <string name="ui_household_and_stock">家庭与库存</string>
     <string name="ui_household_and_locations">家庭与位置</string>
-    <string name="ui_stock_rules_2">库存检测规则</string>
     <string name="ui_minimum_stock_and_expiry_alerts">最低库存、到期提醒</string>
     <string name="ui_log_in___sign_up">登录 / 注册</string>
     <string name="ui_switch_account_or_use_local_space">切换账号或进入本机空间</string>

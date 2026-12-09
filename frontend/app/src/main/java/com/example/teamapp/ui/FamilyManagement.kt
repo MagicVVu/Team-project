@@ -1,11 +1,15 @@
 package com.example.teamapp.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.data.CloudMember
 import com.example.teamapp.data.CloudStore
@@ -53,9 +57,7 @@ internal fun FamilyManagement(
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (members.isEmpty()) Text(s.tr("在页面顶部下拉，可刷新成员列表。", "Pull down at the top to refresh the member list."))
         members.forEach { member ->
-            AlignmentCard(member.name) {
-                Text(s.householdRole(member.role) + if (member.userId == cloud.account?.userId) s.tr(" · 我", " · Me") else "")
-                Text(s.tr("加入时间：", "Joined: ") + s.joinedDate(member.joinedAt), style = MaterialTheme.typography.bodySmall)
+            HouseholdMemberCard(member) {
                 if (member.userId != cloud.account?.userId && member.role != "owner") {
                     if (actor == "owner") {
                         TextButton(onClick = { target = member; action = if (member.role == "admin") "member" else "admin" }, enabled = !working && !cloud.busy) { Text(actionLabel(if (member.role == "admin") "member" else "admin")) }
@@ -95,4 +97,39 @@ internal fun FamilyManagement(
                 working = false
             }
         }, enabled = !working && !cloud.expired && (action != "dissolve" || confirmation == cloud.household?.name), modifier = Modifier.testTag("family-confirm-management")) { Text(s.tr("确认操作", "Confirm action")) } })
+}
+
+@Composable
+private fun HouseholdMemberCard(member: CloudMember, actions: @Composable ColumnScope.() -> Unit) {
+    val strings = rememberUiStrings()
+    val colors = MaterialTheme.colorScheme
+    val (badgeColor, badgeText) = when (member.role) {
+        "owner" -> colors.primaryContainer to colors.onPrimaryContainer
+        "admin" -> colors.secondaryContainer to colors.onSecondaryContainer
+        else -> colors.outlineVariant to colors.onSurface
+    }
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth().testTag("household-member-${member.userId}"),
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+        colors = CardDefaults.outlinedCardColors(containerColor = colors.surfaceContainerLow),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(member.name, Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Surface(shape = MaterialTheme.shapes.small, color = badgeColor, contentColor = badgeText) {
+                    Text(strings.householdRole(member.role), Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            Text(strings.tr("加入时间：", "Joined: ") + strings.joinedDate(member.joinedAt),
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            actions()
+        }
+    }
 }

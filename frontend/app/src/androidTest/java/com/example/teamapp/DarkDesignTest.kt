@@ -175,7 +175,7 @@ class DarkDesignTest {
             Assert.assertEquals(inventoryBefore, store.items)
         }
         compose.onNodeWithText("界面语言").assertExists()
-        compose.onNodeWithText("关闭").performClick()
+        compose.onNodeWithContentDescription("返回").performClick()
         compose.onNodeWithText("我的家庭").assertExists()
     }
 }

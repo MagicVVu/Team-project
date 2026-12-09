@@ -372,7 +372,7 @@ internal fun ProfilePage(store: InventoryStore, open: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PageGutter, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Card(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).semantics { role = Role.Button }.motionClickable { open("账号设置") }, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, colors.outlineVariant), colors = CardDefaults.cardColors(containerColor = colors.primaryContainer)) {
+        Card(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).semantics { role = Role.Button }.motionClickable { open(if (store.cloud.signedIn) "我的家庭" else "账号设置") }, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, colors.outlineVariant), colors = CardDefaults.cardColors(containerColor = colors.primaryContainer)) {
             Row(Modifier.padding(start = 16.dp, end = AssistantMascotWidth, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MewMascot(MewPose.Overview, Modifier.size(64.dp), strings.get(R.string.ui_mew_profile))
@@ -380,12 +380,12 @@ internal fun ProfilePage(store: InventoryStore, open: (String) -> Unit) {
                     Text(store.nickname, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (store.family.isNotBlank()) Text(store.family, style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(if (store.cloud.signedIn) strings.get(R.string.ui_edit_cloud_profile) else strings.get(R.string.ui_edit_local_profile),
+                    Text(strings.get(if (store.cloud.signedIn) R.string.ui_edit_my_household else R.string.ui_edit_local_profile),
                         style = MaterialTheme.typography.labelMedium, color = colors.primary)
                 }
             }
         }
-        ProfileMenu("家庭与库存", listOf("我的家庭" to "home", "库存检测规则" to "checklist"), open)
+        ProfileMenu("家庭与库存", listOf("我的家庭" to "home"), open)
         ProfileMenu("账号设置", listOf(
             "登录 / 注册" to "sign-in", "账号设置" to "account-card", "通用设置" to "settings",
             "消息通知" to "bell", "隐私与安全" to "privacy-shield"
@@ -410,7 +410,7 @@ private fun ProfileMenu(title: String, rows: List<Pair<String, String>>, open: (
                     .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     DesignGlyph(glyph, Modifier.size(22.dp), colors.primary)
-                    Text(if (name == "库存检测规则") strings.get(R.string.ui_stock_rules) else strings.label(name),
+                    Text(strings.label(name),
                         Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null,
                         modifier = Modifier.size(20.dp), tint = colors.onSurfaceVariant)

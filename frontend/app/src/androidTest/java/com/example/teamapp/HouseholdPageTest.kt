@@ -90,6 +90,22 @@ class HouseholdPageTest {
         assertEquals("", store.cloud.account?.householdId)
     }
 
+    @Test fun cloudProfileCardOpensHouseholdWithExpandableStockRules() {
+        val store = seedCloudHousehold(HouseholdApi("owner", JSONArray()))
+        compose.setContent { TeamAppTheme(darkTheme = false) { MagicApp(store) } }
+        compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("库存规则").assertDoesNotExist()
+        compose.onNodeWithText("编辑我的家庭 ›").performScrollTo().performClick()
+        assertIdentity("原有家庭", "所有者")
+        val rules = compose.onNodeWithText("库存规则").performScrollTo()
+        compose.onNodeWithText("提前提醒天数（0–365）").assertDoesNotExist()
+        rules.performClick()
+        compose.onNodeWithText("提前提醒天数（0–365）").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("subpage-title").assertTextEquals("我的家庭")
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.onNodeWithText("编辑我的家庭 ›").assertExists()
+    }
+
     @Test fun ownerEditsWithPencilAndCancelDiscardsDraft() {
         val api = openCloudHousehold("owner")
         assertIdentity(api.homeName, "所有者")

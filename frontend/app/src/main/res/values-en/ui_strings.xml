@@ -243,7 +243,7 @@
     <string name="ui_no_items_are_below_their_minimum_2">No items are below their minimum.</string>
     <string name="ui_current___minimum">Current %1$s %2$s · Minimum %3$s %4$s</string>
     <string name="ui_adjust_quantity">Adjust quantity</string>
-    <string name="ui_edit_cloud_profile">Edit cloud profile ›</string>
+    <string name="ui_edit_my_household">Edit my household ›</string>
     <string name="ui_edit_local_profile">Edit local profile ›</string>
     <string name="ui_export___manage_data">Export / manage data</string>
     <string name="ui_close_2">Close</string>
@@ -283,7 +283,6 @@
     <string name="ui_data_exported">Data exported</string>
     <string name="ui_export_failed__try_again">Export failed. Try again.</string>
     <string name="ui_cloud_profile">Cloud profile</string>
-    <string name="ui_connected_as___household____logging">Connected as %1$s. Household: %2$s. Logging out returns to your separate local guest space.</string>
     <string name="ui_guest_records_stay_on_this_device">Guest records stay on this device. Log in to use household cloud inventory.</string>
     <string name="ui_nickname">Nickname</string>
     <string name="ui_enter_a_nickname">Enter a nickname</string>
@@ -435,7 +434,6 @@
     <string name="ui_mew_profile">Mew profile</string>
     <string name="ui_household_and_stock">Household and stock</string>
     <string name="ui_household_and_locations">Household and locations</string>
-    <string name="ui_stock_rules_2">Stock rules</string>
     <string name="ui_minimum_stock_and_expiry_alerts">Minimum stock and expiry alerts</string>
     <string name="ui_log_in___sign_up">Log in / sign up</string>
     <string name="ui_switch_account_or_use_local_space">Switch account or use local space</string>

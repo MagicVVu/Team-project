@@ -185,6 +185,29 @@ class FrontendAlignmentTest {
         compose.onNodeWithTag("family-confirm-management").assertIsEnabled()
         Assert.assertTrue(api.management.isEmpty())
     }
+
+    @Test fun householdMembersHaveSeparateCardsAndRoleLabelsBesideTheirNames() {
+        val members = listOf(
+            CloudMember(api.user, "户主昵称", "owner", "2026-10-01"),
+            CloudMember("admin-fixture", "管理员昵称", "admin", "2026-10-02"),
+            CloudMember(api.member, "昵称较长的普通家庭成员", "member", "2026-10-03"),
+        )
+        compose.setContent { AppLanguageProvider("zh-CN") { TeamAppTheme(darkTheme = false) {
+            FamilyManagement(cloud, members, {})
+        } } }
+        val cards = members.map { member ->
+            compose.onNodeWithTag("household-member-${member.userId}").assertIsDisplayed().getUnclippedBoundsInRoot()
+        }
+        cards.zipWithNext().forEach { (upper, lower) -> Assert.assertTrue(upper.bottom < lower.top) }
+        members.zip(listOf("所有者", "管理员", "成员")).forEach { (member, role) ->
+            val insideCard = hasAnyAncestor(hasTestTag("household-member-${member.userId}"))
+            val name = compose.onNode(hasText(member.name) and insideCard).getUnclippedBoundsInRoot()
+            val badge = compose.onNode(hasText(role) and insideCard).getUnclippedBoundsInRoot()
+            Assert.assertTrue(badge.left >= name.right && badge.top < name.bottom && name.top < badge.bottom)
+        }
+        compose.onNodeWithText("· 我", substring = true).assertDoesNotExist()
+        shot("family-member-cards-light")
+    }
     @Test fun openingFormDoesNotRequestQuantityAndTerminalBatchesCannotPrepare() {
         val item = mutableStateOf(cloud.items.single())
         compose.setContent { AppLanguageProvider("en") { TeamAppTheme(darkTheme = false) { BatchOperationsPanel(cloud, item.value, "OPEN") } } }

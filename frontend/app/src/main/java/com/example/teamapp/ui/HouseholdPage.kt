@@ -1,12 +1,10 @@
 package com.example.teamapp.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,7 +15,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.R
 import com.example.teamapp.data.CloudMember
@@ -25,7 +22,6 @@ import com.example.teamapp.data.InventoryStore
 import com.example.teamapp.data.StockItem
 import com.example.teamapp.data.activeBatch
 import com.example.teamapp.ui.i18n.rememberUiStrings
-import com.example.teamapp.ui.theme.LocalLightDesign
 import com.example.teamapp.ui.theme.PageGutter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -95,31 +91,12 @@ private fun HouseholdScreen(
     LaunchedEffect(scopeKey, householdId) {
         if (householdId != null) syncMembers(refreshHousehold = false)
     }
-    val light = LocalLightDesign.current
-    val headerInk = if (light) DesignInk else DarkInk
     Scaffold(
         modifier = Modifier.fillMaxSize().imePadding(),
         snackbarHost = { InventoryFeedbackHost(snackbar) }
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                    .background(if (light) DesignHeaderColor else DarkHeaderColor)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (backFromHeader != null) {
-                    IconButton(onClick = backFromHeader, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, strings.tr("返回", "Back"), tint = headerInk)
-                    }
-                }
-                Text(
-                    selectedLocation ?: strings.get(R.string.ui_my_household), modifier = Modifier.weight(1f)
-                        .padding(start = if (backFromHeader == null) 12.dp else 0.dp).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = headerInk,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis
-                )
+            SubpageHeader(selectedLocation ?: strings.get(R.string.ui_my_household), backFromHeader) { headerInk ->
                 if (backFromHeader == null) TextButton(
                     onClick = { scope.launch { cloud.logout(); onOpenAuth() } }, enabled = !cloud.busy
                 ) { Text(strings.get(R.string.ui_log_out_2), color = headerInk) }
@@ -173,6 +150,7 @@ private fun HouseholdScreen(
                         }
                         HouseholdLocationGrid(store, inventoryByLocation, onOpen = { selectedLocation = it }, notify = notify)
                     }
+                    if (!cloud.signedIn || cloud.household != null) HouseholdStockRules(store, notify)
                 }
             }
         }

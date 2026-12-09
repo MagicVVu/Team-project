@@ -9,6 +9,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -18,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.data.InventoryStore
@@ -66,5 +69,33 @@ internal fun AppHeader(tab: Int, store: InventoryStore, reminders: () -> Unit, m
                 DesignGlyph("bell", Modifier.size(22.dp), ink)
             }
         }
+    }
+}
+
+@Composable
+internal fun SubpageHeader(
+    title: String,
+    onBack: (() -> Unit)?,
+    trailing: @Composable (Color) -> Unit = {},
+) {
+    val strings = rememberUiStrings()
+    val light = LocalLightDesign.current
+    val ink = if (light) DesignInk else DarkInk
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .background(if (light) DesignHeaderColor else DarkHeaderColor)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, strings.tr("返回", "Back"), tint = ink)
+            }
+        }
+        Text(title, Modifier.weight(1f).padding(start = if (onBack == null) 12.dp else 0.dp)
+            .testTag("subpage-title").semantics { heading() }, style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        trailing(ink)
     }
 }
