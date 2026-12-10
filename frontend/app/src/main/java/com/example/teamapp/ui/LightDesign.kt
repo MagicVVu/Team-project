@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -29,16 +30,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -319,6 +329,15 @@ private fun CompactPurchaseRow(
 internal fun ProfilePage(store: InventoryStore, open: (String) -> Unit) {
     val strings = rememberUiStrings()
     val colors = MaterialTheme.colorScheme
+    val light = LocalLightDesign.current
+    val backdrop = Brush.horizontalGradient(
+        0f to colors.primaryContainer,
+        .48f to if (light) colors.surfaceContainerLow else colors.surfaceContainerHigh,
+        1f to if (light) colors.secondaryContainer else colors.primaryContainer,
+    )
+    val foliageFilter = remember(light) {
+        if (light) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(.68f) })
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PageGutter, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val profileShape = RoundedCornerShape(16.dp)
@@ -331,26 +350,50 @@ internal fun ProfilePage(store: InventoryStore, open: (String) -> Unit) {
         ) {
             val avatarSize = 64.dp
             val avatarInset = 24.dp
-            Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                Box(
-                    Modifier.align(Alignment.CenterStart).padding(start = avatarInset).size(avatarSize)
-                        .background(colors.surface, CircleShape).border(1.dp, colors.outline, CircleShape)
-                        .testTag("profile-avatar"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    DesignGlyph("person", Modifier.size(30.dp), colors.primary)
-                }
-                Column(
-                    Modifier.align(Alignment.Center)
-                        .padding(start = avatarInset + avatarSize + 28.dp, end = 68.dp),
-                    horizontalAlignment = Alignment.Start,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(store.nickname, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (store.family.isNotBlank()) Text(store.family, style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(strings.get(R.string.ui_edit_my_household),
-                        style = MaterialTheme.typography.labelMedium, color = colors.primary)
+            Box(Modifier.fillMaxWidth().background(backdrop)) {
+                Image(
+                    painter = painterResource(R.drawable.profile_card_botanical),
+                    contentDescription = null,
+                    modifier = Modifier.matchParentSize()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithCache {
+                            val foliageMask = Brush.horizontalGradient(
+                                .20f to Color.White,
+                                .34f to Color.Transparent,
+                                .73f to Color.Transparent,
+                                .91f to Color.White,
+                            )
+                            onDrawWithContent {
+                                drawContent()
+                                drawRect(foliageMask, blendMode = BlendMode.DstIn)
+                            }
+                        },
+                    alignment = Alignment.BottomCenter,
+                    contentScale = ContentScale.Crop,
+                    alpha = if (light) .78f else .48f,
+                    colorFilter = foliageFilter,
+                )
+                Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                    Box(
+                        Modifier.align(Alignment.CenterStart).padding(start = avatarInset).size(avatarSize)
+                            .background(colors.surface, CircleShape).border(1.dp, colors.outline, CircleShape)
+                            .testTag("profile-avatar"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MewMascot(MewPose.Welcome, Modifier.size(54.dp), description = null)
+                    }
+                    Column(
+                        Modifier.align(Alignment.Center)
+                            .padding(start = avatarInset + avatarSize + 28.dp, end = 68.dp),
+                        horizontalAlignment = Alignment.Start,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(store.nickname, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (store.family.isNotBlank()) Text(store.family, style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(strings.get(R.string.ui_edit_my_household),
+                            style = MaterialTheme.typography.labelMedium, color = colors.primary)
+                    }
                 }
             }
         }

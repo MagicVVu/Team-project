@@ -109,6 +109,8 @@ class HouseholdPageTest {
         }
         val textStart = textBounds.first().left
         val textEnd = textBounds.maxOf { it.right }
+        val contentHeight = maxOf(avatarBounds.bottom - avatarBounds.top, textBounds.last().bottom - textBounds.first().top)
+        assertEquals("Profile card height follows its contents", 24f, (cardBounds.bottom - cardBounds.top - contentHeight).value, 1f)
         assertTrue("Profile text shares a common left edge", textBounds.all { it.left == textStart })
         val cardCenter = (cardBounds.left + cardBounds.right) / 2
         val textCenter = (textStart + textEnd) / 2

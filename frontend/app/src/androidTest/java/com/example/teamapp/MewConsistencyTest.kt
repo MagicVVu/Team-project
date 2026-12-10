@@ -116,6 +116,8 @@ class MewConsistencyTest {
             shot("$prefix-shopping")
             tab("Me")
             compose.onNodeWithTag("profile-avatar", useUnmergedTree = true).assertIsDisplayed()
+            compose.onNode(hasPose(MewPose.Welcome) and hasAnyAncestor(hasTestTag("profile-avatar")), useUnmergedTree = true)
+                .assertIsDisplayed()
             compose.onAllNodes(hasPose(MewPose.Overview), useUnmergedTree = true).assertCountEquals(0)
             val editLink = compose.onNodeWithText("Edit my household ›", useUnmergedTree = true)
                 .assertIsDisplayed().getUnclippedBoundsInRoot()

@@ -12,13 +12,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -26,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.theme.PageGutter
 import kotlinx.coroutines.delay
@@ -202,18 +205,9 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
                         Text(strings.get(R.string.ui_purchase_history), Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                     })
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { adding = true }, enabled = !cloud.busy && !cloud.expired,
-                        contentPadding = PaddingValues(horizontal = 8.dp)) { Text(strings.get(R.string.ui_add_purchase)) }
-                    if (history) Text(strings.itemCount(entries.size), Modifier.weight(1f),
+                if (history) {
+                    Text(strings.itemCount(entries.size), Modifier.fillMaxWidth().padding(top = 8.dp),
                         textAlign = TextAlign.End, style = MaterialTheme.typography.bodySmall)
-                    if (!history && (cloud.v15.flags.procurement || cloud.assistant.purchaseEntries.isNotEmpty())) {
-                        TextButton(onClick = { action("", "采购建议") }, modifier = Modifier.weight(1f, fill = false)
-                            .testTag("v15-open-purchase-suggestions"), contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text(strings.tr("查看采购建议", "Review purchase suggestions"))
-                        }
-                    }
                 }
             }
         }
@@ -264,6 +258,20 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
         }
         if (!history) {
             item(key = "shopping-paper-foot") { ShoppingPaperEnd() }
+            item(key = "shopping-add-purchase") {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    FilledTonalIconButton(
+                        onClick = { adding = true },
+                        enabled = !cloud.busy && !cloud.expired,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = strings.get(R.string.ui_add_purchase))
+                    }
+                }
+            }
             if (lowStock.isNotEmpty()) {
                 item(key = "shopping-low-stock-heading") {
                     Text(strings.tr("低库存补货", "Low-stock restock"), Modifier.padding(vertical = 12.dp),
@@ -272,14 +280,16 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
             }
             items(lowStock, key = { "recommend-${it.id}" }) { item ->
                 OutlinedButton(onClick = { action(item.id, "加入采购清单") }, enabled = !cloud.busy) {
-                    Text(strings.get(R.string.ui___suggested_restock, item.name, (item.minimum - item.quantity).display(), item.unit))
+                    Text(strings.get(R.string.ui___suggested_restock, item.name, item.restockAmount(), item.unit))
                 }
             }
         }
         item { Spacer(Modifier.height(20.dp)) }
     }
     if (adding || editing != null) {
-        CloudShoppingEditor(store, editing, notify) { adding = false; editing = null }
+        CloudShoppingEditor(store, editing, lowStock, notify,
+            reviewSuggestion = { productId -> action(productId, "采购建议") }
+        ) { adding = false; editing = null }
     }
     purchasing?.let { pending ->
         CloudPurchaseDialog(store, pending.entry, notify, onReceived = { quantity ->
@@ -294,29 +304,57 @@ internal fun CloudShopping(store: InventoryStore, action: (String, String) -> Un
     } }
 }
 
+private const val DefaultShoppingUnit = "个"
+
 @Composable
-private fun CloudShoppingEditor(store: InventoryStore, item: CloudShoppingItem?, notify: (String) -> Unit, close: () -> Unit) {
+private fun CloudShoppingEditor(
+    store: InventoryStore,
+    item: CloudShoppingItem?,
+    lowStock: List<StockItem>,
+    notify: (String) -> Unit,
+    reviewSuggestion: (String) -> Unit,
+    close: () -> Unit
+) {
     val strings = rememberUiStrings()
     val id = rememberSaveable { item?.id ?: UUID.randomUUID().toString() }
     var name by rememberSaveable { mutableStateOf(item?.name.orEmpty()) }
     var quantity by rememberSaveable { mutableStateOf(item?.quantity?.display() ?: "1") }
-    var unit by rememberSaveable { mutableStateOf(item?.unit ?: "个") }
+    var unit by rememberSaveable { mutableStateOf(item?.unit ?: DefaultShoppingUnit) }
     var sourceId by rememberSaveable { mutableStateOf(item?.sourceId.orEmpty()) }
     val sourceOperationId = rememberSaveable { UUID.randomUUID().toString() }
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val canLink = item != null && item.sourceId.isBlank() && item.sourceProductId.isBlank() && item.version.isNotBlank() &&
         store.cloud.v15.flags.procurement
-    AlertDialog(onDismissRequest = { if (!store.cloud.busy) close() }, title = { Text(if (item == null) strings.get(R.string.ui_add_purchase) else strings.get(R.string.ui_edit_purchase)) },
+    val isAdding = item == null
+    val dialogModifier = if (isAdding) Modifier.widthIn(max = 420.dp).fillMaxWidth(.88f)
+        .heightIn(min = 440.dp).purchaseNotePaper() else Modifier
+    AlertDialog(
+        onDismissRequest = { if (!store.cloud.busy) close() },
+        modifier = dialogModifier,
+        properties = DialogProperties(usePlatformDefaultWidth = !isAdding),
+        containerColor = if (isAdding) Color.Transparent else AlertDialogDefaults.containerColor,
+        title = { Text(strings.get(if (isAdding) R.string.ui_add_purchase else R.string.ui_edit_purchase)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (item == null) {
-                val options = stockSelectionOptions(store.items.filter { it.activeBatch }, strings)
-                ContractChoice(strings.tr("采购来源", "Purchase source"),
-                    listOf(Triple("", "新物品", "New item")) + options.map { (id, label) -> Triple(id, label, label) },
-                    sourceId) { selected ->
-                    sourceId = selected
-                    store.items.firstOrNull { it.id == selected }?.let { linked -> name = linked.name; unit = linked.unit }
-                }
+                PurchaseSuggestionPicker(
+                    cloud = store.cloud,
+                    lowStock = lowStock,
+                    selectedStock = store.items.firstOrNull { it.id == sourceId },
+                    selectStock = { suggestion ->
+                        val selected = suggestion?.source
+                        sourceId = selected?.id.orEmpty()
+                        unit = selected?.unit ?: DefaultShoppingUnit
+                        if (suggestion != null) {
+                            name = suggestion.source.name
+                            quantity = InventoryContract.amount(suggestion.amount, 3, true)?.toPlainString().orEmpty()
+                        }
+                    },
+                    review = { suggestion ->
+                        close()
+                        reviewSuggestion(suggestion.id)
+                    }
+                )
             } else if (canLink) {
                 val candidates = store.items.filter { batch ->
                     batch.lifecycleStatus in setOf("ACTIVE", "FINISHED") && batch.name == name.trim() &&
@@ -329,11 +367,28 @@ private fun CloudShoppingEditor(store: InventoryStore, item: CloudShoppingItem?,
                 if (candidates.isEmpty()) Text(strings.tr("未找到名称和单位一致的库存记录。", "No same-name stock record with a matching unit was found."),
                     style = MaterialTheme.typography.bodySmall)
             }
-            Field(strings.get(R.string.ui_item_name_2), name, { name = it }); Field(strings.get(R.string.ui_planned_quantity), quantity, { quantity = it }, numeric = true); Field(strings.get(R.string.ui_unit), unit, { unit = it }); MotionErrorText(error)
+            Field(strings.get(R.string.ui_item_name_2), name, { value ->
+                if (isAdding && sourceId.isNotBlank() && value.trim() != name.trim()) {
+                    sourceId = ""
+                    unit = DefaultShoppingUnit
+                }
+                name = value
+            })
+            val quantityLabel = strings.get(R.string.ui_planned_quantity)
+            val quantityWithUnit = if (isAdding && sourceId.isNotBlank()) {
+                "$quantityLabel (${strings.unit(unit)})"
+            } else quantityLabel
+            Field(quantityWithUnit, quantity, { quantity = it }, numeric = true)
+            if (!isAdding) Field(strings.get(R.string.ui_unit), unit, { unit = it })
+            MotionErrorText(error)
         } }, dismissButton = { TextButton(onClick = close, enabled = !store.cloud.busy) { Text(strings.get(R.string.ui_cancel)) } },
         confirmButton = { TextButton(enabled = !store.cloud.busy, onClick = {
             val amount = positiveNumber(quantity)
-            if (name.trim().length !in 1..80 || InventoryContract.unit(unit) == null || InventoryContract.amount(quantity, 3, true) == null || amount == null) error = strings.tr("名称最多 80 字，数量最多三位小数，请核对支持的单位", "Name up to 80 characters; quantity up to three decimals; review the supported unit")
+            if (name.trim().length !in 1..80 || InventoryContract.unit(unit) == null || InventoryContract.amount(quantity, 3, true) == null || amount == null) {
+                error = if (isAdding) strings.tr("请输入最多 80 字的名称和最多三位小数的正数数量。",
+                    "Enter a name up to 80 characters and a positive quantity with up to three decimal places.")
+                else strings.tr("名称最多 80 字，数量最多三位小数，请核对支持的单位", "Name up to 80 characters; quantity up to three decimals; review the supported unit")
+            }
             else scope.launch { runCatching {
                 val reviewedVersion = if (canLink && sourceId.isNotBlank()) item?.version.orEmpty() else ""
                 store.cloud.saveShopping(id, name, amount, unit, item == null, sourceId, reviewedVersion, sourceOperationId)

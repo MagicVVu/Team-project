@@ -192,21 +192,25 @@ internal fun ProductInventoryDetail(
     }
     CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().testTag("product-inventory-detail"),
+            modifier = Modifier.fillMaxSize()
+                .inventoryDetailFooterArtwork(listState)
+                .testTag("product-inventory-detail"),
             state = listState,
             contentPadding = PaddingValues(horizontal = PageGutter, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "product-summary") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val category = s.label(product.category)
                     Row(
+                        modifier = Modifier.inventoryDetailOutline(product.name, product.displayedSpecification, category),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         RingItemIllustration(summary, Modifier.size(48.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             StockDetailTitle(product.name, product.displayedSpecification, MaterialTheme.typography.headlineMedium)
-                            Text(s.label(product.category), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                            Text(category, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                         }
                     }
                     BoxWithConstraints(Modifier.fillMaxWidth()) {

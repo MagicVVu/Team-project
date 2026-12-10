@@ -373,7 +373,7 @@ private fun MagicAppContent(
                         "知识依据" -> if (v15.advice) sheetItem?.let {
                             V15KnowledgePanel(store.cloud, it) { panel = "核对标签与保存条件" }
                         }
-                        "采购建议" -> if (store.cloud.signedIn) V15PurchasePanel(store.cloud)
+                        "采购建议" -> if (store.cloud.signedIn) V15PurchasePanel(store.cloud, selected.orEmpty())
                         "消费流水" -> ConsumptionEventsPanel(store.cloud, sheetItem?.id.orEmpty())
                         "开封" -> sheetItem?.let { BatchOperationsPanel(store.cloud, it, "OPEN") }
                         "盘点修正" -> sheetItem?.let { QuantityAction(store, it, route, notify) { closePanel() } }

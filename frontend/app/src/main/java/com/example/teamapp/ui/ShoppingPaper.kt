@@ -279,5 +279,5 @@ internal fun ShoppingPaperRow(modifier: Modifier = Modifier, content: @Composabl
 
 @Composable
 internal fun ShoppingPaperEnd() {
-    Spacer(Modifier.height(PaperEndPadding))
+    Spacer(Modifier.fillMaxWidth().height(PaperEndPadding).testTag("shopping-paper-foot"))
 }
