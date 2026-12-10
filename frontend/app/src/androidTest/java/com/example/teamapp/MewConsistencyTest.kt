@@ -88,7 +88,7 @@ class MewConsistencyTest {
         tab("清单")
         verify("shopping", compose.onNodeWithText("慢慢补齐"), compose.onNodeWithText("根据库存推荐"))
         tab("我的")
-        verify("profile", compose.onNodeWithText("我的家庭"), compose.onNodeWithText("通用设置"))
+        verify("profile", compose.onNodeWithTag("profile-household-card"), compose.onNodeWithText("通用设置"))
         compose.onNodeWithText("家庭与位置").assertDoesNotExist()
         compose.onNodeWithText("外观与使用偏好").assertDoesNotExist()
         compose.onNodeWithText("关于 Mewstow").performScrollTo()
@@ -97,26 +97,33 @@ class MewConsistencyTest {
         verify("settings", compose.onNodeWithText("界面语言"), compose.onNodeWithText("外观模式", substring = true))
     }
 
-    @Test fun navigationProfileShoppingAndCurtainKeepTheirPosesAcrossThemes() {
+    @Test fun profileAvatarAndMascotsWorkAcrossThemes() {
+        store.profile("Mew", "测试家庭")
+        assertTrue(store.updateLanguage("en"))
         launch()
         for (isDark in listOf(false, true)) {
             mode(isDark)
             val prefix = if (isDark) "dark" else "light"
-            tab("首页")
+            tab("Home")
             compose.onAllNodes(hasPose(MewPose.Overview), useUnmergedTree = true).assertCountEquals(1)
             shot("$prefix-home")
-            tab("清单")
+            tab("Shop")
             compose.onAllNodes(hasPose(MewPose.Shopping), useUnmergedTree = true).assertCountEquals(1)
             compose.onAllNodes(hasPose(MewPose.Empty), useUnmergedTree = true).assertCountEquals(1)
-            val title = compose.onNodeWithText("慢慢补齐").fetchSemanticsNode().boundsInRoot
+            val title = compose.onNodeWithText("A little restock").fetchSemanticsNode().boundsInRoot
             val cord = compose.onNodeWithTag("assistant-pull-cord").fetchSemanticsNode().boundsInRoot
             assertTrue("Shopping introduction stays clear of the hanging mascot", title.right < cord.left)
             shot("$prefix-shopping")
-            tab("我的")
-            poseAt("Mew 个人资料", MewPose.Overview)
+            tab("Me")
+            compose.onNodeWithTag("profile-avatar", useUnmergedTree = true).assertIsDisplayed()
+            compose.onAllNodes(hasPose(MewPose.Overview), useUnmergedTree = true).assertCountEquals(0)
+            val editLink = compose.onNodeWithText("Edit my household ›", useUnmergedTree = true)
+                .assertIsDisplayed().getUnclippedBoundsInRoot()
+            val profileCord = compose.onNodeWithTag("assistant-pull-cord")
+            assertTrue("English household link stays clear of the hanging mascot",
+                editLink.right < profileCord.getUnclippedBoundsInRoot().left)
             shot("$prefix-profile")
-            tab("库存")
-            compose.onNodeWithTag("assistant-pull-cord").performTouchInput {
+            profileCord.performTouchInput {
                 val start = Offset(width / 2f, height * .7f)
                 swipe(start, start + Offset(0f, height * 2f), 500)
             }

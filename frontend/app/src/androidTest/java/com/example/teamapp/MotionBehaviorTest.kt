@@ -96,7 +96,7 @@ class MotionBehaviorTest {
     @Test fun householdPageSlidesBesideProfileOnOpenAndBack() {
         launch()
         compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
-        val entry = compose.onNodeWithText("我的家庭")
+        val entry = compose.onNodeWithTag("profile-household-card")
         entry.performScrollTo()
         val profile = compose.onNodeWithTag("main-tabs-page", useUnmergedTree = true)
         val household = compose.onNodeWithTag("household-page", useUnmergedTree = true)
@@ -178,7 +178,7 @@ class MotionBehaviorTest {
     @Test fun profileDestinationsPlaceBackToTheLeftOfTheirTopTitle() {
         launch()
         compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
-        for (entry in listOf("我的家庭", "登录 / 注册", "账号设置", "通用设置", "消息通知", "隐私与安全", "帮助与反馈", "关于 Mewstow")) {
+        for (entry in listOf("编辑我的家庭 ›", "登录 / 注册", "账号设置", "通用设置", "消息通知", "隐私与安全", "帮助与反馈", "关于 Mewstow")) {
             compose.onNode(hasText(entry) and hasClickAction()).performScrollTo().performClick()
             val back = compose.onNodeWithContentDescription("返回").assertIsDisplayed()
             val buttonBounds = back.getUnclippedBoundsInRoot()

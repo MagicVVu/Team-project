@@ -173,7 +173,7 @@ class AssistantExecutionUiTest {
             compose.waitUntil(30_000) { current.cloud.signedIn && !current.cloud.busy }
             val fixtureHome = requireNotNull(args.getString("fixtureHousehold"))
             compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
-            compose.onNodeWithText("我的家庭").performScrollTo().performClick()
+            compose.onNodeWithTag("profile-household-card").performScrollTo().performClick()
             assertEquals(fixtureHome, current.cloud.account?.householdId)
             compose.onNodeWithTag("household-name").assertTextEquals(requireNotNull(current.cloud.household).name)
             compose.onNodeWithContentDescription("返回").performClick()

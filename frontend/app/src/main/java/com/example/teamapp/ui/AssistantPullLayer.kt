@@ -137,7 +137,7 @@ internal fun AssistantPullLayer(
             // Retain its spring behind the falling sheet until opening has finished.
             Box(Modifier.align(Alignment.TopEnd)
                 .offset { IntOffset(0, ((headerBottom ?: layerTop) - layerTop).coerceAtLeast(0f).roundToInt()) }
-                .padding(end = 16.dp).testTag("assistant-cord-recoil")
+                .padding(end = if (tab == 3) 8.dp else 16.dp).testTag("assistant-cord-recoil")
                 .drawWithContent {
                     // Hide the area above the app bar without clipping the spring's lower overshoot.
                     clipRect(top = 0f, bottom = size.height + AssistantMascotRestHeight.toPx()) {

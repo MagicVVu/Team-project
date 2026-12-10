@@ -3,6 +3,8 @@ package com.example.teamapp.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
@@ -12,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -29,7 +32,10 @@ internal fun HouseholdStockRules(store: InventoryStore, notify: (String) -> Unit
     val strings = rememberUiStrings()
     val colors = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
+    val cloudMode = store.cloud.signedIn
+    val helpTitle = strings.tr("库存规则说明", "About stock rules")
     var expanded by rememberSaveable(store.cloud.scopeKey) { mutableStateOf(false) }
+    var helpOpen by rememberSaveable(store.cloud.scopeKey) { mutableStateOf(false) }
     var saving by remember(store.cloud.scopeKey) { mutableStateOf(false) }
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -40,10 +46,16 @@ internal fun HouseholdStockRules(store: InventoryStore, notify: (String) -> Unit
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !saving, role = Role.Button) { expanded = !expanded }
                 .semantics { stateDescription = if (expanded) strings.tr("已展开", "Expanded") else strings.tr("已折叠", "Collapsed") }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(strings.get(R.string.ui_stock_rules), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(strings.get(R.string.ui_stock_rules), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium)
+                IconButton(
+                    onClick = { helpOpen = true },
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = helpTitle },
+                ) { DesignGlyph("help", Modifier.size(22.dp), colors.primary) }
+            }
             Icon(Icons.Default.KeyboardArrowDown, contentDescription = null,
                 modifier = Modifier.rotate(if (expanded) 180f else 0f), tint = colors.primary)
         }
@@ -51,18 +63,15 @@ internal fun HouseholdStockRules(store: InventoryStore, notify: (String) -> Unit
             HorizontalDivider(color = colors.outlineVariant)
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 var days by rememberSaveable { mutableStateOf(store.reminderDays.toString()) }
-                val cloudMode = store.cloud.signedIn
                 val localProducts = if (cloudMode) emptyList() else store.localProducts
                 val ruleItems = if (cloudMode) store.items else localProducts.map { product ->
                     product.batches.first().copy(minimum = product.localMinimum)
                 }
                 val minimumEdits = remember(store.cloud.scopeKey) { mutableStateMapOf<String, String>() }
                 var error by remember { mutableStateOf("") }
-                ModeNotice(strings.get(R.string.ui_stock_is_low_when_the_quantity))
-                if (store.cloud.signedIn) ModeNotice(strings.tr("此处修改登记阈值。AI 补货偏好请到库存详情 → 资料与盘点核对；修改阈值后请重新读取偏好来源。", "This edits registered thresholds. Review AI preferences in Item details → Facts & verification, and refresh their source after changes."))
-                Field(strings.get(R.string.ui_days_before_expiry_to_alert__0_365), days, { days = it }, numeric = true)
+                Field(strings.get(R.string.ui_days_before_expiry_to_alert), days, { days = it }, numeric = true)
                 ruleItems.forEach { item -> key(item.id) {
-                    Field(strings.get(R.string.ui_minimum_for, item.name, item.unit),
+                    Field(strings.get(R.string.ui_minimum_for, item.name),
                         minimumEdits[item.id] ?: item.minimum.display(), { minimumEdits[item.id] = it }, numeric = true)
                 } }
                 if (ruleItems.isEmpty()) Text(strings.get(R.string.ui_add_items_first_to_set_their))
@@ -101,5 +110,28 @@ internal fun HouseholdStockRules(store: InventoryStore, notify: (String) -> Unit
                 }, enabled = !saving && !store.cloud.busy) { Text(strings.get(R.string.ui_save_rules)) }
             }
         }
+    }
+    if (helpOpen) {
+        AlertDialog(
+            onDismissRequest = { helpOpen = false },
+            title = { Text(helpTitle) },
+            text = {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(strings.get(R.string.ui_stock_is_low_when_the_quantity))
+                    if (cloudMode) {
+                        Text(strings.tr(
+                            "此处修改登记阈值。AI 补货偏好请到库存详情 → 资料与盘点核对；修改阈值后请重新读取偏好来源。",
+                            "This edits registered thresholds. Review AI preferences in Item details → Facts & verification, and refresh their source after changes.",
+                        ))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { helpOpen = false }) { Text(strings.get(R.string.ui_close_2)) }
+            },
+        )
     }
 }

@@ -58,7 +58,7 @@ class MagicAppTest {
         )
         compose.onNodeWithText("关闭").performClick()
         compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
-        compose.onNodeWithText("我的家庭").assertExists()
+        compose.onNodeWithTag("profile-household-card").assertExists()
         compose.onNodeWithText("库存规则").assertDoesNotExist()
     }
     @Test fun purchaseRequiresActualQuantityAndUpdatesAllViews() {

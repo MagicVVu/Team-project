@@ -372,20 +372,39 @@ internal fun ProfilePage(store: InventoryStore, open: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PageGutter, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Card(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).semantics { role = Role.Button }.motionClickable { open(if (store.cloud.signedIn) "我的家庭" else "账号设置") }, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, colors.outlineVariant), colors = CardDefaults.cardColors(containerColor = colors.primaryContainer)) {
-            Row(Modifier.padding(start = 16.dp, end = AssistantMascotWidth, top = 12.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MewMascot(MewPose.Overview, Modifier.size(64.dp), strings.get(R.string.ui_mew_profile))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val profileShape = RoundedCornerShape(16.dp)
+        Card(
+            modifier = Modifier.fillMaxWidth().clip(profileShape).testTag("profile-household-card")
+                .semantics { role = Role.Button }.motionClickable { open("我的家庭") },
+            shape = profileShape,
+            border = BorderStroke(1.dp, colors.outlineVariant),
+            colors = CardDefaults.cardColors(containerColor = colors.primaryContainer),
+        ) {
+            val avatarSize = 64.dp
+            val avatarInset = 24.dp
+            Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                Box(
+                    Modifier.align(Alignment.CenterStart).padding(start = avatarInset).size(avatarSize)
+                        .background(colors.surface, CircleShape).border(1.dp, colors.outline, CircleShape)
+                        .testTag("profile-avatar"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    DesignGlyph("person", Modifier.size(30.dp), colors.primary)
+                }
+                Column(
+                    Modifier.align(Alignment.Center)
+                        .padding(start = avatarInset + avatarSize + 28.dp, end = 68.dp),
+                    horizontalAlignment = Alignment.Start,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Text(store.nickname, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (store.family.isNotBlank()) Text(store.family, style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(strings.get(if (store.cloud.signedIn) R.string.ui_edit_my_household else R.string.ui_edit_local_profile),
+                    Text(strings.get(R.string.ui_edit_my_household),
                         style = MaterialTheme.typography.labelMedium, color = colors.primary)
                 }
             }
         }
-        ProfileMenu("家庭与库存", listOf("我的家庭" to "home"), open)
         ProfileMenu("账号设置", listOf(
             "登录 / 注册" to "sign-in", "账号设置" to "account-card", "通用设置" to "settings",
             "消息通知" to "bell", "隐私与安全" to "privacy-shield"
@@ -567,6 +586,16 @@ internal fun DesignGlyph(kind: String, modifier: Modifier = Modifier.size(24.dp)
                     drawPath(bubble, color, style = stroke)
                     drawPath(question, color, style = stroke)
                     drawCircle(color, .8f, Offset(12.5f, 15.5f))
+                }
+                "help" -> {
+                    drawCircle(color, 9f, Offset(12f, 12f), style = stroke)
+                    val question = Path().apply {
+                        moveTo(9f, 9f)
+                        cubicTo(9f, 5.5f, 15f, 5.5f, 15f, 9f)
+                        cubicTo(15f, 11.5f, 12f, 11.5f, 12f, 13.5f)
+                    }
+                    drawPath(question, color, style = stroke)
+                    drawCircle(color, 1f, Offset(12f, 17f))
                 }
                 "info" -> {
                     drawCircle(color, 9f, Offset(12f, 12f), style = stroke)

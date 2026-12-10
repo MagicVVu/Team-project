@@ -176,6 +176,6 @@ class DarkDesignTest {
         }
         compose.onNodeWithText("界面语言").assertExists()
         compose.onNodeWithContentDescription("返回").performClick()
-        compose.onNodeWithText("我的家庭").assertExists()
+        compose.onNodeWithTag("profile-household-card").assertExists()
     }
 }

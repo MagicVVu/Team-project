@@ -69,7 +69,17 @@ internal fun FamilyManagement(
         }
         inviteMembers()
         if (actor == "owner") {
-            TextButton(onClick = { action = "dissolve"; target = null; confirmation = "" }, enabled = !working && !cloud.busy) { Text(actionLabel("dissolve"), color = MaterialTheme.colorScheme.error) }
+            val colors = MaterialTheme.colorScheme
+            Button(
+                onClick = {
+                    action = "dissolve"
+                    target = null
+                    confirmation = ""
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !working && !cloud.busy,
+                colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError),
+            ) { Text(actionLabel("dissolve")) }
         } else if (actor in listOf("admin", "member")) TextButton(onClick = { action = "leave"; target = null }, enabled = !working && !cloud.busy) { Text(actionLabel("leave"), color = MaterialTheme.colorScheme.error) }
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
     }

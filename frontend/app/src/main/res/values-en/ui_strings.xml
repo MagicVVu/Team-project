@@ -244,7 +244,6 @@
     <string name="ui_current___minimum">Current %1$s %2$s · Minimum %3$s %4$s</string>
     <string name="ui_adjust_quantity">Adjust quantity</string>
     <string name="ui_edit_my_household">Edit my household ›</string>
-    <string name="ui_edit_local_profile">Edit local profile ›</string>
     <string name="ui_export___manage_data">Export / manage data</string>
     <string name="ui_close_2">Close</string>
     <string name="ui_in_app_alerts___these_switches_do">In-app alerts · These switches do not change stock status</string>
@@ -301,8 +300,8 @@
     <string name="ui_location_saved">Location saved</string>
     <string name="ui_add_location">Add location</string>
     <string name="ui_stock_is_low_when_the_quantity">Stock is low when the quantity falls below its minimum. The expiry date itself counts as expiring soon; the following day counts as expired. Items without an expiry date are not checked for expiry.</string>
-    <string name="ui_days_before_expiry_to_alert__0_365">Days before expiry to alert (0–365)</string>
-    <string name="ui_minimum_for">Minimum for %1$s (%2$s)</string>
+    <string name="ui_days_before_expiry_to_alert">Days before expiry to alert</string>
+    <string name="ui_minimum_for">Minimum for %1$s</string>
     <string name="ui_add_items_first_to_set_their">Add items first to set their minimum stock here.</string>
     <string name="ui_rules_saved_and_stock_status_updated">Rules saved and stock status updated</string>
     <string name="ui_save_rules">Save rules</string>
@@ -432,7 +431,6 @@
     <string name="ui_adjust_purchase_quantity">Adjust purchase quantity</string>
     <string name="ui_account_settings">Account settings</string>
     <string name="ui_mew_profile">Mew profile</string>
-    <string name="ui_household_and_stock">Household and stock</string>
     <string name="ui_household_and_locations">Household and locations</string>
     <string name="ui_minimum_stock_and_expiry_alerts">Minimum stock and expiry alerts</string>
     <string name="ui_log_in___sign_up">Log in / sign up</string>

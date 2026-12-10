@@ -57,7 +57,8 @@ class HouseholdPageTest {
         val store = InventoryStore(context)
         compose.setContent { TeamAppTheme(darkTheme = false) { MagicApp(store) } }
         compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
-        compose.onNodeWithText("我的家庭").performScrollTo().performClick()
+        val profileCard = compose.onNodeWithTag("profile-household-card")
+        profileCard.performScrollTo().performClick()
         compose.onNodeWithText("创建/加入家庭").assertIsDisplayed().performClick()
         compose.onNodeWithTag("household-join-tab").assertIsDisplayed().performClick()
         compose.onNodeWithText("登录后加入").assertIsDisplayed()
@@ -68,7 +69,7 @@ class HouseholdPageTest {
         compose.onNodeWithTag("household-setup-entry").assertDoesNotExist()
         compose.onNodeWithText("新家庭名称").assertDoesNotExist()
         compose.onNodeWithContentDescription("返回").performClick()
-        compose.onNodeWithText("我的家庭").performScrollTo().performClick()
+        profileCard.performScrollTo().performClick()
         assertIdentity("试验家庭", "本机管理员")
         assertEquals("试验家庭", InventoryStore(context).family)
     }
@@ -95,15 +96,47 @@ class HouseholdPageTest {
         compose.setContent { TeamAppTheme(darkTheme = false) { MagicApp(store) } }
         compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
         compose.onNodeWithText("库存规则").assertDoesNotExist()
-        compose.onNodeWithText("编辑我的家庭 ›").performScrollTo().performClick()
+        compose.onNodeWithText("家庭与库存").assertDoesNotExist()
+        compose.onNodeWithText("我的家庭").assertDoesNotExist()
+        val profileCard = compose.onNodeWithTag("profile-household-card").assertIsDisplayed()
+        val cardBounds = profileCard.getUnclippedBoundsInRoot()
+        val avatarBounds = compose.onNodeWithTag("profile-avatar", useUnmergedTree = true)
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        val cordBounds = compose.onNodeWithTag("assistant-pull-cord").getUnclippedBoundsInRoot()
+        val screenRight = compose.onRoot().getUnclippedBoundsInRoot().right
+        val textBounds = listOf("测试用户", "原有家庭", "编辑我的家庭 ›").map { label ->
+            compose.onNodeWithText(label, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        }
+        val textStart = textBounds.first().left
+        val textEnd = textBounds.maxOf { it.right }
+        assertTrue("Profile text shares a common left edge", textBounds.all { it.left == textStart })
+        val cardCenter = (cardBounds.left + cardBounds.right) / 2
+        val textCenter = (textStart + textEnd) / 2
+        assertEquals("Avatar is inset from the card edge", 24f, (avatarBounds.left - cardBounds.left).value, 1f)
+        assertEquals("Profile text is shifted right of center", 24f, (textCenter - cardCenter).value, 1f)
+        assertEquals("Pull cord is inset from the screen edge", 8f, (screenRight - cordBounds.right).value, 1f)
+        assertTrue("Profile text stays between the avatar and pull cord",
+            textStart >= avatarBounds.right && textEnd <= cordBounds.left)
+        profileCard.performClick()
         assertIdentity("原有家庭", "所有者")
         val rules = compose.onNodeWithText("库存规则").performScrollTo()
-        compose.onNodeWithText("提前提醒天数（0–365）").assertDoesNotExist()
+        val days = compose.onNodeWithText("提前提醒天数")
+        val stockNotice = compose.onNodeWithText("当数量少于物品最低库存时提示不足。", substring = true)
+        val aiNotice = compose.onNodeWithText("此处修改登记阈值。", substring = true)
+        val help = compose.onNodeWithContentDescription("库存规则说明")
+        days.assertDoesNotExist()
+        help.assertIsDisplayed().performTouchInput { click() }
+        stockNotice.assertIsDisplayed()
+        aiNotice.assertIsDisplayed()
+        compose.onNodeWithText("关闭").performClick()
+        days.assertDoesNotExist()
         rules.performClick()
-        compose.onNodeWithText("提前提醒天数（0–365）").performScrollTo().assertIsDisplayed()
+        days.performScrollTo().assertIsDisplayed()
+        stockNotice.assertDoesNotExist()
+        aiNotice.assertDoesNotExist()
         compose.onNodeWithTag("subpage-title").assertTextEquals("我的家庭")
         compose.onNodeWithContentDescription("返回").performClick()
-        compose.onNodeWithText("编辑我的家庭 ›").assertExists()
+        profileCard.assertIsDisplayed()
     }
 
     @Test fun ownerEditsWithPencilAndCancelDiscardsDraft() {
@@ -174,7 +207,7 @@ class HouseholdPageTest {
         compose.setContent { TeamAppTheme(darkTheme = false) { AppEntry(store) } }
         compose.waitUntil(5_000) { started.isCompleted }
         compose.onNodeWithText("我的", useUnmergedTree = true).performClick()
-        compose.onNodeWithText("我的家庭").performScrollTo().performClick()
+        compose.onNodeWithTag("profile-household-card").performScrollTo().performClick()
 
         assertIdentity("原有家庭", "所有者")
         compose.onNodeWithText("邀请新成员").assertIsEnabled()
@@ -223,7 +256,7 @@ class HouseholdPageTest {
         }
     }
 
-    @Test fun inviteUsesTheHouseholdContentWidthAndPrecedesDissolve() {
+    @Test fun inviteAndDissolveUseTheHouseholdContentWidth() {
         openCloudHousehold("owner")
         val card = compose.onNodeWithTag("household-identity").getUnclippedBoundsInRoot()
         val invite = compose.onNodeWithText("邀请新成员").performScrollTo().assertIsDisplayed()
@@ -231,6 +264,8 @@ class HouseholdPageTest {
         val dissolve = compose.onNodeWithText("解散家庭").getUnclippedBoundsInRoot()
         assertEquals(card.left, button.left)
         assertEquals(card.right, button.right)
+        assertEquals(card.left, dissolve.left)
+        assertEquals(card.right, dissolve.right)
         assertTrue("The invite button must be above the dissolve action", button.bottom <= dissolve.top)
     }
 
