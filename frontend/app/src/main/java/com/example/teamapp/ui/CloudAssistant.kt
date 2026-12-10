@@ -1,7 +1,6 @@
 package com.example.teamapp.ui
 
-import com.example.teamapp.ui.i18n.rememberUiStrings
-import com.example.teamapp.R
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -18,9 +18,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.example.teamapp.R
 import com.example.teamapp.data.*
+import com.example.teamapp.ui.i18n.rememberUiStrings
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import java.util.UUID
 
 @Composable
 internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: () -> Unit = {}, showIntro: Boolean = true, closeAssistant: (() -> Unit)? = null,
@@ -28,10 +31,13 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
     val strings = rememberUiStrings()
     val scroll = rememberLazyListState()
     val uiScope = rememberCoroutineScope()
+    val sendMotion = rememberAssistantSendMotion()
     var toolsExpanded by rememberAssistantToolsExpanded(cloud.scopeKey, assistant.visibleEntries.lastOrNull()?.requestId)
     var input by rememberSaveable(cloud.scopeKey, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var draftRevision by remember(cloud.scopeKey) { mutableIntStateOf(0) }
     var submitting by remember(cloud.scopeKey) { mutableStateOf(false) }
+    var hiddenDraftRevision by remember(cloud.scopeKey) { mutableStateOf<Int?>(null) }
+    var optimisticEntry by remember(cloud.scopeKey) { mutableStateOf<AssistantEntry?>(null) }
     var localError by remember { mutableStateOf("") }
     var photoOpen by remember { mutableStateOf(false) }
     var mediaReference by rememberSaveable(cloud.scopeKey) { mutableStateOf("") }
@@ -54,7 +60,7 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
             assistant.launch { workPlanAction() }
         }
     }
-    fun send(text: String) {
+    fun send(text: String, fromComposer: Boolean = false) {
         if (text.isBlank() || assistant.busy || submitting || cloud.expired) return
         val active = assistant.activeEntry?.takeIf { !assistant.conversationEnabled && it.state == AssistantStatus.CLARIFICATION }
         val answers = active?.let { ClarificationReplies.resolve(text, it.allowedFields.toSet(), it.candidates.map { c -> c.batchId() }) }
@@ -70,24 +76,40 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
         submitting = true
         val submittedRevision = draftRevision
         val expectedScope = cloud.scopeKey
+        val submittedMedia = mediaReference
+        val submittedSource = inputSource
+        val requestId = if (answers != null) active.requestId else UUID.randomUUID().toString()
+        if (fromComposer) {
+            // Keep the submitted draft in saveable state until it is accepted.
+            hiddenDraftRevision = submittedRevision
+            if (answers == null) {
+                sendMotion.start(requestId, text)
+                optimisticEntry = AssistantEntry(requestId, JSONObject().put("text", text).toString())
+            }
+        }
         assistant.launch {
             try {
-                val previousIds = entries.map { it.requestId }.toSet()
-                if (answers != null) clarify(active.requestId, answers) else this.send(text, recognition=mediaReference.takeIf {it.isNotBlank()}?.let(::JSONObject), inputSource=inputSource)
-                val accepted = if (answers != null) {
-                    entries.any { it.requestId == active.requestId && !it.messageRejected && it.state != AssistantStatus.UNKNOWN }
-                } else entries.any { it.requestId !in previousIds && !it.messageRejected &&
-                    it.state != AssistantStatus.UNKNOWN && JSONObject(it.requestBody).optString("text") == text }
-                if(cloud.scopeKey==expectedScope) {
-                    if(answers!=null && accepted)onRequestRecorded?.invoke(active.requestId)
-                    else if(answers==null)entries.filter {it.requestId !in previousIds && !it.messageRejected}
-                        .forEach {onRequestRecorded?.invoke(it.requestId)}
+                if (answers != null) clarify(requestId, answers) else this.send(
+                    text,
+                    recognition = submittedMedia.takeIf(String::isNotBlank)?.let(::JSONObject),
+                    inputSource = submittedSource,
+                    requestId = requestId
+                )
+                val recorded = entries.firstOrNull { it.requestId == requestId && !it.messageRejected }
+                val accepted = recorded != null && recorded.state != AssistantStatus.UNKNOWN
+                if (cloud.scopeKey == expectedScope && recorded != null && (answers == null || accepted)) {
+                    onRequestRecorded?.invoke(requestId)
                 }
                 // Errors and uncertain results keep the draft. Edits made while awaiting a
                 // response also survive, even if the user changes the text back to the original.
                 if (cloud.scopeKey == expectedScope && error.isBlank() && accepted &&
                     draftRevision == submittedRevision && input.text == text && input.composition == null) { input = TextFieldValue(); mediaReference = "";inputSource="text" }
-            } finally { submitting = false }
+            } finally {
+                if (this.visibleEntries.none { it.requestId == requestId }) sendMotion.finish(requestId)
+                optimisticEntry = null
+                hiddenDraftRevision = null
+                submitting = false
+            }
         }
     }
     LaunchedEffect(initial) {
@@ -104,17 +126,44 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
         }
     }
     val hasContext = assistant.activeEntry != null || assistant.referenceLabel.isNotBlank()
-    LaunchedEffect(assistant.visibleEntries.size) {
-        val leadingItems = 1 + (if (hasContext) 1 else 0) + (if (assistant.historyCursor.isBlank()) 0 else 1)
-        if (assistant.visibleEntries.isNotEmpty()) scroll.animateScrollToItem(assistant.visibleEntries.lastIndex + leadingItems)
+    val hasWorkPlan = JSONObject(assistant.workPlan).has("id")
+    val hasEarlierMessages = assistant.historyCursor.isNotBlank()
+    val visibleEntries = assistant.visibleEntries.let { entries ->
+        val outgoing = optimisticEntry
+        if (outgoing != null && entries.none { it.requestId == outgoing.requestId }) entries + outgoing else entries
     }
-    Column(Modifier.fillMaxSize()) {
+    val hidingSubmittedDraft = hiddenDraftRevision == draftRevision
+    val composerInput = if (hidingSubmittedDraft) TextFieldValue() else input
+    val waiting = submitting || assistant.busy
+    val followingReply = submitting ||
+        (assistant.busy && visibleEntries.lastOrNull()?.state == AssistantStatus.PROCESSING)
+    LaunchedEffect(visibleEntries.size, followingReply) {
+        if (visibleEntries.isNotEmpty() || followingReply) {
+            val leadingItems = 1 + listOf(hasContext, hasWorkPlan, hasEarlierMessages).count { it }
+            val lastMessageItem = leadingItems + visibleEntries.size.coerceAtLeast(1) - 1
+            val target = if (followingReply) lastMessageItem + 1 else lastMessageItem
+            val lastVisible = scroll.layoutInfo.visibleItemsInfo.lastOrNull()?.index
+            if (submitting && lastVisible != null && target - lastVisible > 3) {
+                // Place the destination before the send animation advances in a long transcript.
+                scroll.scrollToItem(target)
+            } else {
+                scroll.animateScrollToItem(target)
+            }
+        }
+    }
+    AssistantChatViewport(sendMotion) {
         Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
             AssistantChatHeader(toolsExpanded, toggle = {
                 toolsExpanded = !toolsExpanded
                 if (toolsExpanded) uiScope.launch { scroll.animateScrollToItem(0) }
             }, showBrand = showIntro, close = closeAssistant)
-            LazyColumn(Modifier.weight(1f).testTag("ai-tasks"), state = scroll, verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
+            LazyColumn(
+                Modifier.weight(1f).testTag("ai-tasks"),
+                state = scroll,
+                verticalArrangement = Arrangement.spacedBy(12.dp,
+                    if (visibleEntries.isEmpty() || toolsExpanded) Alignment.Top else Alignment.Bottom),
+                contentPadding = PaddingValues(vertical = 12.dp)
+            ) {
                 item(key = "ai-tools") {
                     AssistantShortcutPanel(toolsExpanded) {
                         val additionalActions = buildList {
@@ -122,18 +171,18 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
                                 add(strings.get(R.string.ui_start_a_new_task) to strings.tr("开始新任务", "Start a new task"))
                             }
                         }
-                        AssistantQuickActions(enabled = !assistant.busy && !submitting && !cloud.expired, send = ::send, additionalActions = additionalActions)
+                        AssistantQuickActions(enabled = !waiting && !cloud.expired, send = { send(it) }, additionalActions = additionalActions)
                         if (strings.english) Text(strings.get(R.string.ui_ai_language_note), style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 if (hasContext) item(key = "ai-context") { AssistantChatContext(cloud) }
-                if (JSONObject(assistant.workPlan).has("id")) item(key = "work-plan") { WorkPlanCard(assistant) }
-                if (assistant.historyCursor.isNotBlank()) item {
+                if (hasWorkPlan) item(key = "work-plan") { WorkPlanCard(assistant) }
+                if (hasEarlierMessages) item {
                     TextButton(onClick = { assistant.launch { loadEarlierConversation() } }, enabled = !assistant.busy) {
                         Text(strings.tr("加载更早对话", "Load earlier messages"))
                     }
                 }
-                if (assistant.visibleEntries.isEmpty()) item {
+                if (visibleEntries.isEmpty()) item {
                     Text(when (page) {
                         "shopping" -> strings.tr("想买什么，或者怕重复买？告诉我，我们一起看看清单。", "Planning a purchase? Tell me what you need and we can review the list.")
                         "inventory" -> strings.tr("想找东西、核对日期或登记变化，都可以直接告诉我。", "Ask me to find an item, check its label, or help record a change.")
@@ -141,8 +190,11 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
                         else -> strings.tr("我是 Mew。想看看家里、安排采购，或者聊聊怎么整理，都可以直接说。", "I'm Mew. Ask about your household, plan shopping, or work through organizing ideas with me.")
                     })
                 }
-                items(assistant.visibleEntries, key = { it.requestId }) { entry ->
-                    AssistantTaskCard(entry, cloud, assistant.busy || submittingConfirmation || cloud.expired, navigate = navigate, assistantStore = assistant,
+                items(visibleEntries, key = { it.requestId }) { entry ->
+                    AssistantTaskCard(entry, cloud, waiting || submittingConfirmation || cloud.expired,
+                        navigate = navigate, assistantStore = assistant,
+                        modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = tween(AppMotion.Page, easing = AppMotion.easing)),
+                        userBubbleModifier = sendMotion.bubbleModifier(entry.requestId),
                         confirm = {
                             if (!submittingConfirmation) {
                                 if (JSONObject(assistant.capabilities).optBoolean("assistant_inline_confirmation")) {
@@ -152,20 +204,34 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
                             }
                         })
                 }
+                if (waiting) item(key = "assistant-thinking") {
+                    Box(Modifier.height(AssistantThinkingBubbleHeight)) {
+                        if (sendMotion.flight == null) AssistantThinkingBubble()
+                    }
+                }
             }
-            if (assistant.busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(strings.system(assistant.phase), style = MaterialTheme.typography.bodySmall) }
             if (assistant.error.isNotBlank() || localError.isNotBlank()) {
                 val message = ChatMessages.displayText(strings.system(localError.ifBlank { assistant.error }))
                 Text(message.ifBlank { strings.get(R.string.ui_review_the_current_task_before_continuing) },
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         }
-        AssistantComposer(input, onValueChange = {
-            if (it.text != input.text) draftRevision++
-            input = it
-        }, onSend = { if (input.composition == null) send(input.text) }, onVoiceError = { localError = it },
-            enabled = !cloud.expired, sending = submitting || assistant.busy, cloud = cloud, onPhoto = { photoOpen = true },
+        AssistantComposer(composerInput, onValueChange = {
+            val submittedDraftIsHidden = hiddenDraftRevision == draftRevision
+            if (!submittedDraftIsHidden || it.text.isNotEmpty()) {
+                if (submittedDraftIsHidden || it.text != input.text) draftRevision++
+                if (submittedDraftIsHidden) {
+                    mediaReference = ""
+                    inputSource = "text"
+                }
+                input = it
+            }
+        }, onSend = { if (composerInput.composition == null) send(composerInput.text, fromComposer = true) },
+            onVoiceError = { localError = it },
+            enabled = !cloud.expired, sending = waiting, cloud = cloud, onPhoto = { photoOpen = true },
             onVoiceApplied={if(inputSource!="photo")inputSource="voice"},
+            onTextBoundsChanged = { sendMotion.composerTextBounds = it },
+            sendAnimationRunning = sendMotion.flight != null,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp))
     }
     confirmId?.let { id ->
@@ -228,11 +294,13 @@ private val fieldLabels = mapOf("name" to "物品名称", "quantity" to "数量"
 
 @Composable
 internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disabled: Boolean, confirm: () -> Unit,
-    navigate: ((String) -> Unit)? = null, assistantStore: AssistantStore = cloud.assistant) {
+    navigate: ((String) -> Unit)? = null, assistantStore: AssistantStore = cloud.assistant,
+    modifier: Modifier = Modifier, userBubbleModifier: Modifier = Modifier) {
     val strings = rememberUiStrings()
     val assistant = assistantStore
     val id = entry.requestId
     val historical = entry.historical || (entry.taskId.isNotBlank() && assistant.entries.lastOrNull { it.taskId == entry.taskId && !it.historical }?.requestId != id)
+    val processingInFlight = entry.state == AssistantStatus.PROCESSING && disabled
     var answers by rememberSaveable(id, entry.taskRevision) { mutableStateOf("") }
     var selectedField by rememberSaveable(id, entry.taskRevision) { mutableStateOf("") }
     var factsTarget by rememberSaveable(cloud.scopeKey) { mutableStateOf<String?>(null) }
@@ -248,8 +316,8 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
             assistant.launch { validateDraft(id) }
         }
     }
-    Column(Modifier.fillMaxWidth().testTag("ai-task-$id"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AssistantMessageBubble(JSONObject(entry.requestBody).getString("text"), fromUser = true)
+    Column(modifier.fillMaxWidth().testTag("ai-task-$id"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AssistantMessageBubble(JSONObject(entry.requestBody).getString("text"), fromUser = true, bubbleModifier = userBubbleModifier)
         val reply = ChatMessages.displayText(entry.reply)
         if (reply.isNotBlank() && structuredResults.none { it.optJSONObject("inventory_summary") != null }) {
             val caption = if (entry.state in setOf(AssistantStatus.COMMITTED, AssistantStatus.CANCELLED))
@@ -257,7 +325,7 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
             AssistantMessageBubble(reply, fromUser = false, caption = caption)
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!historical && entry.state != AssistantStatus.ANSWERED) {
+            if (!historical && entry.state != AssistantStatus.ANSWERED && !processingInFlight) {
                 Text(strings.label(entry.state.label), color = if (entry.state == AssistantStatus.COMMITTED) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("ai-state-$id"))
             }
@@ -270,8 +338,6 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
             }
             if (entry.planningReview.isNotBlank()) AgentResultCards(JSONObject().put("planning_review", JSONObject(entry.planningReview)),
                 facts = { batch, section -> factsTarget = batch; factsSection = section }, events = { eventTarget = it })
-            if (entry.conversationResponse.isNotBlank() && JSONObject(entry.conversationResponse).optBoolean("truncated"))
-                Text(strings.tr("本轮只读取了部分资料，未展示的内容仍需核对。", "Only part of the available context was read; review missing information."), style = MaterialTheme.typography.bodySmall)
             val recoveryNotice = if (entry.recoveryNotice.isBlank()) "" else JSONObject(entry.conversationRecovery).let {
                 ConversationFeedback.recovery(it.stringOrEmpty("phase"), it.stringOrEmpty("recovery_hint"), strings.language)
             }
@@ -393,7 +459,7 @@ internal fun AssistantTaskCard(entry: AssistantEntry, cloud: CloudStore, disable
                 Text(strings.tr("这份草稿已有原确认，请先查询，不能再提交一次。", "This draft already has a confirmation. Check its result before another submission."))
                 TextButton(onClick = { assistant.launch { recover(id) } }, enabled = !disabled) { Text(strings.tr("查询原确认结果", "Check original confirmation")) }
             }
-            if (!historical && (entry.state in listOf(AssistantStatus.UNKNOWN, AssistantStatus.PROCESSING, AssistantStatus.FAILED, AssistantStatus.CONFLICT, AssistantStatus.EXPIRED) || entry.refreshNeeded)) {
+            if (!historical && !processingInFlight && (entry.state in listOf(AssistantStatus.UNKNOWN, AssistantStatus.PROCESSING, AssistantStatus.FAILED, AssistantStatus.CONFLICT, AssistantStatus.EXPIRED) || entry.refreshNeeded)) {
                 TextButton(onClick = { assistant.launch { if (entry.taskId.isBlank() && entry.conversationBody.isBlank()) retryMessage(id) else recover(id) } }, enabled = !disabled, modifier = Modifier.testTag("ai-recover-$id")) { Text(if (entry.refreshNeeded) strings.get(R.string.ui_refresh_inventory) else strings.get(R.string.ui_check_and_recover)) }
                 if (entry.state == AssistantStatus.UNKNOWN && entry.commitBody.isNotBlank()) TextButton(onClick = { assistant.launch { retryCommit(id) } }, enabled = !disabled) { Text(strings.get(R.string.ui_recover_the_original_confirmation)) }
                 if (entry.state == AssistantStatus.UNKNOWN && entry.clarificationBody.isNotBlank()) TextButton(onClick = { assistant.launch { retryClarification(id) } }, enabled = !disabled) { Text(strings.get(R.string.ui_recover_clarification)) }

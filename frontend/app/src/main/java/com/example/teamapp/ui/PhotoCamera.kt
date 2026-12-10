@@ -30,7 +30,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -215,8 +218,20 @@ internal fun ScanIcon(kind: String, modifier: Modifier = Modifier.size(24.dp), c
                 drawCircle(color, 1.6f*factor, point(9f,8f)); line(5f,18f,11f,12f); line(11f,12f,14f,15f); line(14f,15f,18f,11f)
             }
             "flip" -> {
-                drawArc(color, -40f, 250f, false, point(4f,4f), androidx.compose.ui.geometry.Size(16f*factor,16f*factor), style=Stroke(1.6f*factor))
-                line(20f,4f,20f,10f); line(20f,10f,14f,10f)
+                val arrow = Path().apply {
+                    moveTo(4f, 9f)
+                    cubicTo(6.5f, 2.5f, 17f, 2.5f, 20f, 9f)
+                    moveTo(20f, 4f)
+                    lineTo(20f, 9f)
+                    lineTo(15f, 9f)
+                }
+                val stroke = Stroke(width = 1.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                scale(factor, pivot = Offset.Zero) {
+                    drawPath(arrow, color, style = stroke)
+                    rotate(180f, pivot = Offset(12f, 12f)) {
+                        drawPath(arrow, color, style = stroke)
+                    }
+                }
             }
             "flash", "flash-off" -> {
                 val path=Path().apply { moveTo(13f*factor,2f*factor); lineTo(6f*factor,13f*factor); lineTo(11f*factor,13f*factor); lineTo(10f*factor,22f*factor); lineTo(18f*factor,10f*factor); lineTo(13f*factor,10f*factor); close() }

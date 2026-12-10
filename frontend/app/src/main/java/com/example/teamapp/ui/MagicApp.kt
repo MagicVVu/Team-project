@@ -546,28 +546,35 @@ internal fun Chat(store: InventoryStore, conversation: androidx.compose.runtime.
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf(false) }
     val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    val sendMotion = rememberAssistantSendMotion()
     var toolsExpanded by rememberAssistantToolsExpanded("guest", conversation.lastIndex.takeIf { it >= 0 }?.toString())
-    fun send(text: String) {
+    fun send(text: String, fromComposer: Boolean = false) {
         if (text.isNotBlank() && !asking) {
             toolsExpanded = false
             val answer = answerInventory(text, store.items, store.reminderDays)
+            if (fromComposer) sendMotion.start("message-${conversation.size}", text)
             conversation.add(text to true)
             conversation.add(answer to false)
             input = TextFieldValue()
         }
     }
     LaunchedEffect(initial) { if (initial.isNotBlank()) { send(initial); consumed() } }
-    Column(Modifier.fillMaxSize()) {
+    AssistantChatViewport(sendMotion) {
         Column(Modifier.weight(1f).padding(horizontal = PageGutter)) {
             AssistantChatHeader(toolsExpanded, toggle = {
                 toolsExpanded = !toolsExpanded
                 if (toolsExpanded) scope.launch { scroll.animateScrollToItem(0) }
             }, showBrand = showIntro, close = closeAssistant)
             LaunchedEffect(conversation.size) { if (conversation.isNotEmpty()) scroll.animateScrollToItem(conversation.lastIndex + 1) }
-            LazyColumn(Modifier.weight(1f).padding(vertical = 8.dp).testTag("ai-tasks"), state = scroll, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(
+                Modifier.weight(1f).padding(vertical = 8.dp).testTag("ai-tasks"),
+                state = scroll,
+                verticalArrangement = Arrangement.spacedBy(10.dp,
+                    if (conversation.isEmpty() || toolsExpanded) Alignment.Top else Alignment.Bottom)
+            ) {
                 item(key = "ai-tools") {
                     AssistantShortcutPanel(toolsExpanded) {
-                        AssistantQuickActions(enabled = !asking, send = ::send)
+                        AssistantQuickActions(enabled = !asking, send = { send(it) })
                         if (strings.english) Text(strings.get(R.string.ui_ai_language_note), style = MaterialTheme.typography.bodySmall)
                         Text(strings.get(if (showIntro) R.string.ui_local_stock_q_a___each_question else R.string.ui_based_on_local_stock___restocking),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -580,14 +587,22 @@ internal fun Chat(store: InventoryStore, conversation: androidx.compose.runtime.
                         }
                     }
                 }
-                itemsIndexed(conversation.toList(), key = { index, _ -> "message-$index" }) { _, (message, user) ->
-                    AssistantMessageBubble(message, fromUser = user, modifier = Modifier.animateItem())
+                itemsIndexed(conversation.toList(), key = { index, _ -> "message-$index" }) { index, (message, user) ->
+                    AssistantMessageBubble(
+                        message,
+                        fromUser = user,
+                        modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = tween(AppMotion.Page, easing = AppMotion.easing)),
+                        bubbleModifier = if (user) sendMotion.bubbleModifier("message-$index") else Modifier
+                    )
                 }
             }
             TextButton(onClick = { confirming = true }, enabled = store.items.any { it.status(store.reminderDays).low }) { Text(strings.get(R.string.ui_review_restock)) }
         }
-        AssistantComposer(input, onValueChange = { input = it }, onSend = { if (input.composition == null) send(input.text) },
+        AssistantComposer(input, onValueChange = { input = it },
+            onSend = { if (input.composition == null) send(input.text, fromComposer = true) },
             onVoiceError = notify, sending = asking,
+            onTextBoundsChanged = { sendMotion.composerTextBounds = it },
+            sendAnimationRunning = sendMotion.flight != null,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp))
     }
     if (confirming) {

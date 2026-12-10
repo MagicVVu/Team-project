@@ -2,10 +2,6 @@ package com.example.teamapp.ui
 
 import android.app.Activity
 import android.content.Intent
-import android.database.ContentObserver
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +9,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -29,7 +26,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -39,8 +36,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -71,16 +69,23 @@ internal fun AssistantComposer(
     sending: Boolean = false,
     cloud: com.example.teamapp.data.CloudStore? = null,
     onPhoto: (() -> Unit)? = null,
-    onVoiceApplied: (() -> Unit)? = null
+    onVoiceApplied: (() -> Unit)? = null,
+    onTextBoundsChanged: ((Rect) -> Unit)? = null,
+    sendAnimationRunning: Boolean = false
 ) {
     val strings = rememberUiStrings()
     val colors = MaterialTheme.colorScheme
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
-    val motionEnabled = rememberComposerMotionEnabled()
+    val motionEnabled = rememberMotionEnabled()
     var multiline by remember { mutableStateOf(false) }
     val canSend = enabled && !sending && value.text.isNotBlank() && value.composition == null
     val placeholder = strings.tr("输入消息…", "Message Mew…")
+    val placeholderAlpha = animateFloatAsState(
+        targetValue = if (value.text.isEmpty()) 1f else 0f,
+        animationSpec = if (sendAnimationRunning && motionEnabled) tween(90, delayMillis = 64) else snap(),
+        label = "composer-placeholder"
+    )
     val currentValue by rememberUpdatedState(value)
     val currentChange by rememberUpdatedState(onValueChange)
     val currentEnabled by rememberUpdatedState(enabled && !sending)
@@ -106,12 +111,12 @@ internal fun AssistantComposer(
         if (multiline) 22.dp else 28.dp, tween(if (motionEnabled) ComposerMotion.Size else 0), label = "composer-corners"
     )
     val sendColor by animateColorAsState(
-        if (canSend || sending) colors.primary else colors.surfaceVariant,
+        if (canSend) colors.primary else colors.surfaceVariant,
         tween(ComposerMotion.State), label = "composer-send-color"
     )
-    val arrowAlpha = animateFloatAsState(if (sending) 0f else if (canSend) 1f else .45f,
+    val arrowAlpha = animateFloatAsState(if (canSend) 1f else .45f,
         tween(ComposerMotion.State), label = "composer-send-icon")
-    val arrowTint by animateColorAsState(if (canSend || sending) colors.onPrimary else colors.onSurfaceVariant,
+    val arrowTint by animateColorAsState(if (canSend) colors.onPrimary else colors.onSurfaceVariant,
         tween(ComposerMotion.State), label = "composer-send-tint")
 
     Surface(
@@ -145,9 +150,19 @@ internal fun AssistantComposer(
                 keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
                 onTextLayout = { multiline = it.lineCount > 1 },
                 decorationBox = { field ->
-                    Box(Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
-                        if (value.text.isEmpty()) Text(placeholder, modifier = Modifier.clearAndSetSemantics {}, color = colors.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                    val boundsModifier = if (onTextBoundsChanged == null) Modifier else {
+                        Modifier.fillMaxWidth().onGloballyPositioned {
+                            onTextBoundsChanged(it.boundsInRoot())
+                        }
+                    }
+                    Box(boundsModifier.padding(vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
+                        if (value.text.isEmpty()) Text(
+                            placeholder,
+                            modifier = Modifier.clearAndSetSemantics {}.graphicsLayer { alpha = placeholderAlpha.value },
+                            color = colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 1
+                        )
                         field()
                     }
                 }
@@ -183,10 +198,6 @@ internal fun AssistantComposer(
                 Box(Modifier.size(40.dp).background(sendColor, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(ComposerArrow, null, Modifier.size(22.dp).graphicsLayer { alpha = arrowAlpha.value },
                         tint = arrowTint)
-                    if (sending) {
-                        if (motionEnabled) CircularProgressIndicator(Modifier.size(18.dp), color = colors.onPrimary, strokeWidth = 1.75.dp)
-                        else Text("···", color = colors.onPrimary, style = MaterialTheme.typography.labelLarge)
-                    }
                 }
             }
         }
@@ -205,24 +216,6 @@ internal fun insertVoiceText(original: TextFieldValue, transcript: String): Text
     val right=if(after.isNotEmpty()&&!after.first().isWhitespace()) "\n" else ""
     val inserted=left+speech+right
     return TextFieldValue(before+inserted+after,TextRange(before.length+inserted.length))
-}
-
-@Composable
-private fun rememberComposerMotionEnabled(): Boolean {
-    val resolver = LocalContext.current.contentResolver
-    fun systemMotionEnabled() = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-    var systemEnabled by remember(resolver) { mutableStateOf(systemMotionEnabled()) }
-    DisposableEffect(resolver) {
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) { systemEnabled = systemMotionEnabled() }
-        }
-        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
-        onDispose { resolver.unregisterContentObserver(observer) }
-    }
-    // Also honor a duration scale supplied by the host (for example an accessibility
-    // or test environment), while observing live changes to the Android setting.
-    val hostScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    return systemEnabled && hostScale > 0f
 }
 
 @Composable

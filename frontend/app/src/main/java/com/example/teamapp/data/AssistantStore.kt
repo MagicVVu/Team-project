@@ -226,9 +226,14 @@ class AssistantStore(
         } else recoverEntry(scope, api, id)
     }
 
-    suspend fun send(text: String, recognition: JSONObject? = null, inputSource: String = "text") {
+    suspend fun send(
+        text: String,
+        recognition: JSONObject? = null,
+        inputSource: String = "text",
+        requestId: String = UUID.randomUUID().toString()
+    ) {
         require(text.isNotBlank() && text.length <= 1000) { "消息须为 1–1000 字" }
-        val id = UUID.randomUUID().toString()
+        val id = requestId
         val expectedScope = cloud.scopeKey
         session(id) { scope, api ->
             require(scope == expectedScope) { "家庭已切换，请在当前家庭重新核对原文" }

@@ -32,6 +32,7 @@ internal object AppFonts {
         latinFont(R.font.baloo_two_semibold, FontWeight.SemiBold),
         latinFont(R.font.baloo_two_bold, FontWeight.Bold),
     )
+    val welcome = FontFamily(latinFont(R.font.a_little_monster, FontWeight.Normal))
 
     private fun latinFont(@FontRes resId: Int, weight: FontWeight): Font =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) LatinFontWithYuan(resId, weight)

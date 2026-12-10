@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -66,6 +67,7 @@ import com.example.teamapp.data.*
 import com.example.teamapp.ui.DesignGlyph
 import com.example.teamapp.ui.AppMotion
 import com.example.teamapp.ui.AppMotionContent
+import com.example.teamapp.ui.drawRoundedTriangle
 import com.example.teamapp.ui.motionClickable
 import com.example.teamapp.ui.tr
 import com.example.teamapp.ui.theme.LocalLightDesign
@@ -566,7 +568,7 @@ internal class RingPalette(private val light: Float) {
     val badgeInk = color(0xFF30392B, 0xFFFFFFF1)
 }
 
-/** Two quiet accents stay in the empty margins and never participate in ring gestures. */
+/** Decorative shapes sit behind the ring controls. */
 private fun Modifier.ringAccents(palette: RingPalette): Modifier = drawWithCache {
     val unit = 1.dp.toPx()
     val origin = Offset(18.dp.toPx(), 10.dp.toPx())
@@ -592,11 +594,28 @@ private fun Modifier.ringAccents(palette: RingPalette): Modifier = drawWithCache
         withTransform({ translate(origin.x, origin.y); scale(unit, unit, Offset.Zero) }) {
             drawPath(sprig, palette.leaf, style = Stroke(.9f, cap = StrokeCap.Round))
         }
+        drawRingConfetti(origin + Offset(39f * unit, 13f * unit), palette)
         withTransform({ translate(23f * unit, size.height - 6f * unit); scale(unit, unit, Offset.Zero) }) {
             drawPath(sparkle, palette.lightDot)
         }
         drawCircle(palette.leaf, 1.5.dp.toPx(), Offset(17.dp.toPx(), size.height - 3.dp.toPx()))
         drawCircle(palette.lightDot, 1.8.dp.toPx(), Offset(34.dp.toPx(), size.height - 5.dp.toPx()))
+        drawRoundedTriangle(Offset(47.dp.toPx(), size.height - 7.dp.toPx()), 3.6.dp.toPx(), 15f, palette.leaf)
+    }
+}
+
+private fun DrawScope.drawRingConfetti(center: Offset, palette: RingPalette) {
+    val unit = 1.dp.toPx()
+    drawCircle(palette.leaf, 1.8f * unit, center + Offset(-8f * unit, 1.5f * unit))
+    drawRoundedTriangle(center, 4.2f * unit, -12f, palette.leaf)
+    drawCircle(palette.lightDot.copy(alpha = .38f), 2.5f * unit, center + Offset(8f * unit, -3f * unit))
+}
+
+private fun Modifier.categoryAccents(palette: RingPalette): Modifier = drawWithCache {
+    val minWidth = (104.dp * fontScale.coerceAtLeast(1f)).toPx()
+    val center = Offset(size.width - 22.dp.toPx(), 15.dp.toPx())
+    onDrawBehind {
+        if (size.width >= minWidth) drawRingConfetti(center, palette)
     }
 }
 
@@ -710,6 +729,7 @@ private fun CategoryPanel(items: List<StockItem>, days: Int, query: String, cate
     val searched = remember(items, query) { items.filter { it.name.contains(query.trim(), true) } }
     Column(modifier.testTag("ring-categories").animateContentSize(tween(AppMotion.Duration, easing = AppMotion.easing))
         .background(palette.panel, RoundedCornerShape(15.dp)).border(1.dp, palette.line, RoundedCornerShape(15.dp))
+        .categoryAccents(palette)
         .padding(if (compactViewport) 4.dp else 9.dp),
         verticalArrangement = Arrangement.spacedBy(if (compactViewport) 2.dp else 4.dp)) {
         Text(strings.get(R.string.ui_categories), style = if (compactViewport) labelStyle else type.labelLarge,

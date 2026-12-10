@@ -15,6 +15,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
@@ -24,9 +25,11 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.AssistantComposer
+import com.example.teamapp.ui.AssistantThinkingBubble
 import com.example.teamapp.ui.Chat
 import com.example.teamapp.ui.CloudAssistant
 import com.example.teamapp.ui.MagicApp
@@ -276,20 +279,108 @@ class AssistantComposerTest {
         return assistant
     }
 
+    @Test
+    @SdkSuppress(minSdkVersion = 26)
+    fun thinkingDotsChangeBrightnessAtDifferentTimes() {
+        val original = shell("settings get global animator_duration_scale")
+        try {
+            shell("settings put global animator_duration_scale 1")
+            compose.mainClock.autoAdvance = false
+            compose.setContent {
+                TeamAppTheme(darkTheme = false) {
+                    Surface { Box(Modifier.fillMaxSize()) { AssistantThinkingBubble() } }
+                }
+            }
+            val bubble = compose.onNodeWithTag("assistant-thinking")
+            fun dotColors() = bubble.captureToImage().toPixelMap().let { pixels ->
+                // The three dot centers in the 60dp-wide bubble.
+                listOf(19, 30, 41).map { x -> pixels[pixels.width * x / 60, pixels.height / 2] }
+            }
+            compose.mainClock.advanceTimeByFrame()
+            val firstFrame = dotColors()
+            compose.mainClock.advanceTimeBy(320)
+            val laterFrame = dotColors()
+            assertNotEquals(firstFrame, laterFrame)
+            assertTrue(laterFrame.toSet().size > 1)
+        } finally {
+            compose.mainClock.autoAdvance = true
+            shell(if (original == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $original")
+        }
+    }
+
     @Test fun cloudSuccessClearsDraftAndRapidTapsCreateOneRequest() {
-        val fake = ComposerAgent()
+        val fake = ComposerAgent(truncated = true)
         val assistant = cloud(fake)
-        compose.onNodeWithTag("ai-input").performTextInput("查询库存")
+        val mayReadCapabilities = CompletableDeferred<Unit>()
+        fake.capabilityGate = mayReadCapabilities
+        val input = compose.onNodeWithTag("ai-input")
+        input.performClick().performTextInput("查询库存")
         // Exercise two accessibility actions before a recomposition updates enabled state.
         compose.onNodeWithTag("ai-send").performSemanticsAction(SemanticsActions.OnClick) { click -> click(); click() }
-        compose.waitUntil(5_000) { fake.posts == 1 }
         compose.onNodeWithTag("ai-send").assertIsNotEnabled()
-        compose.onNodeWithTag("ai-input").assertTextContains("查询库存")
+        input.assertTextEquals("").assertIsFocused()
+        compose.onNodeWithText("查询库存").assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(assistant.visibleEntries.isEmpty())
+            assertEquals(0, fake.posts)
+            mayReadCapabilities.complete(Unit)
+        }
+        compose.waitUntil(5_000) { fake.posts == 1 }
+        compose.onNodeWithText("查询库存").assertIsDisplayed()
+        compose.onNodeWithTag("assistant-thinking").assertIsDisplayed()
+        compose.onNodeWithTag("ai-recover-${assistant.visibleEntries.single().requestId}").assertDoesNotExist()
         compose.runOnIdle { fake.release.complete(Unit) }
         compose.waitUntil(5_000) { !assistant.busy }
-        compose.onNodeWithTag("ai-input").assertTextEquals("")
+        compose.onNodeWithTag("assistant-thinking").assertDoesNotExist()
+        compose.onNodeWithText("查询库存").assertIsDisplayed()
+        compose.onNodeWithText("测试回复").assertIsDisplayed()
+        compose.onNodeWithText("本轮只读取了部分资料，未展示的内容仍需核对。").assertDoesNotExist()
+        compose.onNodeWithText("Only part of the available context was read; review missing information.").assertDoesNotExist()
+        input.assertTextEquals("").assertIsFocused()
         compose.runOnIdle { assertEquals(1, fake.posts); assertTrue(assistant.error.isBlank()) }
         shot("cloud-success")
+    }
+
+    @Test fun outgoingMessageFlightCompletesWhileRequestIsStillPending() {
+        val original = shell("settings get global animator_duration_scale")
+        val fake = ComposerAgent()
+        val mayReadCapabilities = CompletableDeferred<Unit>()
+        try {
+            shell("settings put global animator_duration_scale 1")
+            val assistant = cloud(fake)
+            fake.capabilityGate = mayReadCapabilities
+            compose.onNodeWithTag("ai-input").performClick().performTextInput("你好你好")
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithTag("ai-send").performClick()
+
+            val flight = compose.onNodeWithTag("assistant-send-flight")
+            compose.mainClock.advanceTimeBy(64)
+            flight.assertExists()
+            shot("send-flight-start")
+            compose.mainClock.advanceTimeBy(96)
+            flight.assertExists()
+            shot("send-flight-middle")
+            compose.mainClock.advanceTimeBy(96)
+            flight.assertExists()
+            shot("send-flight-settle")
+            compose.mainClock.advanceTimeBy(160)
+            flight.assertDoesNotExist()
+            compose.onNodeWithText("你好你好").assertIsDisplayed()
+            shot("send-flight-end")
+
+            compose.mainClock.autoAdvance = true
+            compose.runOnIdle {
+                assertEquals(0, fake.posts)
+                mayReadCapabilities.complete(Unit)
+                fake.release.complete(Unit)
+            }
+            compose.waitUntil(5_000) { !assistant.busy && assistant.visibleEntries.singleOrNull()?.reply == "测试回复" }
+        } finally {
+            compose.mainClock.autoAdvance = true
+            mayReadCapabilities.complete(Unit)
+            fake.release.complete(Unit)
+            shell(if (original == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $original")
+        }
     }
 
     @Test fun cloudShortcutsCanBeReopenedAfterAReply() {
@@ -329,6 +420,7 @@ class AssistantComposerTest {
         compose.onNodeWithTag("ai-input").performTextInput("不要丢掉这条草稿")
         compose.onNodeWithTag("ai-send").performClick()
         compose.waitUntil(5_000) { fake.posts == 1 }
+        compose.onNodeWithTag("ai-input").assertTextEquals("")
         compose.runOnIdle { fake.release.complete(Unit) }
         compose.waitUntil(5_000) { !assistant.busy && assistant.error.isNotBlank() }
         compose.onNodeWithTag("ai-input").assertTextContains("不要丢掉这条草稿")
@@ -338,23 +430,32 @@ class AssistantComposerTest {
         shot("cloud-failure-draft")
     }
 
-    @Test fun editsMadeWhileSendingSurviveSuccessfulReply() {
-        val fake = ComposerAgent()
+    @Test fun editsMadeWhileSendingSurviveSuccessfulReply() = assertNewDraftSurvivesReply(reject = false)
+
+    @Test fun editsMadeWhileSendingSurviveRejectedReply() = assertNewDraftSurvivesReply(reject = true)
+
+    private fun assertNewDraftSurvivesReply(reject: Boolean) {
+        val fake = ComposerAgent(reject = reject)
         val assistant = cloud(fake)
         compose.onNodeWithTag("ai-input").performTextInput("查询库存")
         compose.onNodeWithTag("ai-send").performClick()
         compose.waitUntil(5_000) { fake.posts == 1 }
-        compose.onNodeWithTag("ai-input").performTextReplacement("下一条草稿")
+        compose.onNodeWithTag("ai-input").assertTextEquals("").performTextInput("下一条草稿")
         compose.runOnIdle { fake.release.complete(Unit) }
         compose.waitUntil(5_000) { !assistant.busy }
-        compose.onNodeWithTag("ai-input").assertTextContains("下一条草稿")
+        compose.onNodeWithTag("ai-input").assertTextEquals("下一条草稿")
         compose.onNodeWithTag("ai-send").assertIsEnabled()
     }
 
-    private class ComposerAgent(private val reject: Boolean = false) : AgentClient(BuildConfig.CLOUD_API_URL, "never-used") {
+    private class ComposerAgent(private val reject: Boolean = false, private val truncated: Boolean = false) :
+        AgentClient(BuildConfig.CLOUD_API_URL, "never-used") {
         var posts = 0
+        var capabilityGate: CompletableDeferred<Unit>? = null
         val release = CompletableDeferred<Unit>()
-        override suspend fun capabilities() = JSONObject().put("conversation_memory_protocol", "conversation-memory-1").put("actions", JSONObject())
+        override suspend fun capabilities(): JSONObject {
+            capabilityGate?.await()
+            return JSONObject().put("conversation_memory_protocol", "conversation-memory-1").put("actions", JSONObject())
+        }
         override suspend fun currentConversation(householdId: String, cursor: String?) = JSONObject()
             .put("protocol_version", "conversation-memory-1").put("household_id", HOME).put("conversation_id", CONVERSATION)
             .put("conversation_revision", 0).put("requires_reset", false).put("messages", JSONArray()).put("active_task", JSONObject.NULL)
@@ -365,7 +466,8 @@ class AssistantComposerTest {
             return JSONObject().put("protocol_version", "conversation-memory-1").put("request_id", body.getString("request_id"))
                 .put("original_text", body.getString("text")).put("conversation_id", CONVERSATION)
                 .put("conversation_revision", 1).put("current_conversation_revision", 1).put("inventory_written", false)
-                .put("reply", "测试回复").put("kind", "explain").put("task", JSONObject.NULL).put("active_task", JSONObject.NULL).put("model_calls", 1)
+                .put("reply", "测试回复").put("kind", "explain").put("task", JSONObject.NULL).put("active_task", JSONObject.NULL)
+                .put("model_calls", 1).put("truncated", truncated)
         }
     }
 

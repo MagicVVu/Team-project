@@ -18,12 +18,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.LineBreak
@@ -39,6 +42,7 @@ import com.example.teamapp.data.display
 import com.example.teamapp.data.status
 import com.example.teamapp.ui.i18n.rememberUiStrings
 import com.example.teamapp.ui.ring.RingItemIllustration
+import com.example.teamapp.ui.theme.AppFonts
 import com.example.teamapp.ui.theme.LocalLightDesign
 import com.example.teamapp.ui.theme.PageGutter
 
@@ -54,14 +58,21 @@ internal fun Home(store: InventoryStore, open: (StockItem) -> Unit, all: () -> U
     val welcomeInk = remember(colors.onSurface, colors.primary) {
         Brush.horizontalGradient(listOf(colors.onSurface, colors.primary))
     }
+    val welcomeTypeface = if (strings.english) {
+        TextStyle(fontFamily = AppFonts.welcome, fontWeight = FontWeight.Bold, fontSynthesis = FontSynthesis.Weight)
+    } else TextStyle.Default
+    val actionColors = ButtonDefaults.textButtonColors(contentColor = homeActionInk)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(start = PageGutter, end = PageGutter, top = 8.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth()
+                .clip(MaterialTheme.shapes.large)
+                .then(HomeBackdrop.Welcome.paint(includeFill = false))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -72,9 +83,9 @@ internal fun Home(store: InventoryStore, open: (StockItem) -> Unit, all: () -> U
                     style = type.headlineMedium.copy(
                         brush = welcomeInk,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = if (strings.english) (-0.5).sp else 0.3.sp,
+                        letterSpacing = if (strings.english) 0.sp else 0.3.sp,
                         lineBreak = LineBreak.Heading,
-                    ),
+                    ).merge(welcomeTypeface),
                 )
                 Canvas(Modifier.width(52.dp).height(4.dp)) {
                     val width = size.width
@@ -90,8 +101,8 @@ internal fun Home(store: InventoryStore, open: (StockItem) -> Unit, all: () -> U
                 Text(
                     strings.get(R.string.ui_home_welcome_subtitle),
                     modifier = Modifier.padding(top = 4.dp),
-                    style = type.bodySmall,
-                    color = colors.onSurfaceVariant,
+                    style = type.bodySmall.merge(welcomeTypeface),
+                    color = homeMutedInk,
                 )
             }
             MewMascot(
@@ -102,16 +113,20 @@ internal fun Home(store: InventoryStore, open: (StockItem) -> Unit, all: () -> U
 
         HomeAssistantCard(ask = ask, open = { panel("AI 智能管家") })
 
-        HomeSection(padding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+        HomeSection(HomeBackdrop.Actions, padding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HomeAddButton("camera", strings.get(R.string.ui_photo), primary = true, Modifier.weight(1f)) { panel("拍照添加") }
-                HomeAddButton("mic", strings.get(R.string.ui_voice), primary = false, Modifier.weight(1f)) { panel("语音添加") }
+                HomeAddButton("camera", strings.get(R.string.ui_photo), HomeBackdrop.Photo, Modifier.weight(1f)) { panel("拍照添加") }
+                HomeAddButton("mic", strings.get(R.string.ui_voice), HomeBackdrop.Voice, Modifier.weight(1f)) { panel("语音添加") }
             }
         }
 
-        HomeSection(Modifier.testTag("home-stock-overview")) {
+        HomeSection(
+            HomeBackdrop.Stock,
+            Modifier.testTag("home-stock-overview"),
+            padding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 25.dp)
+        ) {
             HomeSectionHeader(strings.get(R.string.ui_recent_stock)) {
-                TextButton(onClick = all) { Text(strings.get(R.string.ui_view_all)) }
+                TextButton(onClick = all, colors = actionColors) { Text(strings.get(R.string.ui_view_all)) }
             }
             Column {
                 if (overview.isEmpty()) {
@@ -119,7 +134,7 @@ internal fun Home(store: InventoryStore, open: (StockItem) -> Unit, all: () -> U
                 }
                 overview.forEachIndexed { index, item ->
                     key(item.id) {
-                        if (index > 0) HorizontalDivider(color = colors.outlineVariant)
+                        if (index > 0) HorizontalDivider(color = HomeBackdrop.Stock.borderColor())
                         HomeStockRow(item, reminderDays) { open(item) }
                     }
                 }
@@ -127,36 +142,27 @@ internal fun Home(store: InventoryStore, open: (StockItem) -> Unit, all: () -> U
         }
 
         reminderPreview?.let { V15ReminderSummary(it) { panel("提醒") } }
-
-        if (store.cloud.signedIn) {
-            HomeSection(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(strings.tr("登记日期与阈值提醒", "Recorded dates & stock thresholds"),
-                        Modifier.weight(1f), style = type.labelMedium, color = colors.onSurfaceVariant)
-                    TextButton(onClick = { panel("关注概览") }) { Text(strings.tr("AI 关注概览", "AI overview")) }
-                }
-            }
-        }
     }
 }
 
 @Composable
 internal fun HomeSection(
+    backdrop: HomeBackdrop,
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = color,
-        contentColor = colors.onSurface, border = BorderStroke(1.dp, colors.outlineVariant)) {
-        Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = Color.Transparent,
+        contentColor = colors.onSurface, border = BorderStroke(1.dp, backdrop.borderColor())) {
+        Column(backdrop.paint().padding(padding), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
     }
 }
 
 @Composable
 internal fun HomeSectionHeader(title: String, action: @Composable (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         Text(
             title,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).wrapContentHeight().semantics { heading() },
@@ -168,16 +174,13 @@ internal fun HomeSectionHeader(title: String, action: @Composable (() -> Unit)? 
 }
 
 @Composable
-private fun HomeAddButton(icon: String, label: String, primary: Boolean, modifier: Modifier, action: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val ink = if (primary) colors.onPrimaryContainer else colors.primary
-    val borderColor = if (LocalLightDesign.current && !primary) colors.outline else colors.outlineVariant
+private fun HomeAddButton(icon: String, label: String, backdrop: HomeBackdrop, modifier: Modifier, action: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val shape = RoundedCornerShape(12.dp)
     OutlinedButton(
-        onClick = action, modifier = modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, borderColor),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (primary) colors.primaryContainer else Color.Transparent, contentColor = ink
-        ),
+        onClick = action, modifier = modifier.heightIn(min = 48.dp).clip(shape).then(backdrop.paint()), shape = shape,
+        border = BorderStroke(1.dp, backdrop.borderColor()),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = ink),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
     ) {
         DesignGlyph(icon, Modifier.size(20.dp), ink)
@@ -200,7 +203,7 @@ private fun HomeAssistantCard(ask: (String) -> Unit, open: () -> Unit) {
             question = ""
         } else open()
     }
-    HomeSection(Modifier.testTag("home-assistant-card"), color = colors.surfaceContainerHigh,
+    HomeSection(HomeBackdrop.Assistant, Modifier.testTag("home-assistant-card"),
         padding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -214,8 +217,10 @@ private fun HomeAssistantCard(ask: (String) -> Unit, open: () -> Unit) {
             singleLine = true, shape = MaterialTheme.shapes.medium,
             textStyle = MaterialTheme.typography.bodyMedium,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = colors.surfaceContainerLow,
-                unfocusedContainerColor = colors.surfaceContainerLow,
+                focusedContainerColor = colors.surfaceContainerLowest,
+                unfocusedContainerColor = colors.surfaceContainerLowest,
+                focusedPlaceholderColor = homeMutedInk,
+                unfocusedPlaceholderColor = homeMutedInk,
             ),
             placeholder = {
                 Text(strings.get(R.string.ui_ask_about_stock__add_items), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -225,17 +230,33 @@ private fun HomeAssistantCard(ask: (String) -> Unit, open: () -> Unit) {
             keyboardActions = KeyboardActions(onSend = { submit() }, onDone = { focus.clearFocus() }),
             trailingIcon = {
                 TextButton(onClick = ::submit, modifier = Modifier.testTag("home-assistant-action"),
+                    colors = ButtonDefaults.textButtonColors(contentColor = homeActionInk),
                     contentPadding = PaddingValues(horizontal = 8.dp)) {
                     Text(strings.get(if (hasQuestion) R.string.ui_send else R.string.ui_home_ask_mew))
                 }
             }
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val promptColors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer,
+            val restockColors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = lerp(colors.primaryContainer, colors.surfaceContainerLowest, .32f),
+                contentColor = colors.onPrimaryContainer,
             )
-            val prompts = listOf(R.string.ui_expiring_soon to "哪些快过期了？", R.string.ui_restock to "需要补什么？")
-            prompts.forEach { (label, prompt) ->
+            val expiryColors = if (LocalLightDesign.current) {
+                ButtonDefaults.filledTonalButtonColors(
+                    containerColor = lerp(colors.secondaryContainer, colors.surfaceContainerLowest, .32f),
+                    contentColor = colors.onSecondaryContainer,
+                )
+            } else {
+                ButtonDefaults.filledTonalButtonColors(
+                    containerColor = lerp(colors.tertiaryContainer, colors.surfaceContainerLowest, .22f),
+                    contentColor = colors.onTertiaryContainer,
+                )
+            }
+            val prompts = listOf(
+                Triple(R.string.ui_expiring_soon, "哪些快过期了？", expiryColors),
+                Triple(R.string.ui_restock, "需要补什么？", restockColors),
+            )
+            prompts.forEach { (label, prompt, promptColors) ->
                 FilledTonalButton(onClick = { focus.clearFocus(); ask(prompt) },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium,
                     colors = promptColors, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
@@ -255,8 +276,8 @@ private fun HomeStockRow(item: StockItem, reminderDays: Int, open: () -> Unit) {
     val statusColor = when {
         status.expired -> colors.error
         status.attention && !LocalLightDesign.current -> colors.tertiary
-        status.attention -> colors.secondary
-        else -> colors.onSurfaceVariant
+        status.attention -> homeActionInk
+        else -> homeMutedInk
     }
     val facts = buildList {
         add("${item.quantity.display()} ${item.unit}")
@@ -271,7 +292,7 @@ private fun HomeStockRow(item: StockItem, reminderDays: Int, open: () -> Unit) {
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(item.name, style = type.titleSmall, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(facts.joinToString(" · "), style = type.bodySmall, color = colors.onSurfaceVariant,
+            Text(facts.joinToString(" · "), style = type.bodySmall, color = homeMutedInk,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Text(strings.label(status.label), Modifier.widthIn(max = 96.dp), style = type.labelMedium,

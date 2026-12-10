@@ -2,15 +2,22 @@ package com.example.teamapp.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -20,8 +27,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -82,18 +93,24 @@ internal fun AssistantChatHeader(expanded: Boolean, toggle: () -> Unit, showBran
 }
 
 @Composable
+internal fun AssistantChatViewport(motion: AssistantSendMotion, content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize(), content = content)
+        AssistantSendMotionOverlay(motion, Modifier.matchParentSize())
+    }
+}
+
+@Composable
 internal fun AssistantMessageBubble(
     message: String,
     fromUser: Boolean,
     modifier: Modifier = Modifier,
-    caption: String? = null
+    caption: String? = null,
+    bubbleModifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(
-        topStart = 20.dp,
-        topEnd = 20.dp,
-        bottomStart = if (fromUser) 20.dp else 6.dp,
-        bottomEnd = if (fromUser) 6.dp else 20.dp
+    val shape = if (fromUser) AssistantOutgoingBubbleShape else RoundedCornerShape(
+        topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 20.dp
     )
     Box(
         modifier.fillMaxWidth().padding(
@@ -103,16 +120,59 @@ internal fun AssistantMessageBubble(
         contentAlignment = if (fromUser) Alignment.TopEnd else Alignment.TopStart
     ) {
         Surface(
-            modifier = Modifier.widthIn(max = 480.dp).semantics(mergeDescendants = true) {},
+            modifier = Modifier.widthIn(max = 480.dp).then(bubbleModifier).semantics(mergeDescendants = true) {},
             shape = shape,
             color = if (fromUser) colors.secondaryContainer else colors.primaryContainer,
             contentColor = if (fromUser) colors.onSecondaryContainer else colors.onPrimaryContainer
         ) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(horizontal = AssistantBubbleHorizontalPadding, vertical = AssistantBubbleVerticalPadding),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (!fromUser) Text("Mew", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 caption?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
                 Text(message, style = MaterialTheme.typography.bodyLarge)
             }
+        }
+    }
+}
+
+internal val AssistantThinkingBubbleHeight = 36.dp
+
+@Composable
+internal fun AssistantThinkingBubble() {
+    val strings = rememberUiStrings()
+    val colors = MaterialTheme.colorScheme
+    val description = strings.tr("助手正在思考", "Assistant is thinking")
+    val transition = if (rememberMotionEnabled()) rememberInfiniteTransition(label = "assistant-thinking") else null
+    Row(
+        modifier = Modifier.testTag("assistant-thinking")
+            .semantics {
+                contentDescription = description
+                liveRegion = LiveRegionMode.Polite
+            }
+            .background(colors.surfaceContainerHigh, CircleShape)
+            .height(AssistantThinkingBubbleHeight)
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(3) { dot ->
+            val opacity = transition?.animateFloat(
+                initialValue = .42f,
+                targetValue = .42f,
+                animationSpec = infiniteRepeatable(
+                    animation = keyframes {
+                        durationMillis = AppMotion.Quick * 6
+                        .42f at 0
+                        .88f at AppMotion.Quick * 2
+                        .42f at AppMotion.Quick * 4
+                    },
+                    initialStartOffset = StartOffset(dot * AppMotion.Quick)
+                ),
+                label = "thinking-dot"
+            )
+            Spacer(Modifier.size(6.dp)
+                .graphicsLayer { alpha = opacity?.value ?: .65f }
+                .background(colors.onSurfaceVariant, CircleShape))
         }
     }
 }

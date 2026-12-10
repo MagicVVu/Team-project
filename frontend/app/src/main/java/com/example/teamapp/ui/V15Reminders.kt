@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.teamapp.R
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.i18n.UiStrings
 import com.example.teamapp.ui.i18n.rememberUiStrings
@@ -25,21 +26,26 @@ internal const val HomeReminderPreviewLimit = 3
 internal fun V15ReminderSummary(reminders: List<V15Reminder>, open: () -> Unit) {
     val s = rememberUiStrings()
     val type = MaterialTheme.typography
-    val colors = MaterialTheme.colorScheme
-    HomeSection(Modifier.testTag("home-reminders")) {
-        HomeSectionHeader(s.tr("今日提醒", "Today's reminders"))
-        if (reminders.isEmpty()) {
-            Text(s.tr("暂无提醒", "No notifications yet"), style = type.bodyMedium, color = colors.onSurfaceVariant)
-        }
-        reminders.take(HomeReminderPreviewLimit).forEachIndexed { index, reminder ->
-            if (index > 0) HorizontalDivider(color = colors.outlineVariant)
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(s.reminderTitle(reminder), style = type.titleSmall)
-                Text(reminderReason(reminder.reason), style = type.bodySmall, color = colors.onSurfaceVariant)
+    HomeSection(
+        HomeBackdrop.Reminders,
+        Modifier.testTag("home-reminders"),
+        padding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 25.dp)
+    ) {
+        HomeSectionHeader(s.tr("今日提醒", "Today's reminders")) {
+            TextButton(onClick = open, modifier = Modifier.testTag("v15-open-reminders"),
+                colors = ButtonDefaults.textButtonColors(contentColor = homeActionInk)) {
+                Text(s.get(R.string.ui_view_all))
             }
         }
-        TextButton(onClick = open, modifier = Modifier.align(Alignment.End).testTag("v15-open-reminders")) {
-            Text(s.tr("查看更多", "View more"))
+        if (reminders.isEmpty()) {
+            Text(s.tr("暂无提醒", "No notifications yet"), style = type.bodyMedium, color = homeMutedInk)
+        }
+        reminders.take(HomeReminderPreviewLimit).forEachIndexed { index, reminder ->
+            if (index > 0) HorizontalDivider(color = HomeBackdrop.Reminders.borderColor())
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(s.reminderTitle(reminder), style = type.titleSmall)
+                Text(reminderReason(reminder.reason), style = type.bodySmall, color = homeMutedInk)
+            }
         }
     }
 }
