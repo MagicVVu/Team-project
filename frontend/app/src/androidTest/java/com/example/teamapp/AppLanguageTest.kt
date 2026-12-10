@@ -107,9 +107,9 @@ class AppLanguageTest {
         compose.onNodeWithText("Actual purchase quantity (盒)").performTextInput("1")
         compose.onNodeWithText("Confirm receipt").performClick()
         compose.runOnIdle {
-            Assert.assertEquals(3.0, store.items.single().quantity, 0.0)
-            Assert.assertEquals("首页", store.items.single().name)
-            Assert.assertEquals("深色", store.items.single().location)
+            val received = store.items.filter { it.name == "首页" }
+            Assert.assertEquals(3, received.size)
+            Assert.assertTrue(received.all { it.quantity == 1.0 && it.unit == "盒" && it.location == "深色" })
             Assert.assertTrue(store.purchases.isEmpty())
         }
     }
@@ -121,15 +121,17 @@ class AppLanguageTest {
         compose.onNodeWithTag("ring-add").performClick()
         compose.onNodeWithText("Item name *").performTextInput("Cookies")
         compose.onNodeWithText("Quantity *").performTextInput("2")
-        compose.onNodeWithText("Unit * (e.g. box, bag, bottle)").performTextInput("袋")
-        compose.onNodeWithText("Confirm add").performScrollTo().performClick()
+        val specification = compose.onNodeWithText("Specification (optional, e.g. 500g/box)")
+        specification.performScrollTo().performTextInput("200 g")
+        compose.onNodeWithTag("inventory-editor-confirm").performScrollTo().performClick()
         compose.onNodeWithText("Saved").assertExists()
         compose.runOnIdle {
-            val added = store.items.single { it.name == "Cookies" }
-            Assert.assertEquals(2.0, added.quantity, 0.0)
-            Assert.assertEquals("袋", added.unit)
-            Assert.assertEquals("冰箱", added.location)
-            Assert.assertEquals("首页", store.items.first { it.name != "Cookies" }.name)
+            val added = store.items.filter { it.name == "Cookies" }
+            Assert.assertEquals(2, added.size)
+            Assert.assertTrue(added.all {
+                it.quantity == 1.0 && it.unit == "件" && it.specification == "200 g" && it.location == "冰箱"
+            })
+            Assert.assertEquals(2, store.items.count { it.name == "首页" })
         }
     }
 }

@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.ui.AppMotion
+import com.example.teamapp.ui.i18n.LocalAppLanguage
 
 internal val LocalLightDesign = staticCompositionLocalOf { false }
 internal val PageGutter = 18.dp
@@ -92,7 +93,7 @@ fun TeamAppTheme(darkTheme: Boolean = isSystemInDarkTheme(), dynamicColor: Boole
         MaterialTheme(
             colorScheme = if (renderedDark) DarkColorScheme else LightColorScheme,
             shapes = TeamAppShapes,
-            typography = Typography
+            typography = appTypography(LocalAppLanguage.current)
         ) {
             Box(Modifier.fillMaxSize().background(if (darkTheme) DarkColorScheme.background else LightColorScheme.background)) {
                 Box(Modifier.fillMaxSize().appearanceFade()) { content() }
