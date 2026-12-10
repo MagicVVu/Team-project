@@ -56,46 +56,53 @@ internal fun Home(store: InventoryStore, open: (StockItem) -> Unit, all: () -> U
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PageGutter, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(start = PageGutter, end = PageGutter, top = 8.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        strings.get(R.string.ui_welcome_home_2),
-                        modifier = Modifier.semantics { heading() },
-                        style = type.displaySmall.copy(
-                            brush = welcomeInk,
-                            letterSpacing = if (strings.english) (-0.8).sp else 0.6.sp,
-                            lineBreak = LineBreak.Heading,
-                        ),
-                    )
-                    Canvas(Modifier.width(72.dp).height(7.dp)) {
-                        val width = size.width
-                        val height = size.height
-                        val stroke = Path().apply {
-                            moveTo(0f, height * .82f)
-                            cubicTo(width * .20f, 0f, width * .68f, 0f, width, height * .30f)
-                            cubicTo(width * .77f, height * .49f, width * .30f, height * .55f, 0f, height * .98f)
-                            close()
-                        }
-                        drawPath(stroke, colors.primary.copy(alpha = .52f))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    strings.get(R.string.ui_welcome_home_2),
+                    modifier = Modifier.semantics { heading() },
+                    style = type.headlineMedium.copy(
+                        brush = welcomeInk,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = if (strings.english) (-0.5).sp else 0.3.sp,
+                        lineBreak = LineBreak.Heading,
+                    ),
+                )
+                Canvas(Modifier.width(52.dp).height(4.dp)) {
+                    val width = size.width
+                    val height = size.height
+                    val stroke = Path().apply {
+                        moveTo(0f, height * .82f)
+                        cubicTo(width * .20f, 0f, width * .68f, 0f, width, height * .30f)
+                        cubicTo(width * .77f, height * .49f, width * .30f, height * .55f, 0f, height * .98f)
+                        close()
                     }
+                    drawPath(stroke, colors.primary.copy(alpha = .52f))
                 }
-                MewMascot(MewPose.Overview, Modifier.size(56.dp), strings.get(R.string.ui_mew__your_stock_companion))
+                Text(
+                    strings.get(R.string.ui_home_welcome_subtitle),
+                    modifier = Modifier.padding(top = 4.dp),
+                    style = type.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
             }
-            Text(
-                strings.get(R.string.ui_home_welcome_subtitle),
-                style = type.bodyMedium.copy(lineBreak = LineBreak.Heading),
-                color = colors.onSurfaceVariant,
+            MewMascot(
+                MewPose.Overview, Modifier.size(width = 90.dp, height = 57.dp),
+                strings.get(R.string.ui_mew__your_stock_companion),
             )
         }
 
         HomeAssistantCard(ask = ask, open = { panel("AI 智能管家") })
 
-        HomeSection(padding = PaddingValues(8.dp)) {
+        HomeSection(padding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HomeAddButton("camera", strings.get(R.string.ui_photo), primary = true, Modifier.weight(1f)) { panel("拍照添加") }
                 HomeAddButton("mic", strings.get(R.string.ui_voice), primary = false, Modifier.weight(1f)) { panel("语音添加") }
@@ -137,13 +144,13 @@ internal fun Home(store: InventoryStore, open: (StockItem) -> Unit, all: () -> U
 internal fun HomeSection(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-    padding: PaddingValues = PaddingValues(16.dp),
+    padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = color,
         contentColor = colors.onSurface, border = BorderStroke(1.dp, colors.outlineVariant)) {
-        Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
     }
 }
 
@@ -193,12 +200,13 @@ private fun HomeAssistantCard(ask: (String) -> Unit, open: () -> Unit) {
             question = ""
         } else open()
     }
-    HomeSection(Modifier.testTag("home-assistant-card"), color = colors.surfaceContainerHigh) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+    HomeSection(Modifier.testTag("home-assistant-card"), color = colors.surfaceContainerHigh,
+        padding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(strings.get(R.string.ui_mew_assistant), Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            MewMascot(MewPose.Thinking, Modifier.size(width = 96.dp, height = 60.dp).testTag("home-assistant-mew"),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            MewMascot(MewPose.Thinking, Modifier.size(width = 56.dp, height = 35.dp).testTag("home-assistant-mew"),
                 description = null)
         }
         OutlinedTextField(
@@ -255,8 +263,8 @@ private fun HomeStockRow(item: StockItem, reminderDays: Int, open: () -> Unit) {
         if (item.location.isNotBlank()) add(item.location)
         if (item.expiry.isNotBlank()) add("${strings.get(R.string.ui_expiry_date)} ${item.expiry}")
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clip(RoundedCornerShape(10.dp))
-        .semantics { role = Role.Button }.motionClickable(onClick = open).padding(vertical = 7.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(10.dp))
+        .semantics { role = Role.Button }.motionClickable(onClick = open).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(38.dp).background(colors.surfaceVariant, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
             RingItemIllustration(item, Modifier.size(28.dp))
