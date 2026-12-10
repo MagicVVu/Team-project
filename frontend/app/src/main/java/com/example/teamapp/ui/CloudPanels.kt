@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -151,8 +150,8 @@ private fun HouseholdInvitationDialog(code: String, onDismiss: () -> Unit) {
 @Composable
 private fun HouseholdInviteCode(code: String, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.headlineMedium.copy(
-        fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+    val style = MaterialTheme.typography.bodyLarge.copy(
+        fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum",
         lineHeight = 1.25.em, letterSpacing = 0.035.em
     )
     BoxWithConstraints(modifier) {

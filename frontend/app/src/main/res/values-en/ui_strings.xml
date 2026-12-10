@@ -220,7 +220,7 @@
     <string name="ui_appearance_saved">Appearance saved</string>
     <string name="ui_units_are_set_per_item_and">Units are set per item and are not converted automatically.\nLocal changes are saved after confirmation.</string>
     <string name="ui_welcome_home_2">Welcome home</string>
-    <string name="ui_home_welcome_subtitle">Mew helps you see what’s in stock, what’s expiring, and what to restock.</string>
+    <string name="ui_home_welcome_subtitle">Check stock, see what’s expiring, and plan what to buy.</string>
     <string name="ui_mmm_d">MMM d</string>
     <string name="ui_items___need_attention">%1$s · %2$s need attention</string>
     <string name="ui_keep_track_of_home">Keep track of home</string>

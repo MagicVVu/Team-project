@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.R
 import com.example.teamapp.data.InventoryStore
+import com.example.teamapp.ui.theme.appTypography
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -33,7 +34,9 @@ internal val LocalAppLanguage = staticCompositionLocalOf { "zh-CN" }
 /** UI locale only: navigation keys, server requests and user records keep their original values. */
 @Composable
 internal fun AppLanguageProvider(language: String, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalAppLanguage provides language, content = content)
+    CompositionLocalProvider(LocalAppLanguage provides language) {
+        MaterialTheme(typography = appTypography(language), content = content)
+    }
 }
 
 internal class UiStrings(context: Context, val language: String) {

@@ -220,7 +220,7 @@
     <string name="ui_appearance_saved">外观已保存</string>
     <string name="ui_units_are_set_per_item_and">计量单位按物品分别填写，不同单位不会自动换算。\n本机数据随每次确认保存，无需额外保存。</string>
     <string name="ui_welcome_home_2">欢迎回家</string>
-    <string name="ui_home_welcome_subtitle">和 Mew 一起查库存，看看哪些快到期、哪些该补货。</string>
+    <string name="ui_home_welcome_subtitle">查库存、看临期、规划补货。</string>
     <string name="ui_mmm_d">M月d日</string>
     <string name="ui_items___need_attention">%1$s · %2$s 种待关注</string>
     <string name="ui_keep_track_of_home">家的小物，记得清楚</string>

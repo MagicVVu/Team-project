@@ -192,6 +192,7 @@ class MotionBehaviorTest {
 
     @Test fun rapidTabChangesKeepInventorySearchAndFilters() {
         launch()
+        val initialItems = compose.runOnIdle { store.items.toList() }
         compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("ring-search-toggle").performClick()
         compose.onNodeWithTag("ring-search").performTextInput("动画测试")
@@ -213,7 +214,7 @@ class MotionBehaviorTest {
         compose.onNodeWithTag("ring-attention").assertIsOn()
         compose.onNodeWithTag("ring-position").assertTextEquals("1 / 1")
         compose.onNodeWithTag("ring-selected-info").assertContentDescriptionEquals("已选中物品：动画测试牛奶")
-        compose.runOnIdle { assertEquals(2, store.items.size) }
+        compose.runOnIdle { assertEquals(initialItems, store.items.toList()) }
     }
 
     @Test fun reversingAuthModeClearsPasswordsAndValidationWithoutLosingTypedEdits() {

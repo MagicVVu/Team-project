@@ -88,7 +88,7 @@ class LightDesignTest {
             hasAnyDescendant(hasTestTag("home-assistant-mew")) and hasAnyDescendant(hasTestTag("home-assistant-input"))
         )
         mascot.assertIsDisplayed().assert(SemanticsMatcher.expectValue(MewPoseKey, MewPose.Thinking.name))
-        compose.onNodeWithText("和 Mew 一起查库存，看看哪些快到期、哪些该补货。").assertIsDisplayed()
+        compose.onNodeWithText("查库存、看临期、规划补货。").assertIsDisplayed()
         val stock = compose.onNodeWithTag("home-stock-overview").getUnclippedBoundsInRoot()
         val reminders = compose.onNodeWithTag("home-reminders").getUnclippedBoundsInRoot()
         val assistantBottom = assistant.getUnclippedBoundsInRoot().bottom

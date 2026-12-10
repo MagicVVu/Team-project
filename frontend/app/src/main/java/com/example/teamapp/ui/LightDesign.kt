@@ -4,7 +4,6 @@ import com.example.teamapp.ui.i18n.rememberUiStrings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -15,13 +14,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,7 +37,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -71,52 +66,6 @@ private val DesignPaper = Color(0xFFFAF7E8)
 private val DesignSoft = Color(0xFFE4EACF)
 private val DesignLine = Color(0xFFC5CFAD)
 private val DesignMuted = Color(0xFF68745C)
-
-@Composable
-internal fun AppNavigation(selected: Int, select: (Int) -> Unit) {
-    val strings = rememberUiStrings()
-    val colors = MaterialTheme.colorScheme
-    val barColor = if (LocalLightDesign.current) Color(0xFFF4F3E3) else DarkHeaderColor
-    val indicatorPosition = animateFloatAsState(
-        selected.toFloat(), tween(AppMotion.Duration, easing = AppMotion.easing), label = "light-nav-position"
-    )
-    Box(
-        Modifier.fillMaxWidth().background(barColor).border(BorderStroke(1.dp, colors.outlineVariant))
-            .navigationBarsPadding().padding(horizontal = 12.dp, vertical = 9.dp)
-    ) {
-        Canvas(Modifier.matchParentSize()) {
-            val tabWidth = size.width / 4
-            drawRoundRect(colors.primaryContainer, Offset(tabWidth * indicatorPosition.value, 0f), Size(tabWidth, size.height), CornerRadius(12.dp.toPx()))
-        }
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            listOf("首页", "库存", "清单", "我的").forEachIndexed { index, label ->
-                val interaction = remember { MutableInteractionSource() }
-                val pressed by interaction.collectIsPressedAsState()
-                val scale = animateFloatAsState(
-                    if (pressed) 0.92f else if (selected == index) 1.06f else 1f,
-                    tween(AppMotion.Quick, easing = AppMotion.easing), label = "light-nav-scale"
-                )
-                val foreground by animateColorAsState(
-                    if (selected == index) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                    tween(AppMotion.Quick), label = "light-nav-color"
-                )
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
-                        .selectable(selected == index, interactionSource = interaction, indication = ripple(), role = Role.Tab, onClick = { select(index) })
-                        .padding(vertical = 5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Box(Modifier.size(30.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value }, contentAlignment = Alignment.Center) {
-                        DesignGlyph(listOf("home", "shelf", "cart", "person")[index], Modifier.size(27.dp), foreground)
-                    }
-                    Text(strings.label(label), style = MaterialTheme.typography.labelMedium,
-                        textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, color = foreground)
-                }
-            }
-        }
-    }
-}
 
 @Composable
 internal fun DesignInventory(store: InventoryStore, open: (StockItem) -> Unit, add: () -> Unit, voice: () -> Unit) {
