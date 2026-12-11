@@ -1,0 +1,21 @@
+<!-- IconOven SVG 1.0.1, round lettuce. See assets/item_icons/LICENSE-IconOven. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M9.25 18.8A2.48 2.48 0 0 1 6.4 15.81A2.65 2.65 0 0 1 5.51 11.49A2.62 2.62 0 0 1 6.9 7.35A2.43 2.43 0 0 1 10.08 4.84A2.31 2.31 0 0 1 13.92 4.84A2.43 2.43 0 0 1 17.1 7.35A2.62 2.62 0 0 1 18.49 11.49A2.65 2.65 0 0 1 17.6 15.81A2.48 2.48 0 0 1 14.75 18.8L12 21Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12 21V8.5" />
+</vector>

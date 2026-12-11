@@ -1,0 +1,28 @@
+<!-- IconOven SVG 1.0.1, round yogurt. See assets/item_icons/LICENSE-IconOven. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M4.25 11h15.5l-1.5 8.75a1.5 1.5 0 0 1-1.5 1.25h-9.5a1.5 1.5 0 0 1-1.5-1.25Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M4.85 14.5h14.3" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M11.5 11c.25-3 2.25-5.25 5.25-5.75a1.5 1.5 0 0 1 1.7 1.6L18.25 11Z" />
+</vector>

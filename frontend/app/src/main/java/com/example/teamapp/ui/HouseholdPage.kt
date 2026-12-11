@@ -3,10 +3,14 @@ package com.example.teamapp.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -14,7 +18,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -196,21 +206,57 @@ internal fun HouseholdIdentityCard(
 ) {
     val strings = rememberUiStrings()
     val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
     var editing by rememberSaveable(canRename) { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth().testTag("household-identity"),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(
+            containerColor = colors.primaryContainer,
+            contentColor = colors.onPrimaryContainer,
+        )
     ) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(name, Modifier.testTag("household-name").semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(strings.tr("我的角色：", "My role: ") + role, style = MaterialTheme.typography.bodyMedium)
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().background(
+                Brush.horizontalGradient(listOf(colors.primaryContainer,
+                    lerp(colors.primaryContainer, colors.secondaryContainer, 0.65f)))
+            )
+        ) {
+            val artWidth = (maxWidth * 0.40f).coerceAtMost(152.dp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier.weight(1f).padding(start = 16.dp, top = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    Icon(
+                        Icons.Outlined.Home, contentDescription = null, tint = colors.onPrimaryContainer,
+                        modifier = Modifier.size(26.dp)
+                            .background(colors.surface.copy(alpha = 0.52f), CircleShape).padding(5.dp),
+                    )
+                    Text(name, Modifier.testTag("household-name").semantics { heading() },
+                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Surface(
+                        color = colors.surface.copy(alpha = 0.57f), contentColor = colors.onSurface,
+                        shape = CircleShape,
+                    ) {
+                        Text(strings.tr("我的角色：", "My role: ") + role,
+                            Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                            style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                Box(Modifier.width(artWidth).height(136.dp)) {
+                    HouseholdMascotScene(Modifier.fillMaxSize())
+                    if (canRename) IconButton(
+                        onClick = { editing = true }, enabled = !busy,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp)
+                            .size(48.dp).testTag("household-edit-name"),
+                    ) {
+                        Icon(Icons.Filled.Edit, strings.tr("修改家庭名称", "Edit household name"),
+                            Modifier.size(32.dp).background(colors.surface.copy(alpha = 0.68f), CircleShape)
+                                .padding(8.dp))
+                    }
+                }
             }
-            if (canRename) IconButton(
-                onClick = { editing = true }, enabled = !busy,
-                modifier = Modifier.size(48.dp).testTag("household-edit-name")
-            ) { Icon(Icons.Filled.Edit, strings.tr("修改家庭名称", "Edit household name")) }
         }
     }
     if (editing && canRename) {
@@ -251,6 +297,38 @@ internal fun HouseholdIdentityCard(
                     }) { Text(strings.tr("保存", "Save")) }
             }
         )
+    }
+}
+
+@Composable
+private fun HouseholdMascotScene(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Box(modifier) {
+        Canvas(Modifier.matchParentSize()) {
+            val width = size.width
+            val height = size.height
+            val house = Path().apply {
+                moveTo(width * 0.10f, height * 0.52f)
+                lineTo(width * 0.46f, height * 0.24f)
+                lineTo(width * 0.83f, height * 0.52f)
+                lineTo(width * 0.75f, height * 0.52f)
+                lineTo(width * 0.75f, height * 0.86f)
+                lineTo(width * 0.18f, height * 0.86f)
+                lineTo(width * 0.18f, height * 0.52f)
+                close()
+            }
+            drawCircle(colors.surface.copy(alpha = 0.32f), size.minDimension * 0.36f,
+                center = Offset(width * 0.48f, height * 0.53f))
+            drawPath(house, colors.surface.copy(alpha = 0.43f))
+            drawPath(house, colors.onPrimaryContainer.copy(alpha = 0.29f),
+                style = Stroke(width = 1.2.dp.toPx(), join = StrokeJoin.Round))
+            drawCircle(colors.onPrimaryContainer.copy(alpha = 0.32f), 2.dp.toPx(),
+                center = Offset(width * 0.15f, height * 0.30f))
+            drawCircle(colors.onPrimaryContainer.copy(alpha = 0.23f), 1.6.dp.toPx(),
+                center = Offset(width * 0.87f, height * 0.54f))
+        }
+        MewMascot(MewPose.Success, Modifier.align(Alignment.BottomCenter)
+            .padding(start = 5.dp, end = 15.dp, bottom = 14.dp).fillMaxWidth().height(82.dp), description = null)
     }
 }
 

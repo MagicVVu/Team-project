@@ -2,6 +2,9 @@ package com.example.teamapp.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,7 +73,7 @@ internal fun FamilyManagement(
         inviteMembers()
         if (actor == "owner") {
             val colors = MaterialTheme.colorScheme
-            Button(
+            OutlinedButton(
                 onClick = {
                     action = "dissolve"
                     target = null
@@ -78,7 +81,9 @@ internal fun FamilyManagement(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !working && !cloud.busy,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError),
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, colors.error.copy(alpha = if (!working && !cloud.busy) 0.35f else 0.12f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
             ) { Text(actionLabel("dissolve")) }
         } else if (actor in listOf("admin", "member")) TextButton(onClick = { action = "leave"; target = null }, enabled = !working && !cloud.busy) { Text(actionLabel("leave"), color = MaterialTheme.colorScheme.error) }
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
@@ -122,23 +127,30 @@ private fun HouseholdMemberCard(member: CloudMember, actions: @Composable Column
         modifier = Modifier.fillMaxWidth().testTag("household-member-${member.userId}"),
         shape = MaterialTheme.shapes.large,
         border = BorderStroke(1.dp, colors.outlineVariant),
-        colors = CardDefaults.outlinedCardColors(containerColor = colors.surfaceContainerLow),
+        colors = CardDefaults.outlinedCardColors(containerColor = colors.surfaceContainerLowest),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(member.name, Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Surface(shape = MaterialTheme.shapes.small, color = badgeColor, contentColor = badgeText) {
-                    Text(strings.householdRole(member.role), Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelMedium)
+                Surface(shape = CircleShape, color = badgeColor, contentColor = badgeText) {
+                    Icon(Icons.Outlined.Person, contentDescription = null, modifier = Modifier.size(38.dp).padding(9.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(member.name, Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Surface(Modifier.widthIn(max = 108.dp), shape = CircleShape, color = badgeColor, contentColor = badgeText) {
+                            Text(strings.householdRole(member.role), Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    Text(strings.tr("加入时间：", "Joined: ") + strings.joinedDate(member.joinedAt),
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
             }
-            Text(strings.tr("加入时间：", "Joined: ") + strings.joinedDate(member.joinedAt),
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             actions()
         }
     }

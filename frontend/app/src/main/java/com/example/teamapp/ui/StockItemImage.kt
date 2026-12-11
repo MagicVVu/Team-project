@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import com.example.teamapp.R
+import com.example.teamapp.data.InventoryContract
 import com.example.teamapp.data.StockItem
 import com.example.teamapp.data.loadPhotoBitmap
 import kotlinx.coroutines.Dispatchers
@@ -80,19 +81,32 @@ internal fun StockItemImage(
         if (photo != null) {
             Image(photo.asImageBitmap(), item.name, artwork.testTag("item-photo-${item.id}"), contentScale = ContentScale.Fit)
         } else {
+            val isFood = InventoryContract.category(item.category) == "food"
+            val foodIcon = remember(item.name, isFood) { if (isFood) FoodItemIcon.find(item.name) else null }
+            if (foodIcon != null) {
+                StockOutlineIcon(foodIcon.id, foodIcon.drawable, artwork)
+                return@Box
+            }
+
             val assets = remember(context) { StockItemIconAssets.get(context) }
             val icon = remember(assets, item.name) { assets.catalog.find(item.name) }
             val outline = remember(icon, item.name) {
                 if (icon == null) ItemOutline.find(item.name) else null
             }
-            if (outline != null) {
-                Icon(painterResource(outline.drawable), contentDescription = null,
-                    modifier = artwork.testTag("item-icon-${outline.id}"), tint = MaterialTheme.colorScheme.primary)
-            } else {
-                PhosphorItemIcon(icon ?: assets.packageIcon, assets.typeface, artwork)
+            when {
+                outline != null -> StockOutlineIcon(outline.id, outline.drawable, artwork)
+                icon != null -> PhosphorItemIcon(icon, assets.typeface, artwork)
+                isFood -> StockOutlineIcon(FoodItemIcon.Food.id, FoodItemIcon.Food.drawable, artwork)
+                else -> PhosphorItemIcon(assets.packageIcon, assets.typeface, artwork)
             }
         }
     }
+}
+
+@Composable
+private fun StockOutlineIcon(id: String, @DrawableRes drawable: Int, modifier: Modifier) {
+    Icon(painterResource(drawable), contentDescription = null,
+        modifier = modifier.testTag("item-icon-$id"), tint = MaterialTheme.colorScheme.primary)
 }
 
 @Composable

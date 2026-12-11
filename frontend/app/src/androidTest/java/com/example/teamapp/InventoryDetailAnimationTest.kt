@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -21,6 +22,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.teamapp.data.InventoryStore
 import com.example.teamapp.data.StockItem
 import com.example.teamapp.ui.MagicApp
+import com.example.teamapp.ui.i18n.AppLanguageProvider
 import com.example.teamapp.ui.ring.RingInventoryPage
 import com.example.teamapp.ui.theme.TeamAppTheme
 import org.junit.*
@@ -56,16 +58,18 @@ class InventoryDetailAnimationTest {
 
     @Test fun unselectedTapSelectsAndSelectedTapExpands() {
         showApp()
-        compose.onNodeWithTag("ring-card-detail-second").performTouchInput { click() }
+        val product = store.localProducts.single { group -> group.activeItems.any { it.id == "detail-second" } }
+        val sector = compose.onNodeWithTag("ring-card-product:${product.id}")
+        sector.performTouchInput { click() }
         compose.onNodeWithTag("inventory-detail-card").assertDoesNotExist()
         compose.onNodeWithTag("ring-selected-info").assertContentDescriptionEquals("已选中物品：测试纸巾")
-        compose.onNodeWithTag("ring-card-detail-second").performTouchInput { click() }
-        compose.onNodeWithTag("inventory-detail-name").assertTextEquals("测试纸巾")
+        sector.performTouchInput { click() }
+        compose.onNodeWithTag("product-batch-name-detail-second", useUnmergedTree = true).assertTextEquals("测试纸巾")
         shot("light-detail")
         compose.onNodeWithTag("inventory-detail-close").performClick()
         waitForClosed()
         compose.onNodeWithTag("inventory-detail-card").assertDoesNotExist()
-        compose.onNodeWithTag("ring-card-detail-second").assertIsSelected()
+        sector.assertIsSelected()
         compose.onNodeWithTag("ring-selected-info").assertIsDisplayed()
     }
 
@@ -164,7 +168,8 @@ class InventoryDetailAnimationTest {
         }
         shot("small-phone-page")
         compose.onNodeWithTag("ring-selected-info").performClick()
-        compose.onNodeWithTag("inventory-detail-name").assertTextContains("一件名称很长", substring = true)
+        compose.onNodeWithTag("product-batch-name-detail-first", useUnmergedTree = true)
+            .assertTextContains("一件名称很长", substring = true)
         shot("small-phone-detail")
         compose.onNodeWithTag("inventory-detail-close").assertIsDisplayed().performClick()
     }
@@ -198,6 +203,38 @@ class InventoryDetailAnimationTest {
         compose.onNodeWithTag("inventory-detail-close").assertIsDisplayed()
         compose.runOnIdle { mounted = false }
         compose.onNodeWithTag("inventory-detail-card").assertDoesNotExist()
+    }
+
+    @Test fun narrowPortraitKeepsFiltersReadableAndClearOfBrowsingControls() {
+        compose.setContent {
+            AppLanguageProvider("en") {
+                TeamAppTheme(darkTheme = false) {
+                    Box(Modifier.requiredSize(327.dp, 550.dp)) {
+                        RingInventoryPage(store, { _, _ -> }, {}, {})
+                    }
+                }
+            }
+        }
+        val filters = compose.onNodeWithTag("ring-categories").fetchSemanticsNode().boundsInRoot
+        val previous = compose.onNodeWithTag("ring-previous").fetchSemanticsNode().boundsInRoot
+        val preview = compose.onNodeWithTag("ring-selected-info").fetchSemanticsNode().boundsInRoot
+        Assert.assertTrue(filters.bottom < previous.top)
+        Assert.assertTrue(preview.right < filters.left && preview.right < previous.left)
+
+        compose.onNodeWithText("Status first", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { getLayout ->
+                val layouts = mutableListOf<TextLayoutResult>()
+                Assert.assertTrue(getLayout(layouts))
+                val layout = layouts.single()
+                Assert.assertEquals(1, layout.lineCount)
+                Assert.assertFalse(layout.isLineEllipsized(0))
+            }
+
+        compose.onNodeWithTag("ring-next").performTouchInput { click() }
+        compose.onNodeWithTag("ring-info-name", useUnmergedTree = true).assertTextEquals("测试纸巾")
+        compose.onNodeWithTag("ring-category-日用品").performTouchInput { click() }
+        compose.onNodeWithTag("ring-category-日用品").assertIsSelected()
+        compose.onNodeWithTag("ring-position").assertTextEquals("1 / 1")
     }
 
     private fun waitForClosed() {

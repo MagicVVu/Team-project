@@ -17,9 +17,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -52,7 +54,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.AnnotatedString
@@ -183,8 +184,6 @@ internal fun StockRingBrowser(
     }
 
     val palette = remember(light) { RingPalette(if (light) 1f else 0f) }
-    var infoHeightPx by remember { mutableIntStateOf(0) }
-    var seekHeightPx by remember { mutableIntStateOf(0) }
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showAddAction) {
             InventorySearchToolbar(query, { query = it }, onAdd, palette,
@@ -219,9 +218,22 @@ internal fun StockRingBrowser(
             // The scaffold has already reserved the header, cloud banner, navigation and insets.
             val viewportHeight = maxHeight
             val compactViewport = viewportHeight < 320.dp
-            val seekWidth = viewportWidth * if (compactViewport) .39f else .36f
+            val narrowViewport = viewportWidth < 360.dp
+            val gutter = if (narrowViewport) 16.dp else PageGutter
+            val columnGap = if (narrowViewport) 12.dp else 8.dp
+            val seekWidth = viewportWidth * when {
+                compactViewport -> .39f
+                narrowViewport -> .38f
+                else -> .36f
+            }
+            val categoryWidth = when {
+                compactViewport -> maxOf(if (narrowViewport) 144.dp else 166.dp, viewportWidth * .42f)
+                narrowViewport -> seekWidth
+                else -> maxOf(104.dp, viewportWidth * .27f)
+            }
+            val rightColumnWidth = maxOf(seekWidth, categoryWidth)
             val infoWidth = minOf(viewportWidth * if (compactViewport) .50f else .55f,
-                (viewportWidth - seekWidth - PageGutter * 2 - 8.dp).coerceAtLeast(1.dp))
+                (viewportWidth - rightColumnWidth - gutter * 2 - columnGap).coerceAtLeast(1.dp))
             val widthPx = constraints.maxWidth.toFloat()
             val heightPx = with(androidx.compose.ui.platform.LocalDensity.current) { viewportHeight.toPx() }
             val center = Offset(widthPx * 1.07f, heightPx * .46f)
@@ -249,6 +261,9 @@ internal fun StockRingBrowser(
                 color = android.graphics.Color.TRANSPARENT
             } }
             var viewportOrigin by remember { mutableStateOf<Offset?>(null) }
+            var previewBounds by remember { mutableStateOf(Rect.Zero) }
+            var categoryBounds by remember { mutableStateOf(Rect.Zero) }
+            var navigationBounds by remember { mutableStateOf(Rect.Zero) }
             val tapItem by rememberUpdatedState<(Int) -> Unit> { index ->
                 val item = displayed.getOrNull(index)
                 val origin = viewportOrigin
@@ -293,10 +308,9 @@ internal fun StockRingBrowser(
                         if (down.isConsumed) return@awaitEachGesture
                         if (displayed.isEmpty()) return@awaitEachGesture
                         // Overlay controls own their gestures where the ring passes behind them.
-                        val inset = with(density) { 16.dp.toPx() }
-                        val overInfo = down.position.x <= inset + widthPx * .55f && down.position.y >= heightPx - infoHeightPx - inset
-                        val overSeek = down.position.x >= widthPx - inset - widthPx * .34f && down.position.y >= heightPx - seekHeightPx - inset
-                        if (overInfo || overSeek) return@awaitEachGesture
+                        val rootPosition = down.position + (viewportOrigin ?: return@awaitEachGesture)
+                        if (previewBounds.contains(rootPosition) || categoryBounds.contains(rootPosition) ||
+                            navigationBounds.contains(rootPosition)) return@awaitEachGesture
                         val distance = (down.position - center).getDistance()
                         if (distance !in (inner - popPx * 2)..(outer + popPx * 2)) return@awaitEachGesture
                         var lastAngle = atan2(down.position.y - center.y, down.position.x - center.x) * 180f / PI.toFloat()
@@ -455,18 +469,12 @@ internal fun StockRingBrowser(
                         }
                     }
                 }
-                CategoryPanel(items, reminderDays, query, category, { category = it; focus.clearFocus() }, attention, { attention = it }, order, { order = it },
-                    Modifier.align(if (compactViewport) Alignment.TopEnd else Alignment.CenterEnd)
-                        .padding(end = PageGutter, bottom = if (compactViewport) 0.dp else viewportHeight * .08f)
-                        .width(if (compactViewport) maxOf(166.dp, viewportWidth * .42f) else maxOf(104.dp, viewportWidth * .27f)),
-                    onAdd, palette, compactViewport)
-
                 // The card and navigation sit in the lower empty area, as in the design reference.
                 AppMotionContent(infoItem, label = "ring-selection",
                     // A fast seek updates one preview instead of composing an exit for every item.
                     contentKey = { if (interacting) "ring-preview" else it?.id },
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = PageGutter, bottom = 13.dp)
-                        .width(infoWidth).onSizeChanged { infoHeightPx = it.height }
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = gutter, bottom = 12.dp)
+                        .width(infoWidth).onGloballyPositioned { previewBounds = it.boundsInRoot() }
                         .graphicsLayer { alpha = if (hidePreview) 0f else 1f }) { cardItem ->
                     if (cardItem != null) {
                         RingInfoCard(cardItem, reminderDays, !interacting && !hidePreview, { onOpenItem(cardItem) }, palette,
@@ -485,27 +493,42 @@ internal fun StockRingBrowser(
                         }
                     }
                 }
-                Column(Modifier.align(Alignment.BottomEnd).padding(end = PageGutter, bottom = 10.dp)
-                    .width(seekWidth).onSizeChanged { seekHeightPx = it.height },
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        RingStepButton(true, navigationIndex > 0, "ring-previous", palette) { settle(((motionTarget ?: currentIndex) - 1).toFloat()) }
-                        val number = if (currentIndex < 0) 0 else currentIndex + 1
-                        val total = displayed.size
-                        RingResultCount(number, total, scheme.onSurfaceVariant,
-                            Modifier.weight(1f).testTag("ring-position").clearAndSetSemantics {
-                                text = AnnotatedString("$number / $total")
-                                contentDescription = strings.get(R.string.ui_position_of, number, total)
-                            })
-                        RingStepButton(false, navigationIndex >= 0 && navigationIndex < displayed.lastIndex, "ring-next", palette) { settle(((motionTarget ?: currentIndex) + 1).toFloat()) }
+                Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = gutter, bottom = 12.dp)
+                    .width(rightColumnWidth), horizontalAlignment = Alignment.End) {
+                    val categoryAlignment = when {
+                        compactViewport -> Alignment.TopEnd
+                        narrowViewport -> Alignment.BottomEnd
+                        else -> Alignment.CenterEnd
                     }
-                    if (displayed.size > 1) {
-                        RingSeekSlider(displayPosition, displayed.lastIndex.toFloat(), palette, onValueChange = {
-                            motion?.cancel(); motionTarget = null; interacting = true; seeking = true; dragPosition = it; focus.clearFocus()
-                        }, onValueChangeFinished = { settle(displayPosition()) })
-                        if (!compactViewport) Text(if (seeking) strings.get(R.string.ui_go_to, displayed[currentIndex].name) else strings.get(R.string.ui_swipe_to_browse___drag_to),
-                            style = type.labelSmall, textAlign = TextAlign.Center, maxLines = 2,
-                            overflow = TextOverflow.Ellipsis, color = scheme.onSurfaceVariant, modifier = Modifier.testTag("ring-seek-label"))
+                    // Reserve the navigation height before measuring the filters, including at large font scales.
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 12.dp), contentAlignment = categoryAlignment) {
+                        CategoryPanel(items, reminderDays, query, category, { category = it; focus.clearFocus() },
+                            attention, { attention = it }, order, { order = it },
+                            Modifier.width(categoryWidth).onGloballyPositioned { categoryBounds = it.boundsInRoot() }
+                                .verticalScroll(rememberScrollState()),
+                            onAdd, palette, compactViewport)
+                    }
+                    Column(Modifier.width(seekWidth).onGloballyPositioned { navigationBounds = it.boundsInRoot() },
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            RingStepButton(true, navigationIndex > 0, "ring-previous", palette) { settle(((motionTarget ?: currentIndex) - 1).toFloat()) }
+                            val number = if (currentIndex < 0) 0 else currentIndex + 1
+                            val total = displayed.size
+                            RingResultCount(number, total, scheme.onSurfaceVariant,
+                                Modifier.weight(1f).testTag("ring-position").clearAndSetSemantics {
+                                    text = AnnotatedString("$number / $total")
+                                    contentDescription = strings.get(R.string.ui_position_of, number, total)
+                                })
+                            RingStepButton(false, navigationIndex >= 0 && navigationIndex < displayed.lastIndex, "ring-next", palette) { settle(((motionTarget ?: currentIndex) + 1).toFloat()) }
+                        }
+                        if (displayed.size > 1) {
+                            RingSeekSlider(displayPosition, displayed.lastIndex.toFloat(), palette, onValueChange = {
+                                motion?.cancel(); motionTarget = null; interacting = true; seeking = true; dragPosition = it; focus.clearFocus()
+                            }, onValueChangeFinished = { settle(displayPosition()) })
+                            if (!compactViewport) Text(if (seeking) strings.get(R.string.ui_go_to, displayed[currentIndex].name) else strings.get(R.string.ui_swipe_to_browse___drag_to),
+                                style = type.labelSmall, textAlign = TextAlign.Center, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis, color = scheme.onSurfaceVariant, modifier = Modifier.testTag("ring-seek-label"))
+                        }
                     }
                 }
                 if (arrival != null) {
@@ -650,31 +673,44 @@ internal fun RingInfoCard(item: StockItem, days: Int, enabled: Boolean, open: ()
         border = BorderStroke(1.dp, palette.detailLine), colors = CardDefaults.cardColors(
             containerColor = palette.detailPanel, contentColor = palette.ink,
             disabledContainerColor = palette.detailPanel, disabledContentColor = palette.ink)) {
-        Column(Modifier.padding(if (compactViewport) 8.dp else 12.dp),
-            verticalArrangement = Arrangement.spacedBy(if (compactViewport) 2.dp else 6.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(item.name, Modifier.testTag("ring-info-name"),
-                        style = if (compactViewport) type.titleSmall else type.titleMedium,
-                        color = palette.ink, maxLines = factLines, overflow = TextOverflow.Ellipsis)
-                    Text("${strings.label(item.category)} · ${item.location}", style = factStyle,
-                        color = scheme.onSurfaceVariant, maxLines = factLines, overflow = TextOverflow.Ellipsis)
+        BoxWithConstraints {
+            val narrowCard = maxWidth < 168.dp
+            val horizontalPadding = when {
+                compactViewport -> 8.dp
+                narrowCard -> 10.dp
+                else -> 12.dp
+            }
+            val iconSize = when {
+                compactViewport -> 30.dp
+                narrowCard -> 32.dp
+                else -> 40.dp
+            }
+            Column(Modifier.padding(horizontal = horizontalPadding, vertical = if (compactViewport) 8.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compactViewport) 2.dp else 6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(item.name, Modifier.testTag("ring-info-name"),
+                            style = if (compactViewport) type.titleSmall else type.titleMedium,
+                            color = palette.ink, maxLines = factLines, overflow = TextOverflow.Ellipsis)
+                        Text("${strings.label(item.category)} · ${item.location}", style = factStyle,
+                            color = scheme.onSurfaceVariant, maxLines = factLines, overflow = TextOverflow.Ellipsis)
+                    }
+                    RingItemIllustration(item, Modifier.size(iconSize).testTag("ring-info-icon"))
                 }
-                RingItemIllustration(item, Modifier.size(if (compactViewport) 30.dp else 40.dp).testTag("ring-info-icon"))
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(item.stockCountText, Modifier.widthIn(max = 84.dp).alignByBaseline(),
-                    style = (if (compactViewport) type.titleSmall else type.titleMedium).copy(fontFeatureSettings = "tnum"),
-                    color = palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(statusText, Modifier.weight(1f).alignByBaseline(), style = factStyle, textAlign = TextAlign.End,
-                    color = palette.accent, maxLines = factLines, overflow = TextOverflow.Ellipsis)
-            }
-            Column {
-                Text(strings.get(R.string.ui_expires, item.expiry.ifBlank { strings.get(R.string.ui_not_set) }),
-                    style = factStyle, color = scheme.onSurfaceVariant, maxLines = factLines, overflow = TextOverflow.Ellipsis)
-                if (item.minimum > 0) Text(strings.get(R.string.ui_minimum, item.minimum.display(), item.unit),
-                    style = factStyle, color = scheme.onSurfaceVariant, maxLines = factLines, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(item.stockCountText, Modifier.widthIn(max = 84.dp).alignByBaseline(),
+                        style = (if (compactViewport) type.titleSmall else type.titleMedium).copy(fontFeatureSettings = "tnum"),
+                        color = palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(statusText, Modifier.weight(1f).alignByBaseline(), style = factStyle, textAlign = TextAlign.End,
+                        color = palette.accent, maxLines = factLines, overflow = TextOverflow.Ellipsis)
+                }
+                Column {
+                    Text(strings.get(R.string.ui_expires, item.expiry.ifBlank { strings.get(R.string.ui_not_set) }),
+                        style = factStyle, color = scheme.onSurfaceVariant, maxLines = factLines, overflow = TextOverflow.Ellipsis)
+                    if (item.minimum > 0) Text(strings.get(R.string.ui_minimum, item.minimum.display(), item.unit),
+                        style = factStyle, color = scheme.onSurfaceVariant, maxLines = factLines, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

@@ -6,6 +6,13 @@ import java.text.Normalizer
 internal const val ITEM_ICON_CATALOG_ASSET = "item_icons/catalog.tsv"
 internal const val ITEM_ICON_FONT_ASSET = "item_icons/phosphor-regular.ttf"
 
+private val itemNameSeparators = Regex("[^\\p{L}\\p{M}\\p{Nd}+#]+")
+
+internal fun normalizeItemIconName(name: String): String = Normalizer.normalize(name, Normalizer.Form.NFKC)
+    .lowercase()
+    .replace(itemNameSeparators, " ")
+    .trim()
+
 internal data class ItemIcon(val name: String, val glyph: String)
 
 internal class ItemIconCatalog private constructor(
@@ -13,15 +20,13 @@ internal class ItemIconCatalog private constructor(
     private val inventorySuffixes: List<Pair<String, ItemIcon>>
 ) {
     fun find(itemName: String): ItemIcon? {
-        val name = normalize(itemName)
+        val name = normalizeItemIconName(itemName)
         return byName[name] ?: inventorySuffixes.firstOrNull { (suffix, _) ->
             name.endsWith(suffix)
         }?.second
     }
 
     companion object {
-        private val separators = Regex("[^\\p{L}\\p{M}\\p{Nd}+#]+")
-
         fun read(reader: BufferedReader): ItemIconCatalog {
             val byName = mutableMapOf<String, ItemIcon>()
             val inventoryNames = mutableMapOf<String, ItemIcon>()
@@ -33,13 +38,13 @@ internal class ItemIconCatalog private constructor(
                 val aliasNames = columns.getOrNull(3).orEmpty().split('|').filter(String::isNotBlank)
                 val variantNames = columns.getOrNull(4).orEmpty().split('|').filter(String::isNotBlank)
                 for (name in listOf(id, chineseName) + aliasNames + variantNames) {
-                    val key = normalize(name)
+                    val key = normalizeItemIconName(name)
                     val previous = byName.put(key, icon)
                     require(key.isNotEmpty() && (previous == null || previous == icon)) {
                         "Invalid or ambiguous item icon name '$name' in $id and ${previous?.name}"
                     }
                 }
-                variantNames.forEach { inventoryNames[normalize(it)] = icon }
+                variantNames.forEach { inventoryNames[normalizeItemIconName(it)] = icon }
             }
             return ItemIconCatalog(
                 byName,
@@ -50,10 +55,5 @@ internal class ItemIconCatalog private constructor(
                 }
             )
         }
-
-        private fun normalize(name: String): String = Normalizer.normalize(name, Normalizer.Form.NFKC)
-            .lowercase()
-            .replace(separators, " ")
-            .trim()
     }
 }

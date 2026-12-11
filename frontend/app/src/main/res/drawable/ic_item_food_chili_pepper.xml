@@ -1,0 +1,28 @@
+<!-- IconOven SVG 1.0.1, round chili-pepper. See assets/item_icons/LICENSE-IconOven. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M18 7.5c1.5 1.5 1.25 4.5-.5 7-2.5 3.5-7 6.25-12.75 6.5-.6 0-.75-.75-.25-1.05C9.75 17.25 12.5 13 13.5 8.5c.4-1.75 3-2.5 4.5-1Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M15.75 7.25c-.25-1.75.5-3.5 2.5-4.5" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16.25 10.75c-.5 2-1.75 3.75-3.25 5.25" />
+</vector>

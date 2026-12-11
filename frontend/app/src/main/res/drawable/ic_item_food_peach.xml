@@ -1,0 +1,35 @@
+<!-- IconOven SVG 1.0.1, round peach. See assets/item_icons/LICENSE-IconOven. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12 9c-1.5-.9-2.9-1.25-4.25-1.25-2.75 0-4.5 2.5-4.5 5.75 0 4.5 3.75 7.75 8.75 7.75s8.75-3.25 8.75-7.75c0-3.25-1.75-5.75-4.5-5.75-1.35 0-2.75.35-4.25 1.25Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12 9c0-1.5.25-2.75 1-4" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M13 5c1-1.75 3-2.5 5.75-1.75-1 2.25-3 3-5.75 1.75Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12 10c-1.75 2.5-2 6 0 9.5" />
+</vector>

@@ -98,14 +98,11 @@ class ProductRingIntegrationTest {
         batchText(if (english) "Unopened" else "未开封").assertExists()
         batchText("苹果").assertExists()
         batchText("85–90 mm").assertExists()
-        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val title = bounds("product-batch-name-apple-0")
         val specification = bounds("product-batch-spec-apple-0")
         Assert.assertTrue(title.right <= specification.left)
         Assert.assertTrue(title.top < specification.bottom && specification.top < title.bottom)
-        val location = bounds("product-location-apple-0")
-        val expiry = bounds("product-expiry-apple-0")
-        Assert.assertTrue(location.right <= expiry.left && abs(location.top - expiry.top) <= 2f)
+        assertBatchFactGrid("apple-0")
         compose.onAllNodesWithText(if (english) "Status: In stock" else "状态：在库").assertCountEquals(0)
         compose.onNodeWithTag("product-inventory-detail").performScrollToNode(hasTestTag("product-batch-red-apple-11"))
         compose.onNodeWithTag("product-batch-red-apple-11").assertExists()
@@ -147,6 +144,20 @@ class ProductRingIntegrationTest {
         val tag = "product-batch-$id"
         compose.onNodeWithTag("product-inventory-detail").performScrollToNode(hasTestTag(tag))
         return compose.onNodeWithTag(tag)
+    }
+
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
+        .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+
+    private fun assertBatchFactGrid(id: String) {
+        val location = bounds("product-location-$id")
+        val expiry = bounds("product-expiry-$id")
+        val stockedOn = bounds("product-stocked-$id")
+        val opening = bounds("product-opening-status-$id")
+        Assert.assertTrue(location.right <= expiry.left && abs(location.top - expiry.top) <= 2f)
+        Assert.assertTrue(stockedOn.right <= opening.left && abs(stockedOn.top - opening.top) <= 2f)
+        Assert.assertTrue(location.bottom <= stockedOn.top && abs(location.left - stockedOn.left) <= 2f)
+        Assert.assertTrue(expiry.bottom <= opening.top && abs(expiry.left - opening.left) <= 2f)
     }
 
     private fun revealActions(id: String) {
@@ -315,6 +326,30 @@ class ProductRingIntegrationTest {
         Assert.assertEquals("Releasing the drag should preserve the action color", fullyRevealed, consumeBackground())
         row.performTouchInput { swipeRight(startX = width * .15f, durationMillis = 250) }
         consume.assertDoesNotExist()
+    }
+
+    @Test fun narrowDetailAtDefaultTextSizeKeepsBatchFactsInTwoColumns() {
+        val product = store.cloud.products.first { group -> group.activeItems.any { it.id == "apple-0" } }
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) {
+                AppLanguageProvider("en") {
+                    TeamAppTheme {
+                        Box(Modifier.requiredSize(288.dp, 390.dp)) {
+                            ProductInventoryDetail(
+                                product = product, cloudMode = true, consumingItemId = null,
+                                consumeEnabled = true, consume = { _, _ -> }, purchasePlanned = false,
+                                onPlanPurchase = null, onOpenItem = null, actionPanelVisible = false,
+                                action = { _, _ -> },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        scrollToBatch("apple-0")
+        assertBatchFactGrid("apple-0")
     }
 
     @Test fun compactLargeTextStacksStockSummaryAndKeepsRecordActionsUsable() {

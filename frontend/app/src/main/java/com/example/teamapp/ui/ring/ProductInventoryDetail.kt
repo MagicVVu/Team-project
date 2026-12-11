@@ -36,6 +36,9 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.UUID
 
+private val DetailTileGap = 8.dp
+private val DetailTileHorizontalPadding = 8.dp
+
 @Composable
 internal fun InventoryDetailHeader(close: () -> Unit) {
     val strings = rememberUiStrings()
@@ -347,8 +350,11 @@ private fun ProductBatchCard(
                 }
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val stackFacts = maxWidth < 248.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+                // Reserve room for a date at the current text size, plus the tile's fixed insets.
+                val minTileWidth = 92.dp * fontScale + DetailTileHorizontalPadding * 2
+                val stackFacts = maxWidth < minTileWidth * 2 + DetailTileGap
+                Column(verticalArrangement = Arrangement.spacedBy(DetailTileGap)) {
                     DetailTilePair(
                         first = { modifier ->
                             DetailInfoTile(s.get(R.string.ui_location_3), modifier.testTag("product-location-${batch.id}")) {
@@ -386,6 +392,7 @@ private fun ProductBatchCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StockDetailTitle(
     name: String,
@@ -396,34 +403,25 @@ private fun StockDetailTitle(
     specModifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val title: @Composable (Modifier) -> Unit = { widthModifier ->
-        Text(name, widthModifier.then(nameModifier).semantics { heading() },
-            style = textStyle, fontWeight = FontWeight.SemiBold)
-    }
-    val specificationChip: @Composable (Modifier) -> Unit = { widthModifier ->
-        Surface(
-            modifier = widthModifier.then(specModifier),
-            shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, colors.outline),
-            color = colors.surfaceContainerHigh,
-            contentColor = colors.onSurface,
-        ) {
-            Text(specification, Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.labelLarge)
-        }
-    }
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        if (specification.isBlank()) title(Modifier)
-        else if (maxWidth < 208.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                title(Modifier)
-                specificationChip(Modifier)
-            }
-        } else {
-            val chipWidth = maxWidth * .38f
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                title(Modifier.weight(1f, fill = false))
-                specificationChip(Modifier.widthIn(max = chipWidth))
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            name, Modifier.align(Alignment.CenterVertically).then(nameModifier).semantics { heading() },
+            style = textStyle, fontWeight = FontWeight.SemiBold,
+        )
+        if (specification.isNotBlank()) {
+            Surface(
+                modifier = Modifier.align(Alignment.CenterVertically).then(specModifier),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, colors.outline),
+                color = colors.surfaceContainerHigh,
+                contentColor = colors.onSurface,
+            ) {
+                Text(specification, Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -437,13 +435,13 @@ private fun DetailTilePair(
 ) {
     when {
         second == null -> first(Modifier.fillMaxWidth())
-        stacked -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        stacked -> Column(verticalArrangement = Arrangement.spacedBy(DetailTileGap)) {
             first(Modifier.fillMaxWidth())
             second(Modifier.fillMaxWidth())
         }
         else -> Row(
             Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(DetailTileGap),
         ) {
             first(Modifier.weight(1f).fillMaxHeight())
             second(Modifier.weight(1f).fillMaxHeight())
@@ -461,7 +459,8 @@ private fun DetailInfoTile(title: String, modifier: Modifier, content: @Composab
         contentColor = colors.onSurface,
         border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(horizontal = DetailTileHorizontalPadding, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             content()
         }

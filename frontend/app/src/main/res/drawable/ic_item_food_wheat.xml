@@ -1,0 +1,28 @@
+<!-- IconOven SVG 1.0.1, round wheat. See assets/item_icons/LICENSE-IconOven. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12 21.25V7.5" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12 7.5Q14.6 5.12 12 2.75Q9.4 5.12 12 7.5Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12 11.5Q11.94 8.31 8.75 8.5Q8.81 11.69 12 11.5ZM12 11.5Q15.19 11.69 15.25 8.5Q12.06 8.31 12 11.5ZM12 17.25Q11.94 14.06 8.75 14.25Q8.81 17.44 12 17.25ZM12 17.25Q15.19 17.44 15.25 14.25Q12.06 14.06 12 17.25Z" />
+</vector>

@@ -1,0 +1,42 @@
+<!-- IconOven SVG 1.0.1, round shrimp. See assets/item_icons/LICENSE-IconOven. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16.56 4.48L13.94 3.33Q13.39 3.09 12.79 3.11L10.05 3.17Q9.45 3.19 8.91 3.46L6.56 4.62Q6.02 4.89 5.65 5.36L4.1 7.33Q3.73 7.8 3.59 8.38L3.05 10.71Q2.91 11.29 3.03 11.88L3.5 14.09Q3.62 14.68 3.98 15.16L5.28 16.88Q5.64 17.36 6.17 17.64L7.97 18.58Q8.5 18.86 9.1 18.89L11.01 18.97Q11.61 19 12.16 18.77L13.83 18.08Q14.38 17.85 14.08 17.33L13.43 16.2Q13.13 15.68 12.56 15.87L11.94 16.07Q11.37 16.26 10.77 16.19L10.13 16.11Q9.53 16.04 9.02 15.73L8.45 15.37Q7.94 15.06 7.61 14.56L7.24 13.99Q6.91 13.49 6.82 12.9L6.73 12.21Q6.64 11.62 6.81 11.05L7.02 10.37Q7.19 9.8 7.59 9.35L8.06 8.83Q8.46 8.38 9.01 8.14L9.68 7.86Q10.23 7.62 10.83 7.64L11.56 7.66Q12.16 7.68 12.7 7.95L13.35 8.28Q13.89 8.55 14.28 8.09L16.72 5.18Q17.11 4.72 16.56 4.48Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M8.12 7.88L6.37 5.39M6.04 11.57L3.5 11.34M7.52 15.48L6.07 16.93" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M14.68 17.75L18.07 19.75Q18.5 20 18.02 20.13L14.48 21.12Q14 21.25 14.03 20.75L14.22 18Q14.25 17.5 14.68 17.75Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16.25 5.75c1.75-.5 3.5-1.5 4.5-3M15.4 6.75c2 0 4.25.75 5.75 2.25" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M14.75 6.25h.01" />
+</vector>

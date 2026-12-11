@@ -1,0 +1,35 @@
+<!-- IconOven SVG 1.0.1, round squid. See assets/item_icons/LICENSE-IconOven. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12.42 3.55L14.58 7.7Q15 8.5 14.92 9.4L14.58 13.1Q14.5 14 13.6 14L10.4 14Q9.5 14 9.42 13.1L9.08 9.4Q9 8.5 9.42 7.7L11.58 3.55Q12 2.75 12.42 3.55Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M10.11 5.69L5.71 7.56Q5.25 7.75 5.74 7.85L8.51 8.4Q9 8.5 9.23 8.06L10.34 5.94Q10.57 5.5 10.11 5.69Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M13.89 5.69L18.29 7.56Q18.75 7.75 18.26 7.85L15.49 8.4Q15 8.5 14.77 8.06L13.66 5.94Q13.43 5.5 13.89 5.69Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M9.6 15.75v2c0 1.25-.75 2.25-1.5 3.25M12 15.75v5.5M14.4 15.75v2c0 1.25.75 2.25 1.5 3.25" />
+</vector>

@@ -1,0 +1,28 @@
+<!-- Icon Pantry line icon. https://iconpantry.com/icons/kiwi. See assets/item_icons/LICENSE-IconPantry. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M9.8 12a2.2 1.6 0 1 0 4.4 0a2.2 1.6 0 1 0 -4.4 0Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M17.5 12h.01m-1.62 3.89h.01M12 17.5h.01m-3.9-1.61h.01M6.5 12h.01m1.6-3.89h.01M12 6.5h.01m3.88 1.61h.01" />
+</vector>

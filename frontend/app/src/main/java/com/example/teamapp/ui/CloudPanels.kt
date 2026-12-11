@@ -22,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -83,14 +85,24 @@ internal fun CloudFamilyPanel(
                 notify(strings.get(R.string.ui_household_name_updated))
             }
         }
-        Text(strings.get(R.string.ui_household_members), fontWeight = FontWeight.Bold)
+        Text(strings.get(R.string.ui_household_members), Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium)
         FamilyManagement(cloud, members, changed = onMembersChanged) {
             if (canManage) {
-                OutlinedButton(
+                val colors = MaterialTheme.colorScheme
+                FilledTonalButton(
                     onClick = ::createInvitation,
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !cloud.busy && !cloud.expired
-                ) { Text(strings.get(R.string.ui_create_member_invite)) }
+                    enabled = !cloud.busy && !cloud.expired,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer,
+                    ),
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.get(R.string.ui_create_member_invite))
+                }
                 if (invitation.isNotBlank()) HouseholdInvitationDialog(invitation) { invitation = "" }
             }
         }

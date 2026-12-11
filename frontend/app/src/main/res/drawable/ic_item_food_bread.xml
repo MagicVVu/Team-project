@@ -1,0 +1,21 @@
+<!-- IconOven SVG 1.0.1, round bread. See assets/item_icons/LICENSE-IconOven. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M6.5 20.75h11a1 1 0 0 0 1-1v-8.4a3.75 3.75 0 0 0-1.5-7.1H7a3.75 3.75 0 0 0-1.5 7.1v8.4a1 1 0 0 0 1 1Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M8 18.25h8v-8.35a1.65 1.65 0 0 0-.75-3.15H8.75a1.65 1.65 0 0 0-.75 3.15Z" />
+</vector>

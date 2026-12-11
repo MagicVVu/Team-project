@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
@@ -105,7 +106,7 @@ class PhosphorItemIconTest {
                 StockItem(id = "english", name = "Carrots", quantity = 1.0, unit = "个"),
                 StockItem(id = "unavailable", name = "Carrot", quantity = 1.0, unit = "个", image = "missing"),
                 StockItem(id = "photo", name = "Carrot", quantity = 1.0, unit = "个", image = photoUri(context, photo).toString()),
-                StockItem(id = "missing-icon", name = "茄子", quantity = 1.0, unit = "个")
+                StockItem(id = "missing-icon", name = "量变分流适配件ZXQ", category = "其他", quantity = 1.0, unit = "个")
             )
             compose.setContent {
                 TeamAppTheme(darkTheme = true) {
@@ -116,7 +117,7 @@ class PhosphorItemIconTest {
             }
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("item-photo-photo").fetchSemanticsNodes().size == 1 }
             compose.onNodeWithTag("item-photo-photo").assertIsDisplayed()
-            val carrots = compose.onAllNodesWithTag("phosphor-item-carrot", useUnmergedTree = true).assertCountEquals(3)
+            val carrots = compose.onAllNodesWithTag("item-icon-carrot", useUnmergedTree = true).assertCountEquals(3)
             val packageIcon = compose.onNodeWithTag("phosphor-item-package", useUnmergedTree = true).assertIsDisplayed()
             val outlines = (0..2).map { carrots[it] } + packageIcon
             outlines.forEach { outline ->
@@ -142,21 +143,70 @@ class PhosphorItemIconTest {
         }
         try {
             val store = InventoryStore(testContext)
-            store.saveItem(StockItem(name = "有机胡萝卜", quantity = 1.0, unit = "个"))
+            store.saveItem(StockItem(name = "有机香梨", quantity = 1.0, unit = "个"))
+            val sector = hasTestTag("ring-card-product:${store.localProducts.single().id}")
             compose.setContent {
                 AppLanguageProvider("zh-CN") { TeamAppTheme(darkTheme = false) { MagicApp(store) } }
             }
-            val carrot = hasTestTag("phosphor-item-carrot")
-            compose.onNode(carrot, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+            val pear = hasTestTag("item-icon-pear")
+            compose.onNode(pear, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
-            compose.onNode(carrot and hasAnyAncestor(hasTestTag("ring-info-icon")), useUnmergedTree = true)
+            compose.onNode(pear and hasAnyAncestor(sector), useUnmergedTree = true).assertIsDisplayed()
+            compose.onNode(pear and hasAnyAncestor(hasTestTag("ring-info-icon")), useUnmergedTree = true)
                 .assertIsDisplayed()
             compose.onNodeWithTag("ring-selected-info").performClick()
-            compose.onNode(carrot and hasAnyAncestor(hasTestTag("product-inventory-detail")), useUnmergedTree = true)
+            compose.onNode(pear and hasAnyAncestor(hasTestTag("product-inventory-detail")), useUnmergedTree = true)
                 .assertIsDisplayed()
         } finally {
             preferences.forEach(context::deleteSharedPreferences)
         }
+    }
+
+    @Test fun foodIconsResolveEnglishAndChineseNamesAndUnknownFoodUsesAFoodOutline() {
+        val examples = listOf(
+            "pear" to "pear",
+            "有机香梨" to "pear",
+            "Fresh Pears 500g" to "pear",
+            "茄子" to "eggplant",
+            "Aubergine" to "eggplant",
+            "大米" to "rice",
+            "Cherry Tomatoes" to "tomato",
+            "牛排" to "steak",
+            "Frozen Shrimp" to "shrimp",
+            "切达奶酪" to "cheese",
+            "凤梨" to "pineapple",
+            "Grapes" to "grapes",
+            "葡萄汁" to "juice",
+            "苹果汁" to "juice",
+            "蓝莓" to "blueberry",
+            "Fresh Mango" to "mango",
+            "奇異果" to "kiwi",
+            "拉面" to "ramen",
+            "Soybeans" to "soybean",
+            "Mixed Vegetables" to "vegetable",
+            "周末自制混合料" to "food",
+        )
+        compose.setContent {
+            TeamAppTheme(darkTheme = false) {
+                Column {
+                    examples.withIndex().chunked(6).forEach { row ->
+                        Row {
+                            row.forEach { (index, example) ->
+                                RingItemIllustration(
+                                    StockItem(name = example.first, category = "食品", quantity = 1.0, unit = "件"),
+                                    Modifier.size(32.dp).testTag("food-example-$index"),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        examples.forEachIndexed { index, (_, icon) ->
+            val sample = hasAnyAncestor(hasTestTag("food-example-$index"))
+            compose.onNode(hasTestTag("item-icon-$icon") and sample, useUnmergedTree = true).assertIsDisplayed()
+        }
+        compose.onAllNodesWithTag("phosphor-item-package", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test fun toothbrushUsesItsOwnIllustrationInEitherLanguage() {
