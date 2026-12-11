@@ -13,14 +13,12 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -31,13 +29,13 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -96,6 +94,7 @@ private fun MagicAppContent(
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var detailBatchId by remember(householdScope) { mutableStateOf<String?>(null) }
     var detailProductId by remember(householdScope) { mutableStateOf<String?>(null) }
+    var detailOrigin by remember(householdScope) { mutableStateOf<Rect?>(null) }
     var inventoryDetailVisible by remember { mutableStateOf(false) }
     var ringArrival by remember(store.cloud.scopeKey) { mutableStateOf<RingArrival?>(null) }
     var purchaseStamp by remember(store, householdScope) { mutableStateOf<StampedPurchase<Purchase>?>(null) }
@@ -177,11 +176,13 @@ private fun MagicAppContent(
     }
     val products = if (store.cloud.signedIn) store.cloud.products else store.localProducts
     fun productForBatch(id: String) = products.firstOrNull { product -> product.batches.any { it.id == id } }
-    val openItem: (StockItem) -> Unit = { batch ->
+    fun showItem(batch: StockItem, origin: Rect? = null) {
         detailBatchId = batch.id
         detailProductId = productForBatch(batch.id)?.id
+        detailOrigin = origin
         panel = null
     }
+    val openItem: (StockItem) -> Unit = { showItem(it) }
     val detailProduct = detailBatchId?.let { id ->
         productForBatch(id) ?: products.firstOrNull { it.id == detailProductId }
             ?: store.items.firstOrNull { it.id == id }?.let { batch ->
@@ -222,7 +223,7 @@ private fun MagicAppContent(
         if (route != null) {
             val close: () -> Unit = { if (profilePages == pages) closeProfilePage() }
             when (route) {
-                "我的家庭" -> HouseholdPage(store, snackbar, notify, onOpenAuth, close, openItem)
+                "我的家庭" -> HouseholdPage(store, snackbar, notify, onOpenAuth, close, ::showItem)
                 "登录 / 注册" -> AuthScreen(store, onBack = close) {
                     if (profilePages == pages) {
                         selectTab(0)
@@ -303,26 +304,16 @@ private fun MagicAppContent(
     if (detailProduct != null) {
         val light = LocalLightDesign.current
         val palette = remember(light) { RingPalette(if (light) 1f else 0f) }
-        val closeDetail = { detailBatchId = null }
         val openedBatchId = detailBatchId
-        Dialog(onDismissRequest = closeDetail, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)
-                    .appearanceFade().testTag("inventory-detail-card").semantics { paneTitle = strings.label("详情") },
-                shape = RoundedCornerShape(24.dp), color = palette.panel,
-                border = BorderStroke(1.dp, palette.line), shadowElevation = 5.dp,
-            ) {
-                Column {
-                    InventoryDetailHeader(closeDetail)
-                    InventoryProductContent(store, detailProduct, scope, notify, panel != null,
-                        notifyQuickAdd = notifyQuickAdd,
-                        onConsumed = { remaining ->
-                            if (detailBatchId == openedBatchId) detailBatchId = remaining?.id
-                        },
-                        onItemAction = openItemAction,
-                    )
-                }
-            }
+        InventoryProductDialog(detailOrigin, strings.label("详情"), palette, onClosed = { detailBatchId = null }) { close ->
+            InventoryDetailHeader(close)
+            InventoryProductContent(store, detailProduct, scope, notify, panel != null,
+                notifyQuickAdd = notifyQuickAdd,
+                onConsumed = { remaining ->
+                    if (detailBatchId == openedBatchId) detailBatchId = remaining?.id
+                },
+                onItemAction = openItemAction,
+            )
         }
     }
     if (panel == "拍照添加") {

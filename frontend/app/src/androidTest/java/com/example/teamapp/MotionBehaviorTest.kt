@@ -131,6 +131,93 @@ class MotionBehaviorTest {
         entry.assertIsDisplayed()
     }
 
+    @Test fun storageLocationPagesSlideAndKeepScrollWhenBackInterruptsEntry() {
+        store.createLocalHousehold("动效测试家庭")
+        repeat(12) { index -> store.addLocation("测试位置 ${index + 1}") }
+        val location = "测试位置 12"
+        compose.setContent { TeamAppTheme(darkTheme = false) { MagicApp(store, startInHousehold = true) } }
+
+        val overview = compose.onNodeWithTag("household-locations-page", useUnmergedTree = true)
+        val destination = compose.onNodeWithTag("household-location-page", useUnmergedTree = true)
+        val card = compose.onNodeWithTag("household-location-$location").performScrollTo().assertIsDisplayed()
+        val viewport = overview.fetchSemanticsNode().boundsInRoot
+        val cardTop = card.getUnclippedBoundsInRoot().top.value
+
+        compose.mainClock.autoAdvance = false
+        card.performClick()
+        compose.mainClock.advanceTimeBy(96)
+        val entering = pageEdge(overview, destination, viewport)
+        compose.mainClock.advanceTimeBy(80)
+        assertTrue("Both storage pages should move left on entry", pageEdge(overview, destination, viewport) < entering)
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("这里还没有在库物品").assertIsDisplayed()
+        compose.onNodeWithTag("subpage-title").assertTextEquals(location)
+        overview.assertDoesNotExist()
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.mainClock.advanceTimeBy(96)
+        val leaving = pageEdge(overview, destination, viewport)
+        compose.mainClock.advanceTimeBy(80)
+        assertTrue("Both storage pages should move right on return", pageEdge(overview, destination, viewport) > leaving)
+        compose.mainClock.autoAdvance = true
+        destination.assertDoesNotExist()
+        card.assertIsDisplayed()
+        assertEquals(cardTop, card.getUnclippedBoundsInRoot().top.value, 1f)
+
+        compose.mainClock.autoAdvance = false
+        card.performClick()
+        compose.mainClock.advanceTimeBy(144)
+        pageEdge(overview, destination, viewport)
+        Espresso.pressBack()
+        compose.mainClock.advanceTimeBy(32)
+        val reversing = pageEdge(overview, destination, viewport)
+        compose.mainClock.advanceTimeBy(64)
+        assertTrue("System Back should reverse a storage page in motion", pageEdge(overview, destination, viewport) > reversing)
+        compose.mainClock.autoAdvance = true
+        destination.assertDoesNotExist()
+        card.assertIsDisplayed()
+        assertEquals(cardTop, card.getUnclippedBoundsInRoot().top.value, 1f)
+    }
+
+    @Test fun storageItemDetailExpandsAndShrinksBackToItsCard() {
+        store.createLocalHousehold("动效测试家庭")
+        compose.setContent { TeamAppTheme(darkTheme = false) { MagicApp(store, startInHousehold = true) } }
+        compose.onNodeWithTag("household-location-冰箱").performScrollTo().performClick()
+        val item = compose.onNode(hasText("动画测试牛奶") and hasClickAction()).assertIsDisplayed()
+        val detail = compose.onNodeWithTag("inventory-detail-card", useUnmergedTree = true)
+        fun detailHeight() = detail.getUnclippedBoundsInRoot().let { it.bottom - it.top }
+
+        compose.mainClock.autoAdvance = false
+        item.performClick()
+        compose.mainClock.advanceTimeBy(96)
+        val earlyHeight = detailHeight()
+        compose.mainClock.advanceTimeBy(80)
+        val expandingHeight = detailHeight()
+        assertTrue("The detail panel should grow during entry", expandingHeight > earlyHeight)
+        compose.mainClock.autoAdvance = true
+        val expandedHeight = detailHeight()
+        assertTrue(expandedHeight > expandingHeight)
+        compose.onNodeWithTag("product-inventory-detail").assertIsDisplayed()
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("inventory-detail-close").performClick()
+        compose.mainClock.advanceTimeBy(96)
+        assertTrue("The detail panel should shrink during exit", detailHeight() < expandedHeight)
+        compose.mainClock.autoAdvance = true
+        detail.assertDoesNotExist()
+        item.assertIsDisplayed()
+
+        compose.mainClock.autoAdvance = false
+        item.performClick()
+        compose.mainClock.advanceTimeBy(96)
+        detail.assertExists()
+        Espresso.pressBack()
+        compose.mainClock.autoAdvance = true
+        detail.assertDoesNotExist()
+        item.assertIsDisplayed()
+    }
+
     @Test fun profileSettingsAuthAndNotificationsSlideHorizontallyAndReturn() {
         compose.setContent { TeamAppTheme(darkTheme = false) { AppEntry(store) } }
         compose.onNodeWithText("以游客身份体验").performClick()

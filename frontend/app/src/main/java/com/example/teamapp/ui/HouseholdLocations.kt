@@ -12,6 +12,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -108,7 +115,7 @@ internal fun HouseholdLocationGrid(
 }
 
 @Composable
-internal fun HouseholdLocationContents(items: List<StockItem>, onOpenItem: ((StockItem) -> Unit)?) {
+internal fun HouseholdLocationContents(items: List<StockItem>, onOpenItem: ((StockItem, Rect) -> Unit)?) {
     val strings = rememberUiStrings()
     val colors = MaterialTheme.colorScheme
     LazyColumn(Modifier.fillMaxSize().testTag("household-location-contents"),
@@ -120,8 +127,17 @@ internal fun HouseholdLocationContents(items: List<StockItem>, onOpenItem: ((Sto
             Text(strings.tr("这里还没有在库物品", "No items are stored here yet"), color = colors.onSurfaceVariant)
         }
         items(items, key = { it.id }) { item ->
-            val open = if (onOpenItem == null) Modifier else Modifier.clickable(role = Role.Button) { onOpenItem(item) }
-            OutlinedCard(Modifier.fillMaxWidth()) {
+            var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+            val open = if (onOpenItem == null) Modifier else Modifier.clickable(role = Role.Button) {
+                val origin = coordinates?.takeIf { it.isAttached }?.let { card ->
+                    val screenPosition = card.positionOnScreen()
+                    if (screenPosition.isSpecified) {
+                        card.boundsInWindow().translate(screenPosition - card.positionInWindow())
+                    } else Rect.Zero
+                } ?: Rect.Zero
+                onOpenItem(item, origin)
+            }
+            OutlinedCard(Modifier.fillMaxWidth().onGloballyPositioned { coordinates = it }) {
                 Row(Modifier.fillMaxWidth().testTag("household-location-item-${item.id}").then(open).padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

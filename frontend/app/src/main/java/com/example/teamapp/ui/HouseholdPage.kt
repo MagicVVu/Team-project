@@ -1,6 +1,8 @@
 package com.example.teamapp.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,10 +13,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.R
 import com.example.teamapp.data.CloudMember
@@ -28,6 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.math.roundToInt
 
 @Composable
 internal fun HouseholdPage(
@@ -36,7 +42,7 @@ internal fun HouseholdPage(
     notify: (String) -> Unit,
     onOpenAuth: () -> Unit,
     onBack: () -> Unit,
-    onOpenItem: ((StockItem) -> Unit)? = null
+    onOpenItem: ((StockItem, Rect) -> Unit)? = null
 ) = HouseholdScreen(store, snackbar, notify, onOpenAuth, onBack, onOpenItem)
 
 @Composable
@@ -53,7 +59,7 @@ private fun HouseholdScreen(
     notify: (String) -> Unit,
     onOpenAuth: () -> Unit,
     onBack: (() -> Unit)?,
-    onOpenItem: ((StockItem) -> Unit)? = null
+    onOpenItem: ((StockItem, Rect) -> Unit)? = null
 ) {
     val strings = rememberUiStrings()
     val cloud = store.cloud
@@ -61,12 +67,19 @@ private fun HouseholdScreen(
     val scopeKey = cloud.scopeKey
     val householdId = cloud.household?.id
     var selectedLocation by rememberSaveable(scopeKey) { mutableStateOf<String?>(null) }
+    var retainedLocation by remember(scopeKey) { mutableStateOf(selectedLocation) }
+    val locationProgress = animateFloatAsState(
+        targetValue = if (selectedLocation == null) 0f else 1f,
+        animationSpec = tween(AppMotion.Page, easing = AppMotion.easing),
+        label = "household-location-navigation"
+    )
+    val overviewVisible by remember { derivedStateOf { locationProgress.value < 1f } }
+    val locationVisible by remember { derivedStateOf { locationProgress.value > 0f } }
     val householdScroll = rememberScrollState()
     val inventory = store.items
     val inventoryByLocation = remember(inventory) {
         inventory.asSequence().filter { it.activeBatch }.groupBy { it.location.trim().ifEmpty { "待定位" } }
     }
-    val backFromHeader = if (selectedLocation == null) onBack else ({ selectedLocation = null })
     BackHandler(enabled = selectedLocation != null) { selectedLocation = null }
     var members by remember(scopeKey) { mutableStateOf(emptyList<CloudMember>()) }
     val memberReads = remember(scopeKey) { Mutex() }
@@ -95,64 +108,80 @@ private fun HouseholdScreen(
         modifier = Modifier.fillMaxSize().imePadding(),
         snackbarHost = { InventoryFeedbackHost(snackbar) }
     ) { insets ->
-        Column(Modifier.fillMaxSize().padding(insets)) {
-            SubpageHeader(selectedLocation ?: strings.get(R.string.ui_my_household), backFromHeader) { headerInk ->
-                if (backFromHeader == null) TextButton(
-                    onClick = { scope.launch { cloud.logout(); onOpenAuth() } }, enabled = !cloud.busy
-                ) { Text(strings.get(R.string.ui_log_out_2), color = headerInk) }
-            }
-            HouseholdPullRefresh(
-                enabled = cloud.signedIn && !cloud.expired,
-                busy = cloud.busy,
-                onRefresh = { syncMembers(refreshHousehold = true) },
-                modifier = Modifier.weight(1f).fillMaxWidth()
-            ) {
-                val location = selectedLocation
-                if (location != null) {
-                    Column(Modifier.fillMaxSize()) {
-                        CloudStatus(store, onOpenAuth)
-                        HouseholdLocationContents(inventoryByLocation[location].orEmpty(), onOpenItem)
+        BoxWithConstraints(Modifier.fillMaxSize().padding(insets).clipToBounds()) {
+            val pageWidth = constraints.maxWidth
+            val page: @Composable (String?) -> Unit = { location ->
+                val backFromHeader = if (location == null) onBack else ({ selectedLocation = null })
+                val pageTag = if (location == null) "household-locations-page" else "household-location-page"
+                Column(Modifier.fillMaxSize().absoluteOffset {
+                    // Both pages share one moving edge, including when Back reverses a slide.
+                    val edge = ((1f - locationProgress.value) * pageWidth).roundToInt()
+                    IntOffset(if (location == null) edge - pageWidth else edge, 0)
+                }.testTag(pageTag).motionInput(location == selectedLocation)) {
+                    SubpageHeader(location ?: strings.get(R.string.ui_my_household), backFromHeader) { headerInk ->
+                        if (backFromHeader == null) TextButton(
+                            onClick = { scope.launch { cloud.logout(); onOpenAuth() } }, enabled = !cloud.busy
+                        ) { Text(strings.get(R.string.ui_log_out_2), color = headerInk) }
                     }
-                    return@HouseholdPullRefresh
-                }
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(householdScroll).padding(horizontal = PageGutter, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    CloudStatus(store, onOpenAuth, modifier = Modifier)
-                    val hasHousehold = if (cloud.signedIn) !cloud.account?.householdId.isNullOrBlank() else store.hasLocalHousehold
-                    if (!hasHousehold) {
-                        HouseholdSetupEntry(store, scope, notify, onOpenAuth)
-                    } else if (cloud.signedIn && cloud.household == null) {
-                        Text(strings.tr("家庭信息待同步", "Household details pending sync"))
-                        OutlinedButton(enabled = !cloud.busy && !cloud.expired, onClick = {
-                            scope.launch { syncMembers(refreshHousehold = true) }
-                        }) { Text(strings.tr("刷新家庭信息", "Refresh household details")) }
-                    } else {
-                        if (cloud.signedIn) {
-                            CloudFamilyPanel(cloud, members, onMembersChanged = {
-                                scope.launch {
-                                    if (syncMembers(refreshHousehold = true)) {
-                                        notify(strings.tr("家庭成员已更新", "Household members updated"))
-                                    }
-                                }
-                            }, notify = notify)
-                        } else {
-                            HouseholdIdentityCard(
-                                name = store.family, role = strings.tr("本机管理员", "Local administrator"),
-                                canRename = true, busy = false
-                            ) { name ->
-                                store.renameLocalHousehold(name)
-                                notify(strings.get(R.string.ui_household_name_saved))
+                    HouseholdPullRefresh(
+                        enabled = location == selectedLocation && cloud.signedIn && !cloud.expired,
+                        busy = cloud.busy,
+                        onRefresh = { scope.launch { syncMembers(refreshHousehold = true) }.join() },
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                    ) {
+                        if (location != null) {
+                            Column(Modifier.fillMaxSize()) {
+                                CloudStatus(store, onOpenAuth)
+                                HouseholdLocationContents(inventoryByLocation[location].orEmpty(), onOpenItem)
                             }
-                            Text(strings.get(R.string.ui_household_members), style = MaterialTheme.typography.titleMedium)
-                            ModeNotice(strings.get(R.string.ui___local_administrator_invites_and_live, store.nickname))
+                            return@HouseholdPullRefresh
                         }
-                        HouseholdLocationGrid(store, inventoryByLocation, onOpen = { selectedLocation = it }, notify = notify)
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(householdScroll).padding(horizontal = PageGutter, vertical = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            CloudStatus(store, onOpenAuth, modifier = Modifier)
+                            val hasHousehold = if (cloud.signedIn) !cloud.account?.householdId.isNullOrBlank() else store.hasLocalHousehold
+                            if (!hasHousehold) {
+                                HouseholdSetupEntry(store, scope, notify, onOpenAuth)
+                            } else if (cloud.signedIn && cloud.household == null) {
+                                Text(strings.tr("家庭信息待同步", "Household details pending sync"))
+                                OutlinedButton(enabled = !cloud.busy && !cloud.expired, onClick = {
+                                    scope.launch { syncMembers(refreshHousehold = true) }
+                                }) { Text(strings.tr("刷新家庭信息", "Refresh household details")) }
+                            } else {
+                                if (cloud.signedIn) {
+                                    CloudFamilyPanel(cloud, members, onMembersChanged = {
+                                        scope.launch {
+                                            if (syncMembers(refreshHousehold = true)) {
+                                                notify(strings.tr("家庭成员已更新", "Household members updated"))
+                                            }
+                                        }
+                                    }, notify = notify)
+                                } else {
+                                    HouseholdIdentityCard(
+                                        name = store.family, role = strings.tr("本机管理员", "Local administrator"),
+                                        canRename = true, busy = false
+                                    ) { name ->
+                                        store.renameLocalHousehold(name)
+                                        notify(strings.get(R.string.ui_household_name_saved))
+                                    }
+                                    Text(strings.get(R.string.ui_household_members), style = MaterialTheme.typography.titleMedium)
+                                    ModeNotice(strings.get(R.string.ui___local_administrator_invites_and_live, store.nickname))
+                                }
+                                HouseholdLocationGrid(store, inventoryByLocation, onOpen = {
+                                    retainedLocation = it
+                                    selectedLocation = it
+                                }, notify = notify)
+                            }
+                            if (!cloud.signedIn || cloud.household != null) HouseholdStockRules(store, notify)
+                        }
                     }
-                    if (!cloud.signedIn || cloud.household != null) HouseholdStockRules(store, notify)
                 }
             }
+            if (selectedLocation == null || overviewVisible) page(null)
+            val displayedLocation = selectedLocation ?: retainedLocation.takeIf { locationVisible }
+            if (displayedLocation != null) page(displayedLocation)
         }
     }
 }
