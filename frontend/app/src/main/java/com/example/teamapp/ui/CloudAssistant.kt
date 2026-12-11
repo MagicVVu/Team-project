@@ -21,18 +21,17 @@ import androidx.compose.ui.unit.dp
 import com.example.teamapp.R
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.i18n.rememberUiStrings
-import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.UUID
 
 @Composable
 internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: () -> Unit = {}, showIntro: Boolean = true, closeAssistant: (() -> Unit)? = null,
-    assistant: AssistantStore = cloud.assistant, navigate: ((String) -> Unit)? = null, page: String = "home", initialDraft: String = "", onRequestRecorded: ((String) -> Unit)? = null, initialSource:String="text") {
+    assistant: AssistantStore = cloud.assistant, navigate: ((String) -> Unit)? = null, page: String = "home", initialDraft: String = "", onRequestRecorded: ((String) -> Unit)? = null, initialSource:String="text",
+    curtainReady: Boolean = true) {
     val strings = rememberUiStrings()
-    val scroll = rememberLazyListState()
-    val uiScope = rememberCoroutineScope()
     val sendMotion = rememberAssistantSendMotion()
-    var toolsExpanded by rememberAssistantToolsExpanded(cloud.scopeKey, assistant.visibleEntries.lastOrNull()?.requestId)
+    val recordedEntries = assistant.visibleEntries
+    var toolsExpanded by rememberAssistantToolsExpanded(cloud.scopeKey, recordedEntries.lastOrNull()?.requestId)
     var input by rememberSaveable(cloud.scopeKey, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var draftRevision by remember(cloud.scopeKey) { mutableIntStateOf(0) }
     var submitting by remember(cloud.scopeKey) { mutableStateOf(false) }
@@ -51,8 +50,15 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
     }
     var confirmId by rememberSaveable { mutableStateOf<String?>(null) }
     var submittingConfirmation by remember { mutableStateOf(false) }
-    LaunchedEffect(cloud.scopeKey) { assistant.bind(); assistant.launch { connectAndRecover() } }
-    LaunchedEffect(assistant.workPlan, assistant.busy) {
+    LaunchedEffect(cloud.scopeKey) { assistant.bind() }
+    LaunchedEffect(cloud.scopeKey, curtainReady) {
+        if (curtainReady) {
+            // Recovery can update history and write the outbox. Start after the cover settles.
+            assistant.launch { connectAndRecover() }
+        }
+    }
+    LaunchedEffect(assistant.workPlan, assistant.busy, curtainReady) {
+        if (!curtainReady) return@LaunchedEffect
         val plan = JSONObject(assistant.workPlan)
         val current = plan.optJSONArray("steps")?.objects()?.firstOrNull { it.optString("id") == plan.optString("current_step_id") }
         if (!assistant.busy && assistant.error.isBlank() && plan.optString("status") == "active" &&
@@ -128,7 +134,7 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
     val hasContext = assistant.activeEntry != null || assistant.referenceLabel.isNotBlank()
     val hasWorkPlan = JSONObject(assistant.workPlan).has("id")
     val hasEarlierMessages = assistant.historyCursor.isNotBlank()
-    val visibleEntries = assistant.visibleEntries.let { entries ->
+    val visibleEntries = recordedEntries.let { entries ->
         val outgoing = optimisticEntry
         if (outgoing != null && entries.none { it.requestId == outgoing.requestId }) entries + outgoing else entries
     }
@@ -137,44 +143,45 @@ internal fun CloudAssistant(cloud: CloudStore, initial: String = "", consumed: (
     val waiting = submitting || assistant.busy
     val followingReply = submitting ||
         (assistant.busy && visibleEntries.lastOrNull()?.state == AssistantStatus.PROCESSING)
+    val leadingItems = listOf(hasContext, hasWorkPlan, hasEarlierMessages).count { it }
+    val latestItem = if (visibleEntries.isEmpty() && !followingReply) -1
+        else leadingItems + visibleEntries.size.coerceAtLeast(1) - 1 + if (followingReply) 1 else 0
+    // Lay out cached history at the latest message without a second entrance animation.
+    val scroll = rememberLazyListState(initialFirstVisibleItemIndex = latestItem.coerceAtLeast(0))
+    var positionedItem by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(visibleEntries.size, followingReply) {
-        if (visibleEntries.isNotEmpty() || followingReply) {
-            val leadingItems = 1 + listOf(hasContext, hasWorkPlan, hasEarlierMessages).count { it }
-            val lastMessageItem = leadingItems + visibleEntries.size.coerceAtLeast(1) - 1
-            val target = if (followingReply) lastMessageItem + 1 else lastMessageItem
+        val previousItem = positionedItem
+        positionedItem = latestItem
+        if (latestItem >= 0 && previousItem != null) {
             val lastVisible = scroll.layoutInfo.visibleItemsInfo.lastOrNull()?.index
-            if (submitting && lastVisible != null && target - lastVisible > 3) {
-                // Place the destination before the send animation advances in a long transcript.
-                scroll.scrollToItem(target)
+            val restoringHistory = previousItem < 0 && !submitting
+            val distantSend = submitting && lastVisible != null && latestItem - lastVisible > 3
+            if (!curtainReady || restoringHistory || distantSend) {
+                scroll.scrollToItem(latestItem)
             } else {
-                scroll.animateScrollToItem(target)
+                scroll.animateScrollToItem(latestItem)
             }
         }
     }
     AssistantChatViewport(sendMotion) {
         Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
-            AssistantChatHeader(toolsExpanded, toggle = {
-                toolsExpanded = !toolsExpanded
-                if (toolsExpanded) uiScope.launch { scroll.animateScrollToItem(0) }
-            }, showBrand = showIntro, close = closeAssistant)
-            LazyColumn(
-                Modifier.weight(1f).testTag("ai-tasks"),
-                state = scroll,
-                verticalArrangement = Arrangement.spacedBy(12.dp,
-                    if (visibleEntries.isEmpty() || toolsExpanded) Alignment.Top else Alignment.Bottom),
-                contentPadding = PaddingValues(vertical = 12.dp)
-            ) {
-                item(key = "ai-tools") {
-                    AssistantShortcutPanel(toolsExpanded) {
-                        val additionalActions = buildList {
-                            if (assistant.conversationEnabled) {
-                                add(strings.get(R.string.ui_start_a_new_task) to strings.tr("开始新任务", "Start a new task"))
-                            }
-                        }
-                        AssistantQuickActions(enabled = !waiting && !cloud.expired, send = { send(it) }, additionalActions = additionalActions)
-                        if (strings.english) Text(strings.get(R.string.ui_ai_language_note), style = MaterialTheme.typography.bodySmall)
+            AssistantChatHeader(toolsExpanded, toggle = { toolsExpanded = !toolsExpanded }, showBrand = showIntro, close = closeAssistant)
+            AssistantShortcutPanel(toolsExpanded) {
+                val additionalActions = buildList {
+                    if (assistant.conversationEnabled) {
+                        add(strings.get(R.string.ui_start_a_new_task) to strings.tr("开始新任务", "Start a new task"))
                     }
                 }
+                AssistantQuickActions(enabled = !waiting && !cloud.expired, send = { send(it) }, additionalActions = additionalActions)
+                if (strings.english) Text(strings.get(R.string.ui_ai_language_note), style = MaterialTheme.typography.bodySmall)
+            }
+            LazyColumn(
+                Modifier.weight(1f).keepLatestMessageOnResize(scroll).testTag("ai-tasks"),
+                state = scroll,
+                verticalArrangement = Arrangement.spacedBy(12.dp,
+                    if (visibleEntries.isEmpty()) Alignment.Top else Alignment.Bottom),
+                contentPadding = PaddingValues(vertical = 12.dp)
+            ) {
                 if (hasContext) item(key = "ai-context") { AssistantChatContext(cloud) }
                 if (hasWorkPlan) item(key = "work-plan") { WorkPlanCard(assistant) }
                 if (hasEarlierMessages) item {

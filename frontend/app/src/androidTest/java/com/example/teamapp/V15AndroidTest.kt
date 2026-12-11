@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -111,7 +112,7 @@ class V15AndroidTest {
         }
         val cloud = CloudStore(scopedContext()) { _, _ -> fake }
         compose.setContent { AppLanguageProvider("zh-CN") { TeamAppTheme(darkTheme = false) {
-            V15ReminderCenter(cloud, {}, {}, {})
+            V15ReminderCenter(cloud, {}, {})
         } } }
         compose.onNodeWithText("即将到达登记有效日期").assertExists()
         compose.onNodeWithText("标为已读").performClick()
@@ -127,6 +128,9 @@ class V15AndroidTest {
         }
         val firstPageCursor = reminders[19].getString("id")
         val route = "/api/v1/households/$home/reminders"
+        val updatedTitle = "下拉后更新的通知"
+        val updatedFirst = JSONObject(reminders.first().toString()).put("name", updatedTitle)
+        var firstPageReads = 0
         fun page(items: List<JSONObject>, next: String? = null) = JSONObject()
             .put("items", JSONArray(items)).put("next_cursor", next ?: JSONObject.NULL)
         val fake = object : CloudApi(BuildConfig.CLOUD_API_URL) {
@@ -140,7 +144,11 @@ class V15AndroidTest {
                 return when (path) {
                     "$route/today" -> page(emptyList()).put("summary", JSONObject().put("total", 1))
                     "$route?limit=3" -> page(reminders.take(3), reminders[2].getString("id"))
-                    "$route?limit=20" -> page(reminders.take(20), firstPageCursor)
+                    "$route?limit=20" -> {
+                        firstPageReads++
+                        val firstPage = if (firstPageReads == 1) reminders.take(20) else listOf(updatedFirst) + reminders.subList(1, 20)
+                        page(firstPage, firstPageCursor)
+                    }
                     "$route?limit=20&cursor=$firstPageCursor" -> page(reminders.drop(20))
                     else -> error("Unexpected request $path")
                 }
@@ -165,8 +173,24 @@ class V15AndroidTest {
 
         viewAll.performClick()
         compose.onNodeWithText("消息通知").assertIsDisplayed()
+        compose.onNodeWithText("刷新").assertDoesNotExist()
+        compose.onNodeWithText("提醒设置").assertDoesNotExist()
         val history = compose.onNodeWithTag("v15-reminder-center")
-        history.performScrollToIndex(20)
+        val firstCard = compose.onNodeWithTag("v15-reminder-${reminders[0].getString("id")}")
+        val secondCard = compose.onNodeWithTag("v15-reminder-${reminders[1].getString("id")}")
+        firstCard.assertIsDisplayed().assert(hasAnyDescendant(hasText("通知测试 1")))
+        secondCard.assertIsDisplayed().assert(hasAnyDescendant(hasText("通知测试 2")))
+        assertTrue(firstCard.getUnclippedBoundsInRoot().bottom < secondCard.getUnclippedBoundsInRoot().top)
+        compose.runOnIdle { assertEquals(1, firstPageReads) }
+
+        history.performTouchInput {
+            swipe(Offset(width * 0.55f, height * 0.1f), Offset(width * 0.55f, height * 0.82f), 550)
+        }
+        firstCard.assertIsDisplayed().assert(hasAnyDescendant(hasText(updatedTitle)))
+        compose.onNodeWithText("消息通知").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(2, firstPageReads) }
+
+        history.performScrollToIndex(19)
         history.performScrollToNode(hasText("通知测试 22"))
         compose.onNodeWithText("通知测试 22").assertIsDisplayed()
     }

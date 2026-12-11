@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -59,6 +60,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 internal val Red: Color
     @Composable get() = if (LocalLightDesign.current) Color(0xFFB44848) else MaterialTheme.colorScheme.error
@@ -239,8 +241,7 @@ private fun MagicAppContent(
                     ProfileSubpage(title, snackbar, close) {
                         when {
                             route != "提醒" -> SettingsPanel(store, route, notify, onReminderChanged = { reminderRevision++ }, close = close)
-                            v15.reminders -> V15ReminderCenter(store.cloud, openItem,
-                                openPreferences = { openProfilePage("消息通知") }, changed = { reminderRevision++ })
+                            v15.reminders -> V15ReminderCenter(store.cloud, openItem, changed = { reminderRevision++ })
                             else -> Attention(store, openItem)
                         }
                     }
@@ -373,8 +374,8 @@ private fun MagicAppContent(
                                 showSuccessNotice = route != "消耗库存" || !inventoryDetailVisible,
                                 onPurchase = { stamp -> if (tab == 2) purchaseStamp = stamp }) { closePanel() }
                         }
-                        "提醒" -> if (v15.reminders) V15ReminderCenter(store.cloud, openItem,
-                            openPreferences = { panel = "消息通知" }, changed = { reminderRevision++ }) else Attention(store, openItem)
+                        "提醒" -> if (v15.reminders) V15ReminderCenter(store.cloud, openItem, changed = { reminderRevision++ })
+                            else Attention(store, openItem)
                         else -> SettingsPanel(store, route, notify, onReminderChanged = { reminderRevision++ }) { closePanel() }
                     }
                 }
@@ -437,10 +438,34 @@ internal fun Empty(title: String, subtitle: String) {
 @Composable
 private fun Attention(store: InventoryStore, open: (StockItem) -> Unit) {
     val strings = rememberUiStrings()
-    val rows = store.items.filter { val s = it.status(store.reminderDays); (s.low && store.notifications[0]) || (s.soon && store.notifications[1]) || (s.expired && store.notifications[2]) }.sortedBy { it.status(store.reminderDays).priority }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(PageGutter), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (rows.isEmpty()) item { Empty(strings.get(R.string.ui_no_alerts_need_attention), strings.get(R.string.ui_manage_alert_types_in_me)) }
-        items(rows, key = { it.id }) { item -> Column(Modifier.animateItem()) { StockRow(item, store.reminderDays) { open(item) }; Text(reasons(item, store.reminderDays, strings = strings), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp)) } }
+    val cloud = store.cloud
+    val days = store.reminderDays
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    val rows = store.items.map { it to it.status(days, today) }.filter { (_, status) ->
+        (status.low && store.notifications[0]) || (status.soon && store.notifications[1]) ||
+            (status.expired && store.notifications[2])
+    }.sortedBy { (_, status) -> status.priority }.map { (item, _) -> item }
+    HouseholdPullRefresh(
+        enabled = !cloud.expired,
+        busy = cloud.busy,
+        onRefresh = {
+            if (cloud.signedIn) cloud.refresh()
+            today = LocalDate.now()
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(PageGutter),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            cloud.error?.let { error ->
+                item { Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+            if (rows.isEmpty()) item {
+                Empty(strings.get(R.string.ui_no_alerts_need_attention), strings.get(R.string.ui_manage_alert_types_in_me))
+            }
+            items(rows, key = { it.id }) { item ->
+                StockRow(item, days, Modifier.animateItem(), supportingText = reasons(item, days, strings = strings)) { open(item) }
+            }
+        }
     }
 }
 
@@ -525,18 +550,20 @@ private fun QuantityAction(store: InventoryStore, item: StockItem, mode: String,
 
 @Composable
 internal fun Chat(store: InventoryStore, conversation: androidx.compose.runtime.snapshots.SnapshotStateList<Pair<String, Boolean>>, initial: String, consumed: () -> Unit, notify: (String) -> Unit, showIntro: Boolean = true, closeAssistant: (() -> Unit)? = null,
-    navigate: ((String) -> Unit)? = null, page: String = "home") {
+    navigate: ((String) -> Unit)? = null, page: String = "home", curtainReady: Boolean = true) {
     val strings = rememberUiStrings()
     if (store.cloud.signedIn) {
         key(store.cloud.scopeKey) { CloudAssistant(store.cloud, initial, consumed, showIntro = showIntro, closeAssistant = closeAssistant,
-            navigate = navigate, page = page) }
+            navigate = navigate, page = page, curtainReady = curtainReady) }
         return
     }
     var input by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var confirming by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf(false) }
-    val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    val latestMessage = conversation.lastIndex
+    val scroll = rememberLazyListState(initialFirstVisibleItemIndex = latestMessage.coerceAtLeast(0))
+    var positionedMessage by remember { mutableIntStateOf(latestMessage) }
     val sendMotion = rememberAssistantSendMotion()
     var toolsExpanded by rememberAssistantToolsExpanded("guest", conversation.lastIndex.takeIf { it >= 0 }?.toString())
     fun send(text: String, fromComposer: Boolean = false) {
@@ -552,25 +579,26 @@ internal fun Chat(store: InventoryStore, conversation: androidx.compose.runtime.
     LaunchedEffect(initial) { if (initial.isNotBlank()) { send(initial); consumed() } }
     AssistantChatViewport(sendMotion) {
         Column(Modifier.weight(1f).padding(horizontal = PageGutter)) {
-            AssistantChatHeader(toolsExpanded, toggle = {
-                toolsExpanded = !toolsExpanded
-                if (toolsExpanded) scope.launch { scroll.animateScrollToItem(0) }
-            }, showBrand = showIntro, close = closeAssistant)
-            LaunchedEffect(conversation.size) { if (conversation.isNotEmpty()) scroll.animateScrollToItem(conversation.lastIndex + 1) }
+            AssistantChatHeader(toolsExpanded, toggle = { toolsExpanded = !toolsExpanded }, showBrand = showIntro, close = closeAssistant)
+            AssistantShortcutPanel(toolsExpanded) {
+                AssistantQuickActions(enabled = !asking, send = { send(it) })
+                if (strings.english) Text(strings.get(R.string.ui_ai_language_note), style = MaterialTheme.typography.bodySmall)
+                Text(strings.get(if (showIntro) R.string.ui_local_stock_q_a___each_question else R.string.ui_based_on_local_stock___restocking),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            LaunchedEffect(latestMessage) {
+                val previousMessage = positionedMessage
+                positionedMessage = latestMessage
+                if (latestMessage >= 0 && latestMessage != previousMessage) {
+                    if (curtainReady) scroll.animateScrollToItem(latestMessage) else scroll.scrollToItem(latestMessage)
+                }
+            }
             LazyColumn(
-                Modifier.weight(1f).padding(vertical = 8.dp).testTag("ai-tasks"),
+                Modifier.weight(1f).padding(vertical = 8.dp).keepLatestMessageOnResize(scroll).testTag("ai-tasks"),
                 state = scroll,
                 verticalArrangement = Arrangement.spacedBy(10.dp,
-                    if (conversation.isEmpty() || toolsExpanded) Alignment.Top else Alignment.Bottom)
+                    if (conversation.isEmpty()) Alignment.Top else Alignment.Bottom)
             ) {
-                item(key = "ai-tools") {
-                    AssistantShortcutPanel(toolsExpanded) {
-                        AssistantQuickActions(enabled = !asking, send = { send(it) })
-                        if (strings.english) Text(strings.get(R.string.ui_ai_language_note), style = MaterialTheme.typography.bodySmall)
-                        Text(strings.get(if (showIntro) R.string.ui_local_stock_q_a___each_question else R.string.ui_based_on_local_stock___restocking),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
                 if (conversation.isEmpty()) item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp)) {

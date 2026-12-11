@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
@@ -13,12 +15,21 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.teamapp.data.AgentClient
+import com.example.teamapp.data.AssistantStore
+import com.example.teamapp.data.CloudAccount
+import com.example.teamapp.data.CloudCredentials
+import com.example.teamapp.data.CloudStore
 import com.example.teamapp.data.InventoryStore
 import com.example.teamapp.data.StockItem
+import com.example.teamapp.ui.Chat
+import com.example.teamapp.ui.CloudAssistant
 import com.example.teamapp.ui.MagicApp
 import com.example.teamapp.ui.theme.TeamAppTheme
+import org.json.JSONObject
 import org.junit.*
 import org.junit.runner.RunWith
+import java.util.UUID
 
 /** All records belong to isolated test preferences, never the user's inventory. */
 @RunWith(AndroidJUnit4::class)
@@ -85,7 +96,8 @@ class AssistantPullTest {
             pageTitleLeft?.let { Assert.assertEquals(it, title.left, 1f) }
             pageTitleLeft = title.left
             compose.onNodeWithContentDescription("库存提醒").performClick()
-            compose.onNodeWithText("关闭").performClick()
+            if (tab == "我的") compose.onNodeWithContentDescription("返回").performClick()
+            else compose.onNodeWithText("关闭").performClick()
             val cord = compose.onNodeWithTag("assistant-pull-cord").fetchSemanticsNode().boundsInRoot
             Assert.assertEquals("Cord starts at the app bar's lower edge", bar.bottom, cord.top, 1f)
             shot("${if (dark) "dark" else "light"}-$tab-cord")
@@ -113,6 +125,55 @@ class AssistantPullTest {
 
     @Test fun lightPullThresholdAndCoverageWorkAcrossAllThreeTabs() { checkTabs(false) }
     @Test fun darkPullThresholdAndCoverageWorkAcrossAllThreeTabs() { checkTabs(true) }
+
+    @Test fun restoredTranscriptStartsAtTheLatestMessageWithoutScrollingThroughHistory() {
+        val conversation = mutableStateListOf<Pair<String, Boolean>>()
+        conversation.addAll((1..40).map { "助手历史消息 $it" to false })
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            TeamAppTheme(darkTheme = false) {
+                Chat(store, conversation, initial = "", consumed = {}, notify = {}, curtainReady = false)
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithText("助手历史消息 40").assertIsDisplayed()
+        compose.onNodeWithText("助手历史消息 1").assertDoesNotExist()
+    }
+
+    @Test fun startupRecoveryWaitsUntilTheCurtainIsReady() {
+        val home = UUID.randomUUID().toString()
+        val token = "offline-assistant-pull-test"
+        val credentials = CloudCredentials(context)
+        credentials.save(CloudAccount(BuildConfig.CLOUD_API_URL, token, "fixture-user", "测试用户", home))
+        try {
+            val ready = mutableStateOf(false)
+            val cloud = CloudStore(context)
+            var requests = 0
+            val api = object : AgentClient(BuildConfig.CLOUD_API_URL, token) {
+                override suspend fun scopedCapabilities(householdId: String): JSONObject {
+                    Assert.assertEquals(home, householdId)
+                    requests++
+                    return JSONObject().put("fixture", true)
+                }
+            }
+            val assistant = AssistantStore(context, cloud, { api }, {})
+            compose.setContent {
+                TeamAppTheme(darkTheme = false) {
+                    CloudAssistant(cloud, assistant = assistant, curtainReady = ready.value)
+                }
+            }
+            compose.onNodeWithTag("ai-input").assertIsDisplayed()
+            compose.runOnIdle {
+                Assert.assertEquals(0, requests)
+                ready.value = true
+            }
+            compose.waitUntil(5_000) { assistant.capabilities != "{}" && !assistant.busy }
+            compose.runOnIdle { Assert.assertEquals(1, requests) }
+        } finally {
+            credentials.save(null)
+        }
+    }
+
     @Test fun activationRetainsCordRecoilAndPaperHasOneDampedImpact() {
         launch()
         compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
@@ -281,6 +342,7 @@ class AssistantPullTest {
         launch()
         compose.onNodeWithText("库存", useUnmergedTree = true).performClick()
         pull(2f)
+        compose.onNodeWithTag("ai-tools-toggle").performClick()
         compose.onNodeWithText("补货建议").performClick()
         compose.onNodeWithText("测试纯牛奶：", substring = true).assertExists()
         compose.runOnIdle { Assert.assertTrue(store.purchases.isEmpty()) }

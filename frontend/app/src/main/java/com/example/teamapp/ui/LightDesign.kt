@@ -189,11 +189,17 @@ private fun InventoryRing(items: List<StockItem>, days: Int, open: (StockItem) -
 }
 
 @Composable
-internal fun StockRow(item: StockItem, days: Int, action: () -> Unit) {
+internal fun StockRow(
+    item: StockItem,
+    days: Int,
+    modifier: Modifier = Modifier,
+    supportingText: String? = null,
+    action: () -> Unit,
+) {
     val strings = rememberUiStrings()
     val status = item.status(days)
     val colors = MaterialTheme.colorScheme
-    Card(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).semantics { role = Role.Button }.motionClickable(onClick = action), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, colors.outlineVariant), colors = CardDefaults.cardColors(containerColor = colors.surface)) {
+    Card(modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).semantics { role = Role.Button }.motionClickable(onClick = action), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, colors.outlineVariant), colors = CardDefaults.cardColors(containerColor = colors.surface)) {
         Row(Modifier.fillMaxWidth().background(colors.primaryContainer).padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(46.dp).background(colors.surface, RoundedCornerShape(11.dp)).border(1.dp, colors.outlineVariant, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) { StockItemImage(item, Modifier.size(34.dp)) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -209,6 +215,9 @@ internal fun StockRow(item: StockItem, days: Int, action: () -> Unit) {
             DesignFact(strings.get(R.string.ui_expiry_date), item.expiry.ifBlank { strings.get(R.string.ui_not_set) })
             HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.65f))
             DesignFact(strings.get(R.string.ui_status), strings.label(status.label), if (status.attention) colors.error else colors.onSurface)
+            if (supportingText != null) {
+                Text(supportingText, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
         }
     }
 }

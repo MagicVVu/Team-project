@@ -269,6 +269,43 @@ class AssistantComposerTest {
         shot("light-guest-sent")
     }
 
+    @Test fun guestShortcutToggleKeepsTheLatestMessageVisible() {
+        val store = InventoryStore(isolatedContext())
+        val conversation = mutableStateListOf<Pair<String, Boolean>>()
+        conversation.addAll((1..40).map { "游客历史消息 $it" to false })
+        compose.setContent {
+            TeamAppTheme(darkTheme = false) {
+                Surface { Chat(store, conversation, "", {}, {}) }
+            }
+        }
+
+        val toggle = compose.onNodeWithTag("ai-tools-toggle")
+        val firstMessage = compose.onNodeWithText("游客历史消息 1")
+        val latestMessage = compose.onNodeWithText("游客历史消息 40")
+        latestMessage.assertIsDisplayed()
+
+        toggle.performClick()
+        compose.onNode(hasText("查库存") and hasClickAction()).assertIsDisplayed()
+        latestMessage.assertIsDisplayed()
+        firstMessage.assertDoesNotExist()
+
+        toggle.performClick()
+        compose.onNodeWithTag("ai-tools").assertDoesNotExist()
+        latestMessage.assertIsDisplayed()
+        firstMessage.assertDoesNotExist()
+
+        val transcript = compose.onNodeWithTag("ai-tasks")
+        val olderMessage = compose.onNodeWithText("游客历史消息 17")
+        transcript.performScrollToIndex(16)
+        fun offsetFromTop() = (olderMessage.assertIsDisplayed().getUnclippedBoundsInRoot().top -
+            transcript.getUnclippedBoundsInRoot().top).value
+        val readingOffset = offsetFromTop()
+        toggle.performClick()
+        assertEquals(readingOffset, offsetFromTop(), 1f)
+        toggle.performClick()
+        assertEquals(readingOffset, offsetFromTop(), 1f)
+    }
+
     private fun cloud(fake: ComposerAgent): AssistantStore {
         val isolated = isolatedContext()
         CloudCredentials(isolated).save(CloudAccount(BuildConfig.CLOUD_API_URL, "offline-composer", USER, "测试", HOME))
@@ -384,14 +421,16 @@ class AssistantComposerTest {
     }
 
     @Test fun cloudShortcutsCanBeReopenedAfterAReply() {
-        val fake = ComposerAgent()
+        val fake = ComposerAgent(historyCount = 25)
         val assistant = cloud(fake)
         compose.onNodeWithTag("ai-tools").assertDoesNotExist()
         fake.release.complete(Unit)
         compose.onNodeWithTag("ai-input").performTextInput("查询库存")
         compose.onNodeWithTag("ai-send").performClick()
-        compose.waitUntil(5_000) { !assistant.busy && assistant.visibleEntries.singleOrNull()?.reply == "测试回复" }
-        compose.onNodeWithText("测试回复").assertIsDisplayed()
+        compose.waitUntil(5_000) { !assistant.busy && assistant.visibleEntries.lastOrNull()?.reply == "测试回复" }
+        val latestReply = compose.onNodeWithText("测试回复")
+        val firstReply = compose.onNodeWithText("历史回复 1")
+        latestReply.assertIsDisplayed()
 
         val panel = compose.onNodeWithTag("ai-tools")
         val toggle = compose.onNodeWithTag("ai-tools-toggle")
@@ -403,14 +442,18 @@ class AssistantComposerTest {
         panel.assertIsDisplayed()
         inventoryShortcut.assertIsDisplayed().assertIsEnabled()
         shoppingShortcut.assertIsDisplayed().assertIsEnabled()
+        latestReply.assertIsDisplayed()
+        firstReply.assertDoesNotExist()
 
         toggle.performClick()
         panel.assertDoesNotExist()
+        latestReply.assertIsDisplayed()
 
         toggle.performClick()
         panel.assertIsDisplayed()
         inventoryShortcut.assertIsDisplayed()
         shoppingShortcut.assertIsDisplayed()
+        latestReply.assertIsDisplayed()
         compose.runOnIdle { assertEquals(1, fake.posts) }
     }
 
@@ -447,7 +490,11 @@ class AssistantComposerTest {
         compose.onNodeWithTag("ai-send").assertIsEnabled()
     }
 
-    private class ComposerAgent(private val reject: Boolean = false, private val truncated: Boolean = false) :
+    private class ComposerAgent(
+        private val reject: Boolean = false,
+        private val truncated: Boolean = false,
+        private val historyCount: Int = 0,
+    ) :
         AgentClient(BuildConfig.CLOUD_API_URL, "never-used") {
         var posts = 0
         var capabilityGate: CompletableDeferred<Unit>? = null
@@ -456,16 +503,24 @@ class AssistantComposerTest {
             capabilityGate?.await()
             return JSONObject().put("conversation_memory_protocol", "conversation-memory-1").put("actions", JSONObject())
         }
-        override suspend fun currentConversation(householdId: String, cursor: String?) = JSONObject()
-            .put("protocol_version", "conversation-memory-1").put("household_id", HOME).put("conversation_id", CONVERSATION)
-            .put("conversation_revision", 0).put("requires_reset", false).put("messages", JSONArray()).put("active_task", JSONObject.NULL)
+        override suspend fun currentConversation(householdId: String, cursor: String?): JSONObject {
+            val messages = JSONArray()
+            for (index in 1..historyCount) {
+                messages.put(JSONObject().put("request_id", UUID(0L, index.toLong()).toString())
+                    .put("original_text", "历史提问 $index").put("reply", "历史回复 $index").put("phase", "completed"))
+            }
+            return JSONObject().put("protocol_version", "conversation-memory-1").put("household_id", HOME)
+                .put("conversation_id", CONVERSATION).put("conversation_revision", historyCount)
+                .put("requires_reset", false).put("messages", messages).put("active_task", JSONObject.NULL)
+        }
         override suspend fun conversationTurn(body: JSONObject): JSONObject {
             posts++
             release.await()
             if (reject) throw CloudFailure(422, "测试发送失败；草稿应保留", "INVALID_REQUEST")
             return JSONObject().put("protocol_version", "conversation-memory-1").put("request_id", body.getString("request_id"))
                 .put("original_text", body.getString("text")).put("conversation_id", CONVERSATION)
-                .put("conversation_revision", 1).put("current_conversation_revision", 1).put("inventory_written", false)
+                .put("conversation_revision", historyCount + posts).put("current_conversation_revision", historyCount + posts)
+                .put("inventory_written", false)
                 .put("reply", "测试回复").put("kind", "explain").put("task", JSONObject.NULL).put("active_task", JSONObject.NULL)
                 .put("model_calls", 1).put("truncated", truncated)
         }

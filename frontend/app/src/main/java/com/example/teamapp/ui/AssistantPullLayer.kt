@@ -3,6 +3,7 @@ package com.example.teamapp.ui
 import com.example.teamapp.ui.i18n.rememberUiStrings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,7 +15,6 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -114,6 +115,7 @@ internal fun AssistantPullLayer(
         } else tween(100)
     }, label = "impact-compression") { 1f }
     val visible = transition.currentState || transition.targetState || transition.isRunning
+    val curtainReady = expanded && transition.currentState && !transition.isRunning
     val cordRequested = tab in 1..3 && available && !visible && headerBottom != null
     val cordState = remember { MutableTransitionState(false) }
     cordState.targetState = cordRequested
@@ -159,7 +161,10 @@ internal fun AssistantPullLayer(
             val scrim = MaterialTheme.colorScheme.scrim
             val light = LocalLightDesign.current
             val paper = MaterialTheme.colorScheme.background
-            Box(Modifier.fillMaxSize().drawBehind { drawRect(scrim.copy(alpha = .14f * reveal.value.coerceIn(0f, 1f))) }
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                alpha = .14f * reveal.value.coerceIn(0f, 1f)
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }.background(scrim)
                 .clickable(remember { MutableInteractionSource() }, indication = null) {}.clearAndSetSemantics {})
             Box(Modifier.fillMaxSize().graphicsLayer { translationY = (reveal.value - 1f) * heightPx }
                 .drawWithCache {
@@ -184,16 +189,17 @@ internal fun AssistantPullLayer(
                     }
                 }.testTag("assistant-curtain").semantics {
                     paneTitle = "AI 助手"
-                    stateDescription = if (expanded && !transition.isRunning) strings.get(R.string.ui_open) else strings.get(R.string.ui_transitioning)
+                    stateDescription = strings.get(if (curtainReady) R.string.ui_open else R.string.ui_transitioning)
                 }) {
                 Surface(Modifier.fillMaxSize().graphicsLayer {
                     transformOrigin = TransformOrigin(.5f, 1f)
                     scaleY = impactScale.value
-                }.testTag("assistant-impact-surface"), color = paper) {
-                    Box(Modifier.fillMaxSize().motionInput(expanded && !transition.isRunning)) {
+                }.testTag("assistant-impact-surface"), color = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onBackground) {
+                    Box(Modifier.fillMaxSize().motionInput(curtainReady)) {
                         AssistantCurtainPage(store, conversation, notify, navigate = navigate?.let { open ->
                             { route -> dismiss(); open(route) }
-                        }, page = page) { dismiss() }
+                        }, page = page, curtainReady = curtainReady) { dismiss() }
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
                     }
                 }
@@ -287,11 +293,12 @@ private fun AssistantPullCord(open: () -> Unit, modifier: Modifier, opening: Boo
 @Composable
 private fun AssistantCurtainPage(
     store: InventoryStore, conversation: SnapshotStateList<Pair<String, Boolean>>,
-    notify: (String) -> Unit, navigate: ((String) -> Unit)? = null, page: String = "home", close: () -> Unit
+    notify: (String) -> Unit, navigate: ((String) -> Unit)?, page: String, curtainReady: Boolean, close: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            Chat(store, conversation, "", {}, notify, closeAssistant = close, navigate = navigate, page = page)
+            Chat(store, conversation, "", {}, notify, closeAssistant = close, navigate = navigate, page = page,
+                curtainReady = curtainReady)
         }
     }
 }

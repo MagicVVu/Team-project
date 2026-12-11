@@ -10,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -228,11 +227,6 @@ internal fun HouseholdIdentityCard(
                     Modifier.weight(1f).padding(start = 16.dp, top = 16.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    Icon(
-                        Icons.Outlined.Home, contentDescription = null, tint = colors.onPrimaryContainer,
-                        modifier = Modifier.size(26.dp)
-                            .background(colors.surface.copy(alpha = 0.52f), CircleShape).padding(5.dp),
-                    )
                     Text(name, Modifier.testTag("household-name").semantics { heading() },
                         style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Surface(

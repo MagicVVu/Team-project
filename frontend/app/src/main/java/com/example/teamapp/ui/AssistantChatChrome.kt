@@ -17,8 +17,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
@@ -28,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -178,8 +182,24 @@ internal fun AssistantThinkingBubble() {
 }
 
 @Composable
+internal fun Modifier.keepLatestMessageOnResize(transcript: LazyListState): Modifier = then(remember(transcript) {
+    var previousHeight = -1
+    Modifier.layout { measurable, constraints ->
+        // A forward list normally anchors its first visible row during a resize. Keep the
+        // bottom row in view only if the reader was already at the end of the transcript.
+        if (previousHeight >= 0 && previousHeight != constraints.maxHeight &&
+            !transcript.canScrollForward && !transcript.isScrollInProgress) {
+            val last = transcript.layoutInfo.totalItemsCount - 1
+            if (last >= 0) transcript.requestScrollToItem(last)
+        }
+        previousHeight = constraints.maxHeight
+        val child = measurable.measure(constraints)
+        layout(child.width, child.height) { child.placeRelative(0, 0) }
+    }
+})
+
+@Composable
 internal fun AssistantShortcutPanel(expanded: Boolean, content: @Composable ColumnScope.() -> Unit) {
-    // The lazy item may be composed as it scrolls into view after tapping the header.
     val visibility = remember { MutableTransitionState(false) }
     visibility.targetState = expanded
     AnimatedVisibility(
@@ -191,13 +211,17 @@ internal fun AssistantShortcutPanel(expanded: Boolean, content: @Composable Colu
             fadeOut(tween(AppMotion.Quick))
     ) {
         val colors = MaterialTheme.colorScheme
-        Surface(
-            modifier = Modifier.fillMaxWidth().motionInput(expanded).testTag("ai-tools"),
-            shape = MaterialTheme.shapes.large,
-            color = colors.surfaceContainer,
-            border = BorderStroke(1.dp, colors.outlineVariant)
-        ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight * .55f)
+                    .motionInput(expanded).testTag("ai-tools"),
+                shape = MaterialTheme.shapes.large,
+                color = colors.surfaceContainer,
+                border = BorderStroke(1.dp, colors.outlineVariant)
+            ) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+            }
         }
     }
 }

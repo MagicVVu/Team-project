@@ -9,12 +9,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.R
 import com.example.teamapp.data.*
 import com.example.teamapp.ui.i18n.UiStrings
 import com.example.teamapp.ui.i18n.rememberUiStrings
+import com.example.teamapp.ui.theme.LocalLightDesign
+import com.example.teamapp.ui.theme.PageGutter
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.time.Instant
@@ -52,7 +56,7 @@ internal fun V15ReminderSummary(reminders: List<V15Reminder>, open: () -> Unit) 
 
 @Composable
 internal fun V15ReminderCenter(
-    cloud: CloudStore, openBatch: (StockItem) -> Unit, openPreferences: () -> Unit, changed: () -> Unit
+    cloud: CloudStore, openBatch: (StockItem) -> Unit, changed: () -> Unit
 ) {
     val s = rememberUiStrings()
     val householdScope = cloud.scopeKey
@@ -60,7 +64,8 @@ internal fun V15ReminderCenter(
     var rows by remember(householdScope) { mutableStateOf<List<V15Reminder>>(emptyList()) }
     var cursor by remember(householdScope) { mutableStateOf("") }
     var message by remember(householdScope) { mutableStateOf("") }
-    var busy by remember(householdScope) { mutableStateOf(false) }
+    var busy by remember(householdScope) { mutableStateOf(true) }
+    var initialLoading by remember(householdScope) { mutableStateOf(true) }
     var pending by rememberSaveable(householdScope) { mutableStateOf("") }
 
     suspend fun load(append: Boolean) {
@@ -75,17 +80,17 @@ internal fun V15ReminderCenter(
         catch (cancelled: CancellationException) { throw cancelled }
         catch (failure: Exception) {
             message = when ((failure as? CloudFailure)?.status) {
-                409 -> s.tr("提醒状态已变化，请刷新核对。", "This reminder changed. Refresh to check its status.")
+                409 -> s.tr("提醒状态已变化，请下拉刷新核对。", "This reminder changed. Pull down to check its status.")
                 404 -> s.tr("提醒已不存在或无法访问。", "This reminder is no longer available.")
-                else -> s.tr("提醒服务暂不可用，请联网后重试。", "Reminders are unavailable. Try again when connected.")
+                else -> s.tr("提醒暂不可用，请联网后下拉重试。", "Reminders are unavailable. Pull down to try again when connected.")
             }
         } finally { busy = false }
     }
-    fun startOperation(operation: suspend () -> Unit) {
-        if (busy) return
+    fun startOperation(operation: suspend () -> Unit): Job? {
+        if (busy) return null
         busy = true
         message = ""
-        work.launch { run(operation) }
+        return work.launch { run(operation) }
     }
     suspend fun sendPending() {
         val request = JSONObject(pending)
@@ -107,61 +112,92 @@ internal fun V15ReminderCenter(
         startOperation { sendPending() }
     }
     LaunchedEffect(householdScope) {
-        busy = true
         run { load(append = false) }
+        initialLoading = false
     }
-    LazyColumn(Modifier.fillMaxSize().testTag("v15-reminder-center"),
-        contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = openPreferences) { Text(s.tr("提醒设置", "Reminder preferences")) }
-                TextButton(enabled = !busy, onClick = { startOperation { load(append = false); changed() } }) {
-                    Text(s.tr("刷新", "Refresh"))
-                }
-            }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
-            if (pending.isNotBlank()) TextButton(enabled = !busy, onClick = { startOperation { sendPending() } }) {
-                Text(s.tr("核实并重试原操作", "Retry the original update"))
-            }
-        }
-        if (!busy && rows.isEmpty() && message.isBlank()) item { Text(s.tr("没有可显示的通知", "No notifications to show")) }
-        items(rows, key = { it.id }) { row ->
-            val isDigest = row.kind == "daily_digest"
-            val allowed = !busy && pending.isBlank() && row.status !in setOf("dismissed", "resolved")
-            AlignmentCard(s.reminderTitle(row)) {
-                Text(reminderReason(row.reason))
-                Text("${reminderStatus(row.status)} · ${row.createdAt}", style = MaterialTheme.typography.labelMedium)
-                if (row.batchId.isNotBlank()) {
-                    val batch = cloud.items.firstOrNull { it.id == row.batchId }
-                    if (batch != null) TextButton(onClick = { openBatch(batch) }) {
-                        Text(s.tr("查看库存记录", "View stock record"))
-                    } else Text(s.tr("该库存记录暂不可查看，请刷新库存。", "This stock record is unavailable. Refresh inventory to check."),
-                        style = MaterialTheme.typography.bodySmall)
-                }
-                if (allowed) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (row.status == "unread") TextButton(onClick = { setStatus(row, "read") }) { Text(s.tr("标为已读", "Mark read")) }
-                        if (!isDigest && row.status != "snoozed") TextButton(onClick = { setStatus(row, "snooze") }) {
-                            Text(s.tr("延后 1 小时", "Snooze 1 hour"))
-                        }
+    HouseholdPullRefresh(
+        enabled = cloud.signedIn && !cloud.expired,
+        busy = busy,
+        onRefresh = { startOperation { load(append = false); changed() }?.join() },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        LazyColumn(Modifier.fillMaxSize().testTag("v15-reminder-center"),
+            contentPadding = PaddingValues(PageGutter), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (initialLoading || message.isNotBlank() || pending.isNotBlank()) item(key = "notifications-feedback") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (initialLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
+                    if (pending.isNotBlank()) TextButton(enabled = !busy, onClick = { startOperation { sendPending() } }) {
+                        Text(s.tr("核实并重试原操作", "Retry the original update"))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { setStatus(row, "resolve") }) { Text(s.tr("已处理", "Resolve")) }
-                        TextButton(onClick = { setStatus(row, "dismiss") }) { Text(s.tr("忽略", "Dismiss")) }
+                }
+            }
+            if (!initialLoading && rows.isEmpty() && message.isBlank()) item {
+                Text(s.tr("没有可显示的通知", "No notifications to show"))
+            }
+            items(rows, key = { it.id }) { row ->
+                ReminderMessageCard(row, cloud.items.firstOrNull { it.id == row.batchId },
+                    actionsEnabled = !busy && pending.isBlank(), openBatch = openBatch,
+                    onAction = { setStatus(row, it) })
+            }
+            if (cursor.isNotBlank()) item(key = "notifications-next-page") {
+                LaunchedEffect(cursor, busy, message) {
+                    if (!busy && message.isBlank()) startOperation { load(append = true) }
+                }
+                if (message.isBlank()) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else {
+                    TextButton(enabled = !busy, onClick = { startOperation { load(append = true) } }) {
+                        Text(s.tr("重试加载更多通知", "Retry loading more notifications"))
                     }
                 }
             }
         }
-        if (cursor.isNotBlank()) item(key = "notifications-next-page") {
-            LaunchedEffect(cursor, busy, message) {
-                if (!busy && message.isBlank()) startOperation { load(append = true) }
+    }
+}
+
+@Composable
+private fun ReminderMessageCard(
+    row: V15Reminder,
+    batch: StockItem?,
+    actionsEnabled: Boolean,
+    openBatch: (StockItem) -> Unit,
+    onAction: (String) -> Unit,
+) {
+    val s = rememberUiStrings()
+    val type = MaterialTheme.typography
+    val colors = MaterialTheme.colorScheme
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth().testTag("v15-reminder-${row.id}"),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.outlinedCardColors(containerColor =
+            if (LocalLightDesign.current) colors.surfaceContainerLowest else colors.surfaceContainerLow),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(s.reminderTitle(row), style = type.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(reminderReason(row.reason), style = type.bodyMedium)
+            Text("${reminderStatus(row.status)} · ${row.createdAt}",
+                style = type.labelMedium, color = colors.onSurfaceVariant)
+            if (row.batchId.isNotBlank()) {
+                if (batch != null) TextButton(onClick = { openBatch(batch) }) {
+                    Text(s.tr("查看库存记录", "View stock record"))
+                } else Text(s.tr("该库存记录暂不可查看，请刷新库存。", "This stock record is unavailable. Refresh inventory to check."),
+                    style = type.bodySmall, color = colors.onSurfaceVariant)
             }
-            if (message.isBlank()) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            } else {
-                TextButton(enabled = !busy, onClick = { startOperation { load(append = true) } }) {
-                    Text(s.tr("重试加载更多通知", "Retry loading more notifications"))
+            if (row.status !in setOf("dismissed", "resolved")) {
+                val canMarkRead = row.status == "unread"
+                val canSnooze = row.kind != "daily_digest" && row.status != "snoozed"
+                if (canMarkRead || canSnooze) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (canMarkRead) TextButton(enabled = actionsEnabled, onClick = { onAction("read") }) {
+                        Text(s.tr("标为已读", "Mark read"))
+                    }
+                    if (canSnooze) TextButton(enabled = actionsEnabled, onClick = { onAction("snooze") }) {
+                        Text(s.tr("延后 1 小时", "Snooze 1 hour"))
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(enabled = actionsEnabled, onClick = { onAction("resolve") }) { Text(s.tr("已处理", "Resolve")) }
+                    TextButton(enabled = actionsEnabled, onClick = { onAction("dismiss") }) { Text(s.tr("忽略", "Dismiss")) }
                 }
             }
         }

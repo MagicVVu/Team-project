@@ -1,7 +1,5 @@
 package com.example.teamapp.ui
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -22,17 +19,11 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.positionOnScreen
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.example.teamapp.ui.theme.LocalLightDesign
 import com.example.teamapp.ui.theme.PageGutter
@@ -54,9 +45,6 @@ internal fun HouseholdLocationGrid(
     val strings = rememberUiStrings()
     val colors = MaterialTheme.colorScheme
     val light = LocalLightDesign.current
-    val assets = LocalContext.current.assets
-    val iconFont = remember(assets) { FontFamily(Font(ITEM_ICON_FONT_ASSET, assets)) }
-    val iconMeasurer = rememberTextMeasurer()
     val locations = remember(store.locations, inventoryByLocation) {
         (store.locations.map { it.trim() } + inventoryByLocation.keys).filter { it.isNotEmpty() }.distinct()
     }
@@ -67,24 +55,6 @@ internal fun HouseholdLocationGrid(
         locations.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 pair.forEach { place ->
-                    // Icons from the bundled Phosphor Regular font (catalog.tsv).
-                    val (glyph, warm) = when (place.lowercase()) {
-                        "冰箱", "fridge", "refrigerator" -> "\uE5AA" to false // Snowflake
-                        "厨房", "廚房", "kitchen" -> "\uE764" to true // Cooking pot
-                        "储物柜", "儲物櫃", "cabinet", "storage cabinet" -> "\uE94E" to false // Dresser
-                        "阳台", "陽台", "陽臺", "balcony" -> "\uEBAE" to true // Plant
-                        else -> "\uE390" to false // Package
-                    }
-                    val badge = when {
-                        !warm -> colors.primaryContainer
-                        light -> colors.secondaryContainer
-                        else -> colors.tertiaryContainer
-                    }
-                    val badgeInk = when {
-                        !warm -> colors.onPrimaryContainer
-                        light -> colors.onSecondaryContainer
-                        else -> colors.onTertiaryContainer
-                    }
                     OutlinedCard(
                         onClick = { onOpen(place) },
                         modifier = Modifier.weight(1f).fillMaxHeight().testTag("household-location-$place"),
@@ -93,24 +63,13 @@ internal fun HouseholdLocationGrid(
                             containerColor = if (light) colors.surfaceContainerLowest else colors.surfaceContainerLow
                         )
                     ) {
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(horizontal = 10.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                         ) {
-                            Canvas(Modifier.size(32.dp).background(badge, MaterialTheme.shapes.small)) {
-                                val icon = iconMeasurer.measure(
-                                    glyph, style = TextStyle(fontFamily = iconFont, fontSize = 20.dp.toSp())
-                                )
-                                drawText(icon, color = badgeInk, topLeft = Offset(
-                                    center.x - icon.size.width / 2f, center.y - icon.size.height / 2f
-                                ))
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(place, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text(strings.locationItemCount(inventoryByLocation[place].orEmpty().size),
-                                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                            }
+                            Text(place, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(strings.locationItemCount(inventoryByLocation[place].orEmpty().size),
+                                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                         }
                     }
                 }
